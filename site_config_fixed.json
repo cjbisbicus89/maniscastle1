@@ -1,0 +1,12 @@
+{
+ "allow_signup": 0,
+ "db_host": "erp-mariadb",
+ "db_name": "erpnext",
+ "db_password": "manis.1989",
+ "db_port": 3306,
+ "db_type": "mariadb",
+ "developer_mode": 1,
+ "encryption_key": "vBartaTununO1mIMEkJ2beAuOchS50f7zr3OlfcPxis=",
+ "ignore_csrf": 1,
+ "ignore_host_header": 1
+}

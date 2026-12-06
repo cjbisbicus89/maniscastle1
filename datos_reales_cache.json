@@ -1,0 +1,107 @@
+﻿{
+    "WorkOrders":  [
+                       {
+                           "name":  "MFG-WO-2026-00001"
+                       }
+                   ],
+    "QITemplates":  [
+                        {
+                            "name":  "Recepcion Frutos Secos"
+                        }
+                    ],
+    "JobCards":  [
+
+                 ],
+    "Items":  [
+                  {
+                      "name":  "ALM-001"
+                  },
+                  {
+                      "name":  "ARA-002"
+                  },
+                  {
+                      "name":  "manis"
+                  },
+                  {
+                      "name":  "TEST-001"
+                  }
+              ],
+    "QualityInspections":  [
+                               {
+                                   "name":  "MAT-QA-2026-00002"
+                               },
+                               {
+                                   "name":  "MAT-QA-2026-00003"
+                               },
+                               {
+                                   "name":  "MAT-QA-2026-00004"
+                               },
+                               {
+                                   "name":  "MAT-QA-2026-00005"
+                               },
+                               {
+                                   "name":  "MAT-QA-2026-00006"
+                               }
+                           ],
+    "StockEntries":  [
+                         {
+                             "name":  "MAT-STE-2026-00001"
+                         },
+                         {
+                             "name":  "MAT-STE-2026-00002"
+                         },
+                         {
+                             "name":  "MAT-STE-2026-00003"
+                         },
+                         {
+                             "name":  "MAT-STE-2026-00004"
+                         },
+                         {
+                             "name":  "MAT-STE-2026-00005"
+                         }
+                     ],
+    "Batches":  [
+                    {
+                        "name":  "0F21656"
+                    },
+                    {
+                        "name":  "452634B"
+                    },
+                    {
+                        "name":  "TEST-2026"
+                    },
+                    {
+                        "name":  "ALM-FS-08042026-001"
+                    },
+                    {
+                        "name":  "295F272"
+                    }
+                ],
+    "BOMs":  [
+                 {
+                     "name":  "BOM-ALM-001-001"
+                 }
+             ],
+    "Warehouses":  [
+                       {
+                           "name":  "Todos los almacenes - MC"
+                       },
+                       {
+                           "name":  "Sucursales - MC"
+                       },
+                       {
+                           "name":  "Bodega MP - MC"
+                       },
+                       {
+                           "name":  "Rack A1 - MC"
+                       },
+                       {
+                           "name":  "Bodega MP Principal - MC"
+                       }
+                   ],
+    "Workstations":  [
+                         {
+                             "name":  "ESTACION-MIX-01"
+                         }
+                     ]
+}
