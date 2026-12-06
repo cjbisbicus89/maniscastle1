@@ -1,0 +1,71 @@
+/* ERP Frutos Secos - Corporate Theme */
+[data-theme='frutos-secos'] {
+  /* Primary - Verde Frutos Secos */
+  --background: oklch(0.98 0.03 142);
+  --foreground: oklch(0.15 0.02 142);
+  --card: oklch(0.99 0.02 142);
+  --card-foreground: oklch(0.15 0.02 142);
+  --popover: oklch(0.99 0.02 142);
+  --popover-foreground: oklch(0.15 0.02 142);
+  --primary: oklch(0.45 0.17 142);
+  --primary-foreground: oklch(0.99 0.02 142);
+  --secondary: oklch(0.55 0.12 35);
+  --secondary-foreground: oklch(0.99 0.02 142);
+  --muted: oklch(0.92 0.02 142);
+  --muted-foreground: oklch(0.45 0.02 142);
+  --accent: oklch(0.65 0.15 35);
+  --accent-foreground: oklch(0.99 0.02 142);
+  --destructive: oklch(0.65 0.15 15);
+  --destructive-foreground: oklch(0.99 0.02 142);
+  --border: oklch(0.85 0.02 142);
+  --input: oklch(0.92 0.02 142);
+  --ring: oklch(0.45 0.17 142);
+  --chart-1: oklch(0.45 0.17 142);
+  --chart-2: oklch(0.55 0.12 35);
+  --chart-3: oklch(0.65 0.15 35);
+  --chart-4: oklch(0.85 0.02 142);
+  --chart-5: oklch(0.92 0.02 142);
+  --sidebar: oklch(0.99 0.02 142);
+  --sidebar-foreground: oklch(0.15 0.02 142);
+  --sidebar-primary: oklch(0.45 0.17 142);
+  --sidebar-primary-foreground: oklch(0.99 0.02 142);
+  --sidebar-accent: oklch(0.92 0.02 142);
+  --sidebar-accent-foreground: oklch(0.15 0.02 142);
+  --sidebar-border: oklch(0.85 0.02 142);
+  --sidebar-ring: oklch(0.45 0.17 142);
+  --font-sans: Inter, system-ui, sans-serif;
+  --font-serif: Georgia, serif;
+  --font-mono: JetBrains Mono, monospace;
+  --radius: 0.75rem;
+}
+
+[data-theme='frutos-secos'].dark {
+  --background: oklch(0.12 0.02 142);
+  --foreground: oklch(0.95 0.01 142);
+  --card: oklch(0.15 0.02 142);
+  --card-foreground: oklch(0.95 0.01 142);
+  --popover: oklch(0.18 0.02 142);
+  --popover-foreground: oklch(0.95 0.01 142);
+  --primary: oklch(0.65 0.15 142);
+  --primary-foreground: oklch(0.12 0.02 142);
+  --secondary: oklch(0.25 0.08 35);
+  --secondary-foreground: oklch(0.95 0.01 142);
+  --muted: oklch(0.23 0.02 142);
+  --muted-foreground: oklch(0.65 0.01 142);
+  --accent: oklch(0.75 0.12 35);
+  --accent-foreground: oklch(0.95 0.01 142);
+  --destructive: oklch(0.75 0.12 15);
+  --destructive-foreground: oklch(0.95 0.01 142);
+  --border: oklch(0.26 0.02 142);
+  --input: oklch(0.32 0.02 142);
+  --ring: oklch(0.65 0.15 142);
+  --sidebar: oklch(0.15 0.02 142);
+  --sidebar-foreground: oklch(0.95 0.01 142);
+  --sidebar-primary: oklch(0.65 0.15 142);
+  --sidebar-primary-foreground: oklch(0.12 0.02 142);
+  --sidebar-accent: oklch(0.32 0.02 142);
+  --sidebar-accent-foreground: oklch(0.95 0.01 142);
+  --sidebar-border: oklch(0.26 0.02 142);
+  --sidebar-ring: oklch(0.65 0.15 142);
+}
+

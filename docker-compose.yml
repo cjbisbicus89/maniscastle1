@@ -1,0 +1,99 @@
+# ERP Frutos Secos - stack completo.
+# Un solo comando:  docker compose up -d --build
+# Las claves salen de .env (copia .env.example). Sin .env usa los valores de desarrollo por defecto.
+#
+# Si existe ./seed/erpnext.sql.gz + ./seed/site_config.json, en el primer arranque
+# (volumenes vacios) se restaura la base y el sitio. Si no, se instala ERPNext desde cero.
+
+services:
+  mariadb:
+    image: mariadb:10.6
+    container_name: erp-mariadb
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-erp_root_dev}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-erpnext}
+      MYSQL_USER: ${MYSQL_USER:-erpnext}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-erp_db_dev}
+    volumes:
+      - mariadb_data:/var/lib/mysql
+      # Solo se ejecuta cuando mariadb_data esta vacio (primer arranque)
+      - ./seed:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "3306:3306"
+    healthcheck:
+      # -h 127.0.0.1 (TCP): durante la carga del seed el servidor temporal no escucha por red
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      timeout: 20s
+      retries: 60
+      interval: 5s
+
+  redis:
+    image: redis:7-alpine
+    container_name: erp-redis
+    restart: unless-stopped
+    volumes:
+      - redis_data:/data
+    ports:
+      - "6379:6379"
+
+  erpnext:
+    image: frappe/erpnext:v15.33.0
+    container_name: erpnext-app
+    restart: unless-stopped
+    environment:
+      SITE_NAME: ${SITE_NAME:-erp.frutossecos.local}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-erp_root_dev}
+      DB_PASSWORD: ${MYSQL_PASSWORD:-erp_db_dev}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin}
+    volumes:
+      - erpnext_sites:/home/frappe/frappe-bench/sites
+      - erpnext_apps:/home/frappe/frappe-bench/apps
+      - ./seed:/seed:ro
+      - ./infra/docker/erpnext-start.sh:/erpnext-start.sh:ro
+    ports:
+      - "8000:8000"
+      - "8001:8001"
+    depends_on:
+      mariadb:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    command: ["bash", "/erpnext-start.sh"]
+
+  bff:
+    build:
+      context: ./bff
+      dockerfile: Dockerfile
+    container_name: erp-bff
+    restart: unless-stopped
+    environment:
+      ERPNEXT_API_URL: http://erpnext-app:8000
+      JWT_SECRET: ${JWT_SECRET:-cambia-este-secreto-en-env}
+    ports:
+      - "3000:3000"
+    depends_on:
+      erpnext:
+        condition: service_started
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        # URL del BFF tal como la ve el NAVEGADOR (se fija al construir la imagen)
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:3000}
+        NEXT_PUBLIC_SENTRY_DISABLED: "true"
+    container_name: erp-frontend
+    restart: unless-stopped
+    ports:
+      - "${FRONTEND_PORT:-3001}:3000"
+    depends_on:
+      bff:
+        condition: service_started
+
+volumes:
+  mariadb_data:
+  redis_data:
+  erpnext_sites:
+  erpnext_apps:

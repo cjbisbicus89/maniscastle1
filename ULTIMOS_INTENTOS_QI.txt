@@ -1,0 +1,18 @@
+﻿============================================================
+ULTIMOS INTENTOS - RESOLVIENDO INSPECTION_REQUIRED
+============================================================
+
+--- PASO 1: ACTIVANDO inspection_required EN ALM-001 ---
+✅ Item ALM-001 actualizado: HTTP 200
+inspection_required ahora: 
+
+--- PASO 2: CREAR QI DESPUES DE ACTIVAR inspection_required ---
+
+--- PASO 3: PROBAR CON ARA-002 ---
+❌ HTTP 417
+
+--- PASO 4: USANDO save_doc ---
+
+============================================================
+FIN INVESTIGACION DEFINITIVA
+============================================================

@@ -1,0 +1,177 @@
+@import 'tailwindcss';
+
+@import 'tw-animate-css';
+
+@custom-variant dark (&:is(.dark *));
+
+@import './theme.css';
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+
+  /* Global scrollbar styling to match ScrollArea */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background-color: var(--border);
+    border-radius: 9999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: var(--muted-foreground);
+  }
+}
+
+/* View Transition Wave Effect */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+  /* Ensure the outgoing view (old theme) is beneath */
+  z-index: 0;
+}
+
+::view-transition-new(root) {
+  /* Ensure the incoming view (new theme) is always on top */
+  z-index: 1;
+}
+
+/* ================================================================
+   PRINT STYLES — ERP Detail Views
+   ================================================================ */
+@media print {
+
+  /* ── 0. FIX DEFINITIVO BLANCO: Reseteo de alturas de todo el layout ── 
+     Next.js y Shadcn usan h-screen y flexbox que colapsan en impresión. */
+  html, body, [data-slot='sidebar-wrapper'], [data-slot='sidebar-inset'], main {
+    height: auto !important;
+    min-height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    display: block !important; /* Quitar flex para evitar recortes de página */
+  }
+
+  /* ── 1. Ocultar chrome del template ── */
+  /* Sidebar, topbar header, nav lateral */
+  aside,
+  nav,
+  [data-slot='sidebar'],
+  [data-slot='sidebar-inset'] > header {
+    display: none !important;
+  }
+
+  /* ── 2. FIX CRÍTICO: Expandir ScrollArea en impresión ──
+     PageContainer scrollable usa ScrollArea con overflow:hidden y altura fija.
+     Sin este fix, la página recorta el contenido al alto visible. */
+  [data-slot='scroll-area'],
+  [data-slot='scroll-area'].h-\[calc\(100dvh-52px\)\] {
+    overflow: visible !important;
+    height: auto !important;
+    max-height: none !important;
+  }
+  [data-slot='scroll-area-viewport'],
+  [data-slot='scroll-area-viewport'].size-full {
+    overflow: visible !important;
+    height: auto !important;
+    max-height: none !important;
+  }
+  /* Ocultar la barra de scroll visual */
+  [data-slot='scroll-area-scrollbar'] {
+    display: none !important;
+  }
+
+  /* ── 3. Configuración del papel ── */
+  @page {
+    margin: 15mm 12mm 15mm 12mm;
+    size: A4 portrait;
+  }
+
+  /* ── 4. Reset general ── */
+  body {
+    background: white !important;
+    color: black !important;
+    font-size: 10pt;
+    line-height: 1.4;
+  }
+
+  /* ── 5. Contenedor principal: quitar padding lateral ── */
+  .flex.flex-1.flex-col.p-4,
+  [class*='p-4'][class*='md:px-6'] {
+    padding: 0 !important;
+  }
+
+  /* ── 6. Cards: sin sombra, borde sutil ── */
+  [data-slot='card'],
+  .card {
+    box-shadow: none !important;
+    border: 1px solid #ccc !important;
+    background: white !important;
+    break-inside: avoid;
+  }
+
+  /* ── 7. Evitar corte de bloques entre páginas ── */
+  .print-no-break {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  /* ── 8. Tipografía forzada a negro ── */
+  h1, h2, h3, h4, p, span, td, th {
+    color: black !important;
+  }
+
+  .text-muted-foreground {
+    color: #555 !important;
+  }
+
+  /* ── 9. Fondos de sección (bg-muted) → blanco con borde ── */
+  .bg-muted {
+    background: #f5f5f5 !important;
+  }
+
+  /* ── 10. Links sin decoración ── */
+  a {
+    text-decoration: none !important;
+    color: black !important;
+  }
+}
+
+@keyframes reveal {
+  from {
+    /* Use CSS variables for the origin, defaulting to center if not set */
+    clip-path: circle(0% at var(--x, 50%) var(--y, 50%));
+    opacity: 0.7;
+  }
+  to {
+    /* Use CSS variables for the origin, defaulting to center if not set */
+    clip-path: circle(150% at var(--x, 50%) var(--y, 50%));
+    opacity: 1;
+  }
+}
+
+::view-transition-new(root) {
+  /* Apply the reveal animation */
+  animation: reveal 0.4s ease-in-out forwards;
+}

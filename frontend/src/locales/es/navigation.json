@@ -1,0 +1,17 @@
+{
+  "menu": {
+    "overview": "Resumen",
+    "profile": "Perfil",
+    "billing": "Facturación",
+    "notifications": "Notificaciones",
+    "logout": "Cerrar Sesión",
+    "settings": "Configuración",
+    "dashboard": "Dashboard",
+    "compras": "Compras",
+    "inventario": "Inventario",
+    "calidad": "Calidad",
+    "produccion": "Producción",
+    "ventas": "Ventas",
+    "admin": "Administración"
+  }
+}

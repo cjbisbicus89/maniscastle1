@@ -1,0 +1,62 @@
+{
+  "title": "User Management",
+  "searchPlaceholder": "Search by email...",
+  "filters": {
+    "status": {
+      "label": "Status",
+      "all": "All Status",
+      "enabled": "Enabled",
+      "disabled": "Disabled"
+    },
+    "userType": {
+      "label": "User Type",
+      "all": "All Types",
+      "systemUser": "System User",
+      "websiteUser": "Website User",
+      "systemManager": "System Manager"
+    },
+    "role": {
+      "label": "Role",
+      "all": "All Roles"
+    }
+  },
+  "table": {
+    "headers": {
+      "email": "Email",
+      "name": "Name",
+      "type": "Type",
+      "status": "Status",
+      "roles": "Roles",
+      "lastLogin": "Last Login",
+      "actions": "Actions"
+    },
+    "status": {
+      "enabled": "Enabled",
+      "disabled": "Disabled"
+    },
+    "lastLogin": {
+      "never": "Never"
+    }
+  },
+  "buttons": {
+    "edit": "Edit",
+    "delete": "Delete",
+    "cancel": "Cancel",
+    "confirm": "Confirm"
+  },
+  "dialog": {
+    "deleteTitle": "Delete User",
+    "deleteDescription": "Are you sure you want to delete user \"{{email}}\"? This action cannot be undone."
+  },
+  "pagination": {
+    "pageOf": "Page {{current}} of {{total}}",
+    "previous": "Previous",
+    "next": "Next",
+    "showing": "Showing {{count}} of {{total}} users"
+  },
+  "errors": {
+    "loading": "Error loading users",
+    "network": "Network error loading users",
+    "invalidDate": "Invalid date"
+  }
+}

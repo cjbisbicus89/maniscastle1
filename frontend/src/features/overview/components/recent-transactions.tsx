@@ -1,0 +1,54 @@
+'use client';
+
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  IconShoppingCart,
+  IconTool,
+  IconPackage,
+  IconCash
+} from '@tabler/icons-react';
+import { Transaction } from '../services/dashboard.types';
+import { formatNumber } from '@/lib/utils';
+
+interface RecentTransactionsProps {
+  transactions: Transaction[];
+}
+
+const iconMap = {
+  IconShoppingCart: <IconShoppingCart className='size-5' />,
+  IconTool: <IconTool className='size-5' />,
+  IconPackage: <IconPackage className='size-5' />,
+  IconCash: <IconCash className='size-5' />
+};
+
+export function RecentTransactions({ transactions }: RecentTransactionsProps) {
+  return (
+    <Card className='h-full'>
+      <CardHeader>
+        <CardTitle>Transacciones Recientes</CardTitle>
+        <CardDescription>Últimas operaciones del sistema</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <div className='space-y-8'>
+          {transactions.map((tx) => (
+            <div key={tx.id} className='flex items-center'>
+              <Avatar className='h-9 w-9'>
+                <AvatarFallback style={{ backgroundColor: tx.color }}>
+                  {iconMap[tx.icon as keyof typeof iconMap] || <IconPackage className='size-5' />}
+                </AvatarFallback>
+              </Avatar>
+              <div className='ml-4 space-y-1'>
+                <p className='text-sm leading-none font-medium'>{tx.doctype}</p>
+                <p className='text-muted-foreground text-sm'>{tx.id}</p>
+              </div>
+              <div className='ml-auto font-medium'>
+                {formatNumber(tx.amount, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}
+              </div>
+            </div>
+          ))}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}

@@ -1,0 +1,65 @@
+{
+  "app": {
+    "title": "ERP Frutos Secos",
+    "description": "Comprehensive Management System"
+  },
+  "navigation": {
+    "dashboard": "Dashboard",
+    "users": "Users",
+    "roles": "Roles",
+    "permissions": "Permissions",
+    "settings": "Settings",
+    "logout": "Logout"
+  },
+  "actions": {
+    "save": "Save",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "edit": "Edit",
+    "create": "Create",
+    "update": "Update",
+    "search": "Search",
+    "filter": "Filter",
+    "export": "Export",
+    "import": "Import"
+  },
+  "messages": {
+    "loading": "Loading...",
+    "success": "Success",
+    "error": "Error",
+    "warning": "Warning",
+    "info": "Information"
+  },
+  "validation": {
+    "required": "This field is required",
+    "email": "Please enter a valid email",
+    "minLength": "Minimum length is {{count}} characters",
+    "maxLength": "Maximum length is {{count}} characters"
+  },
+  "statuses": {
+    "Draft": "Draft",
+    "Submitted": "Submitted",
+    "Cancelled": "Cancelled",
+    "Completed": "Completed",
+    "In_Progress": "In Progress",
+    "Open": "Open",
+    "Closed": "Closed",
+    "Accepted": "Accepted",
+    "Rejected": "Rejected",
+    "Paid": "Paid",
+    "Unpaid": "Unpaid",
+    "Overdue": "Overdue",
+    "Pending": "Pending",
+    "Active": "Active",
+    "Inactive": "Inactive",
+    "Not_Started": "Not Started",
+    "Stopped": "Stopped",
+    "On_Hold": "On Hold",
+    "In_Process": "In Process",
+    "To_Receive": "To Receive",
+    "To_Bill": "To Bill",
+    "To_Receive_and_Bill": "To Receive and Bill",
+    "Received": "Received",
+    "Return": "Return"
+  }
+}

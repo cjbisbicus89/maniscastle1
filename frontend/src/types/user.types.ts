@@ -1,0 +1,102 @@
+// Re-exportar tipos desde el backend
+export * from '../../../bff/src/modules/users/interfaces/user-interfaces';
+
+// Exportar DTOs desde el BFF
+export type { CreateUserDto, UpdateUserDto, UserFiltersDto, CreateRoleDto, UpdateRoleDto } from '../../../bff/src/modules/users/dto/user-validation.dto';
+
+// Tipos adicionales específicos del frontend
+export interface ApiResponse<T> {
+  data: T;
+  total?: number;
+  message?: string;
+  success?: boolean;
+}
+
+// Interfaces de auditoría definidas directamente para evitar problemas de exportación
+export interface ActivityLog {
+  name: string;
+  creation: string;
+  modified: string;
+  owner?: string;
+  modified_by?: string;
+  docstatus: number;
+  user: string;
+  operation: string;
+  doctype: string;
+  docname: string;
+  data?: any;
+  status?: string;
+  timestamp?: string;
+  subject?: string;
+  reference_doctype?: string;
+  reference_name?: string;
+  [key: string]: any;
+}
+
+export interface AccessLog {
+  name: string;
+  creation: string;
+  modified: string;
+  owner?: string;
+  modified_by?: string;
+  docstatus: number;
+  user: string;
+  export_type?: string;
+  doctype?: string;
+  report?: string;
+  page?: string;
+  operation?: string;
+  timestamp?: string;
+  reference_doctype?: string;
+  reference_name?: string;
+  [key: string]: any;
+}
+
+export interface DocShare {
+  name: string;
+  creation: string;
+  modified: string;
+  owner?: string;
+  modified_by?: string;
+  docstatus: number;
+  user?: string;
+  doctype: string;
+  docname: string;
+  read: boolean;
+  write: boolean;
+  share: boolean;
+  everyone: boolean;
+  share_doctype?: string;
+  share_name?: string;
+  [key: string]: any;
+}
+
+export interface PaginationParams {
+  limit?: number;
+  offset?: number;
+  page?: number;
+}
+
+export interface SortParams {
+  field?: string;
+  order?: 'asc' | 'desc';
+}
+
+export interface ImportExportResult {
+  success: boolean;
+  total: number;
+  successful: number;
+  failed: number | Array<{email?: string, name?: string, error: string}>;
+  duration?: number;
+  message?: string;
+}
+
+export type ExportFormat = 'csv' | 'excel' | 'pdf';
+
+export interface FilterParams {
+  search?: string;
+  [key: string]: any;
+}
+
+// Combinar todos los parámetros comunes
+export interface QueryParams extends PaginationParams, SortParams, FilterParams {}
