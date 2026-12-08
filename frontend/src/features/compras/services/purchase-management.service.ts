@@ -110,9 +110,10 @@ class PurchaseManagementService {
     });
   }
 
-  async cancelPurchaseOrder(id: string): Promise<ApiResponse<PurchaseOrder>> {
-    return this.apiRequest<PurchaseOrder>(`/api/resource/purchase-order/${id}/cancel`, {
+  async cancelPurchaseOrder(id: string, reason?: string): Promise<ApiResponse<PurchaseOrder>> {
+    return this.apiRequest<PurchaseOrder>(`/api/resource/purchase-order/${encodeURIComponent(id)}/cancel`, {
       method: 'PUT',
+      body: JSON.stringify({ reason: reason || 'Anulación solicitada desde el módulo de compras' }),
     });
   }
 
@@ -149,7 +150,7 @@ class PurchaseManagementService {
   }
 
   async getPurchaseReceipt(id: string): Promise<ApiResponse<PurchaseReceipt>> {
-    return this.apiRequest<PurchaseReceipt>(`/api/resource/purchase-receipt/${id}`);
+    return this.apiRequest<PurchaseReceipt>(`/api/resource/purchase-receipt/${encodeURIComponent(id)}`);
   }
 
   async createPurchaseReceipt(data: PurchaseReceiptFormData): Promise<ApiResponse<PurchaseReceipt>> {
@@ -160,26 +161,27 @@ class PurchaseManagementService {
   }
 
   async updatePurchaseReceipt(id: string, data: Partial<PurchaseReceiptFormData>): Promise<ApiResponse<PurchaseReceipt>> {
-    return this.apiRequest<PurchaseReceipt>(`/api/resource/purchase-receipt/${id}`, {
+    return this.apiRequest<PurchaseReceipt>(`/api/resource/purchase-receipt/${encodeURIComponent(id)}`, {
       method: 'PUT',
       body: JSON.stringify(data),
     });
   }
 
   async submitPurchaseReceipt(id: string): Promise<ApiResponse<PurchaseReceipt>> {
-    return this.apiRequest<PurchaseReceipt>(`/api/resource/purchase-receipt/${id}/submit`, {
+    return this.apiRequest<PurchaseReceipt>(`/api/resource/purchase-receipt/${encodeURIComponent(id)}/submit`, {
       method: 'PUT',
     });
   }
 
-  async cancelPurchaseReceipt(id: string): Promise<ApiResponse<PurchaseReceipt>> {
-    return this.apiRequest<PurchaseReceipt>(`/api/resource/purchase-receipt/${id}/cancel`, {
+  async cancelPurchaseReceipt(id: string, reason?: string): Promise<ApiResponse<PurchaseReceipt>> {
+    return this.apiRequest<PurchaseReceipt>(`/api/resource/purchase-receipt/${encodeURIComponent(id)}/cancel`, {
       method: 'PUT',
+      body: JSON.stringify({ reason: reason || 'Anulación solicitada desde el módulo de recepciones' }),
     });
   }
 
   async deletePurchaseReceipt(id: string): Promise<ApiResponse<{ data: string }>> {
-    return this.apiRequest<{ data: string }>(`/api/resource/purchase-receipt/${id}`, {
+    return this.apiRequest<{ data: string }>(`/api/resource/purchase-receipt/${encodeURIComponent(id)}`, {
       method: 'DELETE',
     });
   }
@@ -213,7 +215,7 @@ class PurchaseManagementService {
   }
 
   async getQualityInspection(id: string): Promise<ApiResponse<QualityInspection>> {
-    return this.apiRequest<QualityInspection>(`/api/resource/quality-inspection/${id}`);
+    return this.apiRequest<QualityInspection>(`/api/resource/quality-inspection/${encodeURIComponent(id)}`);
   }
 
   async createQualityInspection(data: QualityInspectionFormData): Promise<ApiResponse<QualityInspection>> {
@@ -231,26 +233,27 @@ class PurchaseManagementService {
   }
 
   async updateQualityInspection(id: string, data: Partial<QualityInspectionFormData>): Promise<ApiResponse<QualityInspection>> {
-    return this.apiRequest<QualityInspection>(`/api/resource/quality-inspection/${id}`, {
+    return this.apiRequest<QualityInspection>(`/api/resource/quality-inspection/${encodeURIComponent(id)}`, {
       method: 'PUT',
       body: JSON.stringify(data),
     });
   }
 
   async submitQualityInspection(id: string): Promise<ApiResponse<QualityInspection>> {
-    return this.apiRequest<QualityInspection>(`/api/resource/quality-inspection/${id}/submit`, {
+    return this.apiRequest<QualityInspection>(`/api/resource/quality-inspection/${encodeURIComponent(id)}/submit`, {
       method: 'PUT',
     });
   }
 
-  async cancelQualityInspection(id: string): Promise<ApiResponse<QualityInspection>> {
-    return this.apiRequest<QualityInspection>(`/api/resource/quality-inspection/${id}/cancel`, {
+  async cancelQualityInspection(id: string, reason?: string): Promise<ApiResponse<QualityInspection>> {
+    return this.apiRequest<QualityInspection>(`/api/resource/quality-inspection/${encodeURIComponent(id)}/cancel`, {
       method: 'PUT',
+      body: JSON.stringify({ reason: reason || 'Anulación solicitada desde Control de Calidad MP' }),
     });
   }
 
   async deleteQualityInspection(id: string): Promise<ApiResponse<{ data: string }>> {
-    return this.apiRequest<{ data: string }>(`/api/resource/quality-inspection/${id}`, {
+    return this.apiRequest<{ data: string }>(`/api/resource/quality-inspection/${encodeURIComponent(id)}`, {
       method: 'DELETE',
     });
   }
@@ -284,7 +287,7 @@ class PurchaseManagementService {
   }
 
   async getBatch(id: string): Promise<ApiResponse<Batch>> {
-    return this.apiRequest<Batch>(`/api/resource/batch/${id}`);
+    return this.apiRequest<Batch>(`/api/resource/batch/${encodeURIComponent(id)}`);
   }
 
   async createBatch(data: BatchFormData): Promise<ApiResponse<Batch>> {
@@ -294,27 +297,31 @@ class PurchaseManagementService {
     });
   }
 
-  async updateBatch(id: string, data: Partial<BatchFormData>): Promise<ApiResponse<Batch>> {
-    return this.apiRequest<Batch>(`/api/resource/batch/${id}`, {
+  async updateBatch(
+    id: string,
+    data: Partial<BatchFormData & { disabled?: boolean | number; description?: string }>
+  ): Promise<ApiResponse<Batch>> {
+    return this.apiRequest<Batch>(`/api/resource/batch/${encodeURIComponent(id)}`, {
       method: 'PUT',
       body: JSON.stringify(data),
     });
   }
 
   async submitBatch(id: string): Promise<ApiResponse<Batch>> {
-    return this.apiRequest<Batch>(`/api/resource/batch/${id}/submit`, {
+    return this.apiRequest<Batch>(`/api/resource/batch/${encodeURIComponent(id)}/submit`, {
       method: 'PUT',
     });
   }
 
-  async cancelBatch(id: string): Promise<ApiResponse<Batch>> {
-    return this.apiRequest<Batch>(`/api/resource/batch/${id}/cancel`, {
+  async cancelBatch(id: string, reason?: string): Promise<ApiResponse<Batch>> {
+    return this.apiRequest<Batch>(`/api/resource/batch/${encodeURIComponent(id)}/cancel`, {
       method: 'PUT',
+      body: JSON.stringify({ reason: reason || 'Anulación solicitada desde Lotes MP' }),
     });
   }
 
   async deleteBatch(id: string): Promise<ApiResponse<{ data: string }>> {
-    return this.apiRequest<{ data: string }>(`/api/resource/batch/${id}`, {
+    return this.apiRequest<{ data: string }>(`/api/resource/batch/${encodeURIComponent(id)}`, {
       method: 'DELETE',
     });
   }

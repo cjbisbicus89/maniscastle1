@@ -17,8 +17,7 @@ import {
   Search,
   Filter
 } from 'lucide-react';
-import { auditApi } from '@/services/api/audit.api';
-import { ActivityFilters } from '@/types/user.types';
+import { auditApi, ActivityFilters } from '@/services/api/audit.api';
 import { ActivityLog } from '@/types/user.types';
 
 interface ActivityEvent {

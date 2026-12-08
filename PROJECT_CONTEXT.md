@@ -287,3 +287,67 @@ Error al crear batches: "El producto seleccionado no puede contener lotes"
 - Para crear un Batch, el item debe tener "Has Batch No" habilitado en el Item master
 - ERPNext tiene configuración global: "Enable Serial and Batch No for Item" en Stock Settings
 - Referencia: https://docs.frappe.io/erpnext/user/manual/en/batch
+
+---
+
+### ✅ 2026-12-07 - Base de Datos PostgreSQL + Menú Dinámico, Roles y Permisos (RBAC)
+- **Infraestructura (`docker-compose.yml`):**
+  - Agregado contenedor `erp-postgres` (`postgres:16-alpine`, puerto `5432`) con volumen persistente `postgres_data` y healthcheck.
+  - Conectado `NestJS BFF` (`bff/src/app.module.ts`) mediante TypeORM (`PG_HOST`, `PG_PORT`, `PG_USER`, `PG_PASSWORD`, `PG_DATABASE`).
+- **Esquema PostgreSQL (sin duplicar usuarios de ERPNext, conforme a `🔴_CRITICAL.md`):**
+  - `rbac_roles`: Roles dinámicos del sistema (`ADMIN`, `COMPRAS`, `PRODUCCION`, `INVENTARIO`, `VENTAS`, `CALIDAD`, `CONSULTA` + creación/edición/eliminación de nuevos roles).
+  - `rbac_menu_items`: Árbol jerárquico del menú lateral en BD (título, ruta, ícono, orden, activo, padre).
+  - `rbac_role_menu_permissions`: Matriz granular (`can_view`, `can_create`, `can_edit`, `can_delete`) por Rol ↔ Ítem de Menú.
+  - `rbac_user_roles`: Asignación de roles a usuarios referenciando `erpnext_user_email`.
+- **API BFF (`bff/src/modules/rbac-menu/`) alineada 100% a `🟡_ARCHITECTURE.md` y `🟠_DATABASE.md`:**
+  - **Clean Architecture (4 capas):** `domain/` (entidades ricas + interfaces segregadas + eventos), `application/` (5 Use Cases con SRP), `infrastructure/` (entidades TypeORM con `@Index` + Soft Delete `deleted_at`, 4 repositorios concretos, Circuit Breaker + Retry con Backoff, adapter ERPNext, seeder) y `presentation/` (Controller sin Layer Jumping + DTOs).
+  - **Migración SQL versionada:** `bff/src/database/migrations/1765140000000-CreateRbacDynamicMenuTables.sql`.
+  - Endpoints: `GET /api/v1/rbac/my-menu` y CRUD en `/api/v1/rbac/roles`, `/menu-items`, `/roles/:roleId/permissions`, `/user-roles`.
+- **Frontend Next.js:**
+  - `AppSidebar` (`frontend/src/components/layout/app-sidebar.tsx`) + `useDynamicMenu` conectados en tiempo real al BFF con renderizado de árbol multinivel y selector rápido de cambio de rol activo.
+  - Panel completo en `/dashboard/menu-management` (`DynamicRbacMenuManager.tsx`) con vistas en **árbol interactivo expandible/colapsable** y selección en cascada para Permisos por Rol e Ítems del Menú.
+  - **`RbacRouteGuard` + `RbacPermissionGuard` (Bloqueo Real 403):** El Dashboard bloquea URLs directas no autorizadas (incluyendo `/nueva`, `/actualizar`, `/eliminar`) mostrando pantalla 403 con botón de retorno/restaurar rol; el BFF valida `GET/POST/PUT/DELETE` contra PostgreSQL usando JWT + header `X-Active-Role-Id` devolviendo `HTTP 403 Forbidden`.
+- **Seguridad de Login y Recuperación por Correo Electrónico:**
+  - Tablas PostgreSQL: `auth_login_attempts` (control de máximo 5 intentos fallidos + bloqueo temporal de 15 min) y `auth_password_resets` (código de 6 dígitos hasheado SHA-256 con vencimiento de 15 min), migración `1765150000000-CreateAuthSecurityTables.ts`.
+  - Endpoints BFF: `POST /auth/login` (mensajes de contraseña incorrecta + intentos restantes + `423 Locked`), `POST /auth/forgot-password` (envío por `EmailService`) y `POST /auth/reset-password` (actualiza contraseña real en ERPNext y desbloquea cuenta en transacción).
+  - UI en `LoginForm.tsx` (`/auth/sign-in`) con alerta de intentos fallidos, barra de progreso, aviso de bloqueo y flujo completo de recuperación por correo en 2 pasos.
+
+### ✅ 2026-12-08 - Proceso 1 (Compras) Paso 3: Recepciones de Mercancía con RBAC y Anulación Auditada
+- **Seguridad BFF (`bff/src/modules/rbac-menu/presentation/guards/rbac-permission.guard.ts` & `bff/src/modules/resource/resource.service.ts`):**
+  - Agregada validación server-side `isPurchaseReceiptCancel` en `PUT /api/resource/purchase-receipt/:id/cancel` exigiendo perfil de jefatura (`Administrador`, `Jefe de Compras`, `Supervisor`) y permisos en `compras.recepciones` / `compras` con logs `[AUDIT-BLOCK]` y `[AUDIT-ALLOW]`.
+  - Mensaje contextual en `ResourceService.cancel()` cuando ERPNext impide anular una recepción por tener Inspecciones de Calidad, Facturas de Compra o movimientos de inventario vinculados.
+- **Frontend (`purchase-management.service.ts`, `/dashboard/compras/recepciones/listado`, `/dashboard/compras/recepciones/detalle/[id]`):**
+  - `cancelPurchaseReceipt(id, reason?)` ahora envía el motivo de anulación y aplica `encodeURIComponent(id)` en todas las operaciones de Recepción.
+  - **Listado de Recepciones:** RBAC dinámico (`canCreate`, `canEdit`, `canCancel`, `canDeleteDraft`), búsqueda por ID/proveedor, filtro por estado, badges de estado diferenciados, modal de confirmación de ingreso a inventario (borradores), enlace directo a **Paso 4 (Calidad MP)** para recepciones confirmadas, modal profesional de anulación con motivo + doble confirmación por ID, y modal de eliminación de borradores.
+  - **Detalle de Recepción:** Corregido bug donde el botón `Cancelar` aparecía solo en borradores (`docstatus === 0`) y `Editar` aparecía en documentos enviados/anulados; reemplazado `confirm()` nativo por modales Shadcn (`Dialog`) protegidos por RBAC y alerta visual en recepciones anuladas (`docstatus === 2`).
+
+### ✅ 2026-12-08 - Hardening de Seguridad RBAC + Profesionalización del Sidebar y Centro de Reportes
+- **Seguridad BFF (Cero acceso no autorizado):**
+  - Agregado `@UseGuards(JwtAuthGuard)` obligatorio en `RbacMenuController` (`/api/v1/rbac`), `UsersController` (`/api/v1/users`), `RolesController` (`/api/v1/roles`), `PermissionsController` (`/api/v1/permissions`) y `AuditController` (`/api/v1/audit`).
+  - Eliminado fallback anónimo / `?email=` en `GET /api/v1/rbac/my-menu` (identidad tomada estrictamente del JWT verificado).
+  - Endurecido `RbacPermissionGuard`: bloquea con `401 Unauthorized` cualquier petición sin JWT válido en rutas protegidas (`[AUDIT-UNAUTH]`), bloquea intentos de escalación de rol vía `X-Active-Role-Id` (`[AUDIT-ESCALATION]`, `403`), y exige `effective.isAdmin` para toda gestión bajo `/api/v1/rbac/*`.
+- **Seguridad Frontend:**
+  - `RbacRouteGuard` pasado a modo **fail-closed** (nunca abre vistas protegidas mientras carga o si falla la validación de permisos).
+  - `useAuth` limpia `erp_active_role_id` y caché RBAC al iniciar y cerrar sesión para evitar fuga de rol entre usuarios.
+- **Profesionalización de Navegación, Marca y Reportes:**
+  - `OrgSwitcher`: usa `BRANDING.name` (`Mani's Castle`) + enlace a `/dashboard/overview`.
+  - `AppSidebar`: selector de rol bloqueado como badge fijo si el usuario solo tiene 1 rol; opción `Gestionar roles y menú` visible únicamente para `isAdmin`; modo *Vista previa* en ámbar con botón rápido `Restaurar rol Administrador`; eliminado enlace roto 404 `/dashboard/billing`; dropdown del perfil abierto hacia arriba (`side='top'`) con indicador de rol activo; resaltado activo compatible con tabs (`?tab=`) y subrutas `/detalle/` y `/actualizar/`.
+  - `UserAvatarProfile`: iniciales reales de nombre+apellido y saneo visual del placeholder `Test Update` → `Administrador`.
+  - `RbacSeedService` + `Icons` + `/dashboard/reportes`: sincronización automática en BD de íconos ERP reales (`shoppingCart`, `factory`, `package`, `cashRegister`, `invoice`, `chartBar`), corrección de ruta rota `Reportes` hacia el nuevo centro `/dashboard/reportes` filtrado por RBAC, clarificación de títulos en Administración y corrección de shortcuts duplicados.
+
+### ✅ 2026-12-08 - Proceso 1 (Compras) Paso 4: Control de Calidad MP con RBAC y Anulación Auditada
+- **Seguridad BFF (`rbac-permission.guard.ts` & `resource.service.ts`):**
+  - Agregada validación server-side `isQualityInspectionCancel` en `PUT /api/resource/quality-inspection/:id/cancel` exigiendo perfil de jefatura y permisos sobre `compras.calidad` / `produccion.calidad` / `compras` / `produccion` con logs `[AUDIT-BLOCK]` / `[AUDIT-ALLOW]`.
+  - Mensaje contextual en `ResourceService.cancel()` para documentos vinculados de `Quality Inspection`.
+- **Frontend (`purchase-management.service.ts`, `/dashboard/compras/calidad/listado`, `/dashboard/compras/calidad/detalle/[id]`):**
+  - `cancelQualityInspection(id, reason?)` envía el motivo de anulación y sanitiza `id` con `encodeURIComponent` en todas las operaciones de calidad.
+  - **Listado de Calidad MP:** RBAC dinámico, búsqueda por ID/producto/referencia/inspector, filtros por tipo (`Incoming`, `In Process`, `Outgoing`) y estado (`Accepted`, `Rejected`, `Draft`, `Cancelled`), enlace clickeable a la Recepción origen, validación de borradores con modal, enlace directo **Lote MP** hacia Paso 5 (`/dashboard/compras/lotes/nuevo?from_qi=...`), anulación auditada con doble confirmación y eliminación de borradores.
+  - **Detalle de Calidad MP:** Botones protegidos por RBAC, modales inline Shadcn de anulación y eliminación de borradores, referencia clickeable a la Recepción origen y banner de solo lectura en inspecciones anuladas.
+
+### ✅ 2026-12-08 - Proceso 1 (Compras) Paso 5: Lotes MP con FEFO, Cuarentena y RBAC (Proceso 1 100% Completo)
+- **Seguridad BFF (`rbac-permission.guard.ts`):**
+  - Agregada validación server-side `isBatchDeleteOrCancel` exigiendo perfil de jefatura + permiso `canDelete` para eliminar/anular lotes de trazabilidad (`DELETE /api/resource/batch/:id` y `PUT /api/resource/batch/:id/cancel`), con logs `[AUDIT-BLOCK]` / `[AUDIT-ALLOW]`.
+- **Frontend (`purchase-management.service.ts`, `/dashboard/compras/lotes/listado`, `/dashboard/compras/lotes/detalle/[id]`):**
+  - Sanitización con `encodeURIComponent(id)` en todas las operaciones de `Batch` y soporte tipado de `{ disabled: 0 | 1 }`.
+  - **Listado de Lotes MP:** RBAC dinámico (`canCreate`, `canEdit`, `canDelete`), buscador por lote/producto/proveedor, filtros **FEFO** (`Vencidos`, `Próximos ≤30d`, `Vigentes`, `Sin fecha`) y de **Estado** (`Activos`, `Cuarentena`, `Con Stock`), acción directa **Activar / Cuarentena** (`disabled: 0 | 1`) y modal con doble confirmación por ID para eliminar lotes sin movimientos.
+  - **Detalle de Lote MP:** Corregida gestión real de `Batch` maestro en ERPNext (eliminado botón `Submit` inválido, corregida comparación `Boolean(batch.disabled)`, reemplazo de `confirm()` nativo por modal Shadcn), alertas visuales FEFO (rojo para vencido / ámbar para ≤30 días), botón **Poner en Cuarentena / Reactivar Lote** y referencia clickeable a la Recepción o Inspección origen.

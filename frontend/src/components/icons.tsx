@@ -40,7 +40,14 @@ import {
   IconBell,
   IconMessage,
   IconShield,
-  IconKey
+  IconKey,
+  IconShoppingCart,
+  IconBuildingFactory,
+  IconPackage,
+  IconCash,
+  IconFileInvoice,
+  IconChartBar,
+  IconTruckDelivery
 } from '@tabler/icons-react';
 
 export type Icon = React.ComponentType<IconProps>;
@@ -88,5 +95,12 @@ export const Icons = {
   chat: IconMessage,
   users: IconUsers,
   shield: IconShield,
-  key: IconKey
+  key: IconKey,
+  shoppingCart: IconShoppingCart,
+  factory: IconBuildingFactory,
+  package: IconPackage,
+  cashRegister: IconCash,
+  invoice: IconFileInvoice,
+  chartBar: IconChartBar,
+  truck: IconTruckDelivery
 };

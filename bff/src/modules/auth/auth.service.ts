@@ -4,6 +4,7 @@ import { ConfigService } from "@nestjs/config";
 import { JwtService } from "@nestjs/jwt";
 import { firstValueFrom } from "rxjs";
 import { AxiosResponse } from "axios";
+import { AuthSecurityService } from "./auth-security.service";
 
 const ERPNEXT_HOST = 'erp.frutossecos.local';
 const LOGIN_SUCCESS_MESSAGE = 'Logged In';
@@ -21,6 +22,7 @@ export class AuthService {
     private readonly httpService: HttpService,
     private readonly configService: ConfigService,
     private readonly jwtService: JwtService,
+    private readonly authSecurityService: AuthSecurityService,
   ) {
     this.erpNextUrl = this.configService.get<string>("ERPNEXT_API_URL") || "http://localhost:8000";
     this.logger.log(`ERPNext URL: ${this.erpNextUrl}`);
@@ -28,6 +30,9 @@ export class AuthService {
 
   async login(credentials: { usr: string; pwd: string }) {
     const { usr, pwd } = credentials;
+
+    // 1. Verificar si la cuenta está bloqueada temporalmente por superar el máximo de intentos
+    await this.authSecurityService.assertNotLocked(usr);
 
     try {
       const response: AxiosResponse = await firstValueFrom(
@@ -46,8 +51,11 @@ export class AuthService {
       );
 
       if (response.data?.message !== LOGIN_SUCCESS_MESSAGE) {
-        throw new UnauthorizedException("Invalid credentials");
+        await this.authSecurityService.recordFailedLoginAttempt(usr);
       }
+
+      // Login exitoso: limpiar contador de intentos fallidos
+      await this.authSecurityService.resetLoginAttempts(usr);
 
       // Extract sid from Set-Cookie headers
       let sid = SESSION_PREFIX + Date.now();
@@ -78,10 +86,13 @@ export class AuthService {
           },
         },
       };
-    } catch (error) {
+    } catch (error: any) {
+      // Si ya es la respuesta estructurada de AuthSecurityService (401/423 con intentos restantes), propagarla
+      if (error?.getResponse?.()?.maxAttempts !== undefined) {
+        throw error;
+      }
       this.logger.error(`Login failed for ${usr}: ${(error as Error).message}`);
-      if (error instanceof UnauthorizedException) throw error;
-      throw new UnauthorizedException("Invalid credentials");
+      await this.authSecurityService.recordFailedLoginAttempt(usr);
     }
   }
 

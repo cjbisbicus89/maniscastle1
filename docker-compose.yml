@@ -37,6 +37,24 @@ services:
     ports:
       - "6379:6379"
 
+  postgres:
+    image: postgres:16-alpine
+    container_name: erp-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${PG_DATABASE:-erp_bff}
+      POSTGRES_USER: ${PG_USER:-erp_bff}
+      POSTGRES_PASSWORD: ${PG_PASSWORD:-erp_bff_dev}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
   erpnext:
     image: frappe/erpnext:v15.33.0
     container_name: erpnext-app
@@ -70,11 +88,23 @@ services:
     environment:
       ERPNEXT_API_URL: http://erpnext-app:8000
       JWT_SECRET: ${JWT_SECRET:-cambia-este-secreto-en-env}
+      PG_HOST: postgres
+      PG_PORT: 5432
+      PG_USER: ${PG_USER:-erp_bff}
+      PG_PASSWORD: ${PG_PASSWORD:-erp_bff_dev}
+      PG_DATABASE: ${PG_DATABASE:-erp_bff}
+      MAX_LOGIN_ATTEMPTS: ${MAX_LOGIN_ATTEMPTS:-5}
+      LOGIN_LOCKOUT_MINUTES: ${LOGIN_LOCKOUT_MINUTES:-15}
+      RESET_CODE_TTL_MINUTES: ${RESET_CODE_TTL_MINUTES:-15}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      RESEND_FROM_EMAIL: ${RESEND_FROM_EMAIL:-no-reply@frutossecos.erp}
     ports:
       - "3000:3000"
     depends_on:
       erpnext:
         condition: service_started
+      postgres:
+        condition: service_healthy
 
   frontend:
     build:
@@ -95,5 +125,6 @@ services:
 volumes:
   mariadb_data:
   redis_data:
+  postgres_data:
   erpnext_sites:
   erpnext_apps:

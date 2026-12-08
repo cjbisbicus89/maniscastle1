@@ -9,6 +9,7 @@ async function bootstrap() {
   app.enableCors({
     origin: ["http://localhost:3001"],
     credentials: true,
+    allowedHeaders: ["Content-Type", "Authorization", "X-Active-Role-Id"],
   });
   
   // Configuración de Swagger
@@ -22,6 +23,7 @@ async function bootstrap() {
     .addTag('permissions')
     .addTag('audit')
     .addTag('menu')
+    .addTag('rbac-menu')
     .addTag('health')
     .addServer('http://localhost:3000')
     .build();
@@ -29,7 +31,7 @@ async function bootstrap() {
   const document = SwaggerModule.createDocument(app, config);
   SwaggerModule.setup('api/docs', app, document);
   
-  app.useGlobalPipes(new ValidationPipe());
+  app.useGlobalPipes(new ValidationPipe({ transform: true }));
   
   await app.listen(3000, "0.0.0.0");
   console.log("API Documentation: http://localhost:3000/api/docs");

@@ -22,10 +22,12 @@ export const fetchClient = async <T>(
   const url = endpoint.startsWith('http') ? endpoint : `${API_BASE_URL}${endpoint}`;
   
   const token = typeof window !== 'undefined' ? localStorage.getItem('auth_access_token') : null;
-  
+  const activeRoleId = typeof window !== 'undefined' ? localStorage.getItem('erp_active_role_id') : null;
+
   const headers = {
     'Content-Type': 'application/json',
     ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
+    ...(activeRoleId ? { 'X-Active-Role-Id': activeRoleId } : {}),
     ...options.headers,
   };
 

@@ -1,10 +1,13 @@
-import { Controller, Get, Post, Delete, Query, Param, Body } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { Controller, Get, Post, Delete, Query, Param, Body, UseGuards } from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { AuditService } from './services/audit.service';
 import { ActivityLog, DocShare, ActivityFilters, AccessFilters, ShareFilters } from './interfaces/user-interfaces';
 import { AccessLog } from './interfaces/access-log.interface';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 
 @ApiTags('audit')
+@ApiBearerAuth()
+@UseGuards(JwtAuthGuard)
 @Controller('api/v1/audit')
 export class AuditController {
   constructor(private readonly auditService: AuditService) {}

@@ -90,7 +90,11 @@ export class ResourceService {
       this.logger.log(`Creating ${doctype} with data: ${JSON.stringify(data)}`);
       
       // Filtrar campos no estándar de ERPNext (usados para guided flow en frontend)
-      const excludeFields = ['_source_id', '_source_type', 'supplier_name'];
+      // Nota: para doctype 'Supplier', supplier_name SÍ es campo obligatorio en ERPNext
+      const excludeFields =
+        doctype === 'Supplier'
+          ? ['_source_id', '_source_type']
+          : ['_source_id', '_source_type', 'supplier_name'];
       const filteredData: any = {};
       for (const [key, value] of Object.entries(data)) {
         if (!excludeFields.includes(key)) {
@@ -170,21 +174,66 @@ export class ResourceService {
   }
 
   /**
-   * Cancel documento (docstatus: 2)
+   * Anular documento enviado (docstatus: 2) con validación previa y registro de motivo
    */
-  async cancel(doctype: string, id: string): Promise<any> {
+  async cancel(doctype: string, id: string, reason?: string): Promise<any> {
     try {
-      this.logger.log(`Cancelling ${doctype}/${id}`);
-      return await this.erpNextClient.update(doctype, id, { docstatus: 2 });
+      const cleanReason = reason?.trim() || 'Anulación solicitada desde ERP';
+      this.logger.log(`[AUDIT-CANCEL] Iniciando anulación ${doctype}/${id} | Motivo: "${cleanReason}"`);
+
+      // Verificar estado actual en ERPNext antes de intentar anular
+      const existingRes = await this.erpNextClient.get(doctype, id);
+      const doc = existingRes?.data || existingRes;
+      if (doc) {
+        if (Number(doc.docstatus) === 2) {
+          throw new BadRequestException(`El documento ${id} ya se encuentra anulado.`);
+        }
+        if (Number(doc.docstatus) === 0) {
+          throw new BadRequestException(
+            `El documento ${id} está en estado Borrador (no ha sido enviado). Para quitar un borrador utiliza la opción Eliminar.`,
+          );
+        }
+      }
+
+      const result = await this.erpNextClient.update(doctype, id, { docstatus: 2 });
+      this.logger.log(`[AUDIT-CANCEL] Anulación exitosa ${doctype}/${id} | Motivo: "${cleanReason}"`);
+      return {
+        ...(result || {}),
+        cancelled: true,
+        reason: cleanReason,
+      };
     } catch (error: any) {
+      if (error instanceof BadRequestException) throw error;
       this.logger.error(`Error cancelling ${doctype}/${id}: ${(error as Error).message}`);
-      
-      const errorMessage = error?.response?.data?.message || 
-                          error?.response?.data?.error || 
-                          error?.message || 
-                          'Error al cancelar documento en ERPNext';
-      
-      throw new BadRequestException(errorMessage);
+
+      const rawMessage =
+        error?.response?.data?.message ||
+        error?.response?.data?.error ||
+        error?.message ||
+        'Error al anular documento en ERPNext';
+
+      const lower = String(rawMessage).toLowerCase();
+      if (
+        lower.includes('linked') ||
+        lower.includes('linkexistserror') ||
+        lower.includes('purchase receipt') ||
+        lower.includes('purchase invoice') ||
+        lower.includes('quality inspection') ||
+        lower.includes('stock entry') ||
+        lower.includes('cannot cancel')
+      ) {
+        const linkedLabel =
+          doctype === 'Purchase Receipt'
+            ? 'Inspecciones de Calidad, Facturas de Compra o movimientos de inventario vinculados'
+            : doctype === 'Quality Inspection'
+              ? 'Recepciones de Mercancía, Lotes o movimientos vinculados'
+              : 'Recepciones o Facturas vinculadas';
+        throw new BadRequestException(
+          `No se puede anular ${id} porque tiene ${linkedLabel} en ERPNext. Primero debes anular los documentos asociados.`,
+        );
+      }
+
+      throw new BadRequestException(rawMessage);
     }
   }
 

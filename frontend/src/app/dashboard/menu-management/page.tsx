@@ -1,9 +1,8 @@
-// Menu Management Page - ERP Frutos Secos
+// Gestión de Menú Dinámico, Roles y Permisos - ERP Frutos Secos
 'use client';
 
-import { MenuManagement } from '@/features/users/components/MenuManagement';
+import { DynamicRbacMenuManager } from '@/features/users/components/DynamicRbacMenuManager';
 
 export default function MenuManagementPage() {
-  return <MenuManagement />;
+  return <DynamicRbacMenuManager />;
 }
-

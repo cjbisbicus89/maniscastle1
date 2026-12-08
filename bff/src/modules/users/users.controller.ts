@@ -1,11 +1,14 @@
 import { Controller, Get, Post, Put, Delete, Param, Query, Body, NotFoundException, ConflictException, UseGuards } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiParam, ApiBody } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse, ApiParam, ApiBody, ApiBearerAuth } from '@nestjs/swagger';
 import { UserManagementService } from './services/user-management.service';
 import { CreateUserDto, UpdateUserDto, UserFiltersDto } from './dto/user-validation.dto';
 import { User } from './interfaces/user-interfaces';
 import { createRateLimitGuard } from './guards/rate-limiting-guard-v2';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 
 @ApiTags('users')
+@ApiBearerAuth()
+@UseGuards(JwtAuthGuard)
 @Controller('api/v1/users')
 export class UsersController {
   constructor(private readonly userManagementService: UserManagementService) {}

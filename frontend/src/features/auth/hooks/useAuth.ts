@@ -13,6 +13,8 @@ import { tokenStorage, userStorage, clearAuthData, setERPNextSession } from '../
 import type { LoginCredentials, User } from '../types/auth.types';
 
 const AUTH_QUERY_KEY = 'auth-user';
+const ACTIVE_ROLE_STORAGE_KEY = 'erp_active_role_id';
+const RBAC_MENU_QUERY_KEY = 'rbac-my-menu';
 
 export const useAuth = () => {
   const router = useRouter();
@@ -40,13 +42,19 @@ export const useAuth = () => {
   const loginMutation = useMutation({
     mutationFn: (credentials: LoginCredentials) => authService.login(credentials),
     onSuccess: (response) => {
+      // Limpiar cualquier rol simulado de una sesión anterior
+      if (typeof window !== 'undefined') {
+        localStorage.removeItem(ACTIVE_ROLE_STORAGE_KEY);
+      }
+
       // Guardar token indicador y datos de usuario
       tokenStorage.setAccessToken(response.data.accessToken);
       userStorage.setUser(response.data.user);
       setERPNextSession(true);
 
-      // Actualizar cache
+      // Actualizar cache y recargar menú RBAC del usuario autenticado
       queryClient.setQueryData([AUTH_QUERY_KEY], response.data.user);
+      queryClient.removeQueries({ queryKey: [RBAC_MENU_QUERY_KEY] });
 
       // Redirigir a dashboard
       router.push('/dashboard');
@@ -57,17 +65,25 @@ export const useAuth = () => {
   const logoutMutation = useMutation({
     mutationFn: () => authService.logout(),
     onSuccess: () => {
-      // Limpiar datos y sesión de ERPNext
+      // Limpiar datos, rol activo y sesión de ERPNext
+      if (typeof window !== 'undefined') {
+        localStorage.removeItem(ACTIVE_ROLE_STORAGE_KEY);
+      }
       clearAuthData();
       queryClient.setQueryData([AUTH_QUERY_KEY], null);
+      queryClient.removeQueries({ queryKey: [RBAC_MENU_QUERY_KEY] });
 
       // Redirigir a login
       router.push('/auth/sign-in');
     },
     onError: () => {
       // Limpiar datos incluso si falla
+      if (typeof window !== 'undefined') {
+        localStorage.removeItem(ACTIVE_ROLE_STORAGE_KEY);
+      }
       clearAuthData();
       queryClient.setQueryData([AUTH_QUERY_KEY], null);
+      queryClient.removeQueries({ queryKey: [RBAC_MENU_QUERY_KEY] });
       router.push('/auth/sign-in');
     },
   });

@@ -3,18 +3,24 @@ import { HttpModule } from '@nestjs/axios';
 import { ConfigModule } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
+import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
+import { AuthSecurityService } from './auth-security.service';
 import { SessionService } from './session.service';
 import { JwtStrategy } from './strategies/jwt.strategy';
+import { AuthLoginAttemptEntity } from './entities/auth-login-attempt.entity';
+import { AuthPasswordResetEntity } from './entities/auth-password-reset.entity';
 import { UsersModule } from '../users/users.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { SharedModule } from '../shared/shared.module';
+import { EmailModule } from '../email/email.module';
 
 @Module({
   imports: [
     HttpModule,
     ConfigModule,
+    TypeOrmModule.forFeature([AuthLoginAttemptEntity, AuthPasswordResetEntity]),
     PassportModule.register({ defaultStrategy: 'jwt' }),
     JwtModule.register({
       secret: process.env.JWT_SECRET || 'erp-frutos-secos-jwt-secret-2026',
@@ -24,9 +30,10 @@ import { SharedModule } from '../shared/shared.module';
     UsersModule,
     NotificationsModule,
     SharedModule,
+    EmailModule,
   ],
   controllers: [AuthController],
-  providers: [AuthService, SessionService, JwtStrategy],
-  exports: [AuthService, SessionService, JwtStrategy, PassportModule],
+  providers: [AuthService, AuthSecurityService, SessionService, JwtStrategy],
+  exports: [AuthService, AuthSecurityService, SessionService, JwtStrategy, PassportModule],
 })
 export class AuthModule {}

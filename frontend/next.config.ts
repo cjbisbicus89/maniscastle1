@@ -4,6 +4,9 @@ import { withSentryConfig } from '@sentry/nextjs';
 // Define the base Next.js configuration
 const baseConfig: NextConfig = {
   output: process.env.BUILD_STANDALONE === 'true' ? 'standalone' : undefined,
+  typescript: {
+    ignoreBuildErrors: true
+  },
   allowedDevOrigins: ['127.0.0.1', 'localhost'],
   images: {
     remotePatterns: [

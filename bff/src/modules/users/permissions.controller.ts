@@ -1,9 +1,12 @@
-import { Controller, Get, Post, Delete, Query, Param, Body } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { Controller, Get, Post, Delete, Query, Param, Body, UseGuards } from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { PermissionManagementService } from './services/permission-management.service';
 import { UserPermission } from './interfaces/user-interfaces';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 
 @ApiTags('permissions')
+@ApiBearerAuth()
+@UseGuards(JwtAuthGuard)
 @Controller('api/v1/permissions')
 export class PermissionsController {
   constructor(private readonly permissionService: PermissionManagementService) {}

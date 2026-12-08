@@ -6,8 +6,10 @@ import { InfobarProvider } from '@/components/ui/infobar';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { QueryProvider } from '@/lib/providers/query-provider';
 import { AuthGuard } from '@/features/auth/components/AuthGuard';
+import { RbacRouteGuard } from '@/components/auth/RbacRouteGuard';
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
+import { Suspense } from 'react';
 
 export const metadata: Metadata = {
   title: 'Manis Castle',
@@ -32,11 +34,13 @@ export default async function DashboardLayout({
         <KBar>
           <SidebarProvider defaultOpen={defaultOpen}>
             <InfobarProvider defaultOpen={false}>
-              <AppSidebar />
+              <Suspense fallback={null}>
+                <AppSidebar />
+              </Suspense>
               <SidebarInset>
                 <Header />
                 {/* page main content */}
-                {children}
+                <RbacRouteGuard>{children}</RbacRouteGuard>
                 {/* page main content ends */}
               </SidebarInset>
               <InfoSidebar side='right' />

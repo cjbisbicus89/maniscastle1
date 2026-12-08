@@ -21,6 +21,12 @@ export interface ApiError {
   message: string;
   statusCode: number;
   error?: string;
+  locked?: boolean;
+  remainingAttempts?: number;
+  failedAttempts?: number;
+  maxAttempts?: number;
+  remainingMinutes?: number;
+  lockedUntil?: string;
 }
 
 // 🔹 Configuración del cliente Axios
@@ -40,10 +46,10 @@ const createApiClient = (): AxiosInstance => {
         const token = localStorage.getItem('auth_access_token');
         if (token) {
           config.headers.Authorization = `Bearer ${token}`;
-          console.log('🔑 Token enviado:', token.substring(0, 20) + '...');
-        } else {
-          console.warn('⚠️ No hay token en localStorage');
-          console.log('📋 Claves en localStorage:', Object.keys(localStorage));
+        }
+        const activeRoleId = localStorage.getItem('erp_active_role_id');
+        if (activeRoleId) {
+          config.headers['X-Active-Role-Id'] = activeRoleId;
         }
       }
       return config;
@@ -58,28 +64,49 @@ const createApiClient = (): AxiosInstance => {
     (response) => {
       return response;
     },
-    async (error: AxiosError<ApiError>) => {
+    async (error: AxiosError<any>) => {
       if (error.response) {
-        // Error de respuesta del servidor
+        const rawData = error.response.data || {};
+        const parsedMessage = Array.isArray(rawData.message)
+          ? rawData.message.join('. ')
+          : rawData.message || 'Error en el servidor';
+
         const apiError: ApiError = {
-          message: error.response.data?.message || 'Error en el servidor',
+          message: parsedMessage,
           statusCode: error.response.status,
-          error: error.response.data?.error,
+          error: rawData.error,
+          locked: rawData.locked,
+          remainingAttempts: rawData.remainingAttempts,
+          failedAttempts: rawData.failedAttempts,
+          maxAttempts: rawData.maxAttempts,
+          remainingMinutes: rawData.remainingMinutes,
+          lockedUntil: rawData.lockedUntil,
         };
+
+        const requestUrl = error.config?.url || '';
+        const isPublicAuthRoute =
+          requestUrl.includes('/auth/login') ||
+          requestUrl.includes('/auth/forgot-password') ||
+          requestUrl.includes('/auth/reset-password');
 
         // Manejo específico por código de estado
         switch (error.response.status) {
           case 401:
-            // 🔐 Sesión expirada - Manejar automáticamente
-            console.error('🔐 401 Unauthorized - Sesión expirada');
-            await sessionManager.handleSessionExpired(error);
-            // Retornar una promesa que nunca se resuelve para evitar que el componente reciba un error y pinte "Unauthorized"
-            return new Promise(() => {});
+            if (!isPublicAuthRoute) {
+              // 🔐 Sesión expirada - Manejar automáticamente solo fuera del login
+              console.error('🔐 401 Unauthorized - Sesión expirada');
+              await sessionManager.handleSessionExpired(error);
+              return new Promise(() => {});
+            }
+            break;
           case 403:
             console.error('Acceso prohibido');
             break;
           case 404:
             console.error('Recurso no encontrado');
+            break;
+          case 423:
+            console.warn('🔒 Cuenta bloqueada temporalmente por intentos fallidos');
             break;
           case 500:
             console.error('Error interno del servidor');

@@ -26,7 +26,23 @@ const AUTH_ENDPOINTS = {
   LOGOUT: '/auth/logout', // BFF Correcto
   ME: '/auth/me', // BFF Correcto
   REFRESH: '/auth/refresh',
+  FORGOT_PASSWORD: '/auth/forgot-password',
+  RESET_PASSWORD: '/auth/reset-password',
 } as const;
+
+export interface ForgotPasswordResponse {
+  success: boolean;
+  message: string;
+  deliveryEmailMasked: string;
+  expiresInMinutes: number;
+  deliveredByEmail: boolean;
+  devCode?: string;
+}
+
+export interface ResetPasswordResponse {
+  success: boolean;
+  message: string;
+}
 
 // 🔹 LOGIN - Estándar BFF
 export const login = async (credentials: LoginCredentials): Promise<LoginResponse> => {
@@ -70,10 +86,34 @@ export const refreshAccessToken = async (refreshToken: string): Promise<RefreshR
   return validated;
 };
 
+// 🔹 FORGOT PASSWORD (envía código de 6 dígitos al correo)
+export const forgotPassword = async (email: string): Promise<ForgotPasswordResponse> => {
+  const response = await apiClient.post<ForgotPasswordResponse>(
+    AUTH_ENDPOINTS.FORGOT_PASSWORD,
+    { email }
+  );
+  return response.data;
+};
+
+// 🔹 RESET PASSWORD (valida código y actualiza contraseña en ERPNext)
+export const resetPassword = async (payload: {
+  email: string;
+  code: string;
+  newPassword: string;
+}): Promise<ResetPasswordResponse> => {
+  const response = await apiClient.post<ResetPasswordResponse>(
+    AUTH_ENDPOINTS.RESET_PASSWORD,
+    payload
+  );
+  return response.data;
+};
+
 // 🔹 AUTH SERVICE OBJECT (para inyección de dependencias)
 export const authService = {
   login,
   logout,
   getCurrentUser,
   refreshAccessToken,
+  forgotPassword,
+  resetPassword,
 };

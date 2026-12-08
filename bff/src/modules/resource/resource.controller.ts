@@ -98,12 +98,16 @@ export class ResourceController {
   }
 
   @Put(':doctype/:id/cancel')
-  @ApiOperation({ summary: 'Cancel documento' })
+  @ApiOperation({ summary: 'Anular/Cancelar documento enviado (docstatus: 2)' })
   @ApiParam({ name: 'doctype', description: 'Nombre del doctype (ej: purchase-order)' })
   @ApiParam({ name: 'id', description: 'ID del documento' })
-  @ApiResponse({ status: 200, description: 'Documento cancelado' })
-  async cancel(@Param('doctype') doctype: string, @Param('id') id: string) {
-    return await this.resourceService.cancel(this.getDoctype(doctype), id);
+  @ApiResponse({ status: 200, description: 'Documento anulado' })
+  async cancel(
+    @Param('doctype') doctype: string,
+    @Param('id') id: string,
+    @Body() body?: { reason?: string },
+  ) {
+    return await this.resourceService.cancel(this.getDoctype(doctype), id, body?.reason);
   }
 
   @Delete(':doctype/:id')

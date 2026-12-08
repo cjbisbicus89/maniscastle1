@@ -67,6 +67,45 @@ export class EmailService implements OnModuleInit {
     }
   }
 
+  async sendPasswordResetEmail(
+    to: string,
+    code: string,
+    expiresMinutes: number,
+  ): Promise<{ success: boolean; delivered: boolean; message?: string }> {
+    const subject = 'Recuperación de contraseña - ERP Mani\'s Castle';
+    const html = `
+      <div style="font-family: Arial, sans-serif; max-width: 520px; margin: 0 auto; padding: 24px; border: 1px solid #e5e7eb; border-radius: 12px; background: #ffffff;">
+        <h2 style="color: #166534; margin-top: 0;">Mani's Castle · ERP Frutos Secos</h2>
+        <p style="color: #374151; font-size: 14px;">
+          Recibimos una solicitud para restablecer la contraseña de tu cuenta.
+        </p>
+        <p style="color: #374151; font-size: 14px;">
+          Ingresa el siguiente código de verificación en la pantalla de recuperación:
+        </p>
+        <div style="text-align: center; margin: 24px 0; padding: 16px; background: #f0fdf4; border: 1px dashed #16a34a; border-radius: 10px;">
+          <span style="font-size: 32px; font-weight: 800; letter-spacing: 8px; color: #14532d;">${code}</span>
+        </div>
+        <p style="color: #6b7280; font-size: 12px;">
+          Este código vence en <strong>${expiresMinutes} minutos</strong>. Si no solicitaste este cambio, puedes ignorar este correo.
+        </p>
+      </div>
+    `;
+
+    if (!this.isConfigured) {
+      this.logger.log(
+        `📧 [DEV EMAIL - RESET PASSWORD] Para: ${to} | Código: ${code} (vence en ${expiresMinutes} min)`,
+      );
+      return {
+        success: true,
+        delivered: false,
+        message: 'Correo registrado en modo desarrollo (RESEND_API_KEY no configurada)',
+      };
+    }
+
+    await this.sendEmail(to, subject, html);
+    return { success: true, delivered: true };
+  }
+
   /**
    * Universal method to send emails via Resend
    */
