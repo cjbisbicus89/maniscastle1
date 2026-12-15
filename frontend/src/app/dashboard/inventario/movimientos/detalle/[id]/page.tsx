@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { 
@@ -43,6 +43,10 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import PageContainer from '@/components/layout/page-container';
+import CorporatePrintDocument from '@/components/print/CorporatePrintDocument';
+import PrintWithSignaturesButton, {
+  usePrintSignatures,
+} from '@/components/print/PrintWithSignaturesButton';
 import inventoryManagementService from '@/features/inventario/services/inventory-management.service';
 import { StockEntry } from '@/features/inventario/types/inventory.types';
 
@@ -152,7 +156,18 @@ export default function MovimientosDetallePage() {
     }
   };
 
-  const handlePrint = () => window.print();
+  const signatureLabels = useMemo<[string, string, string]>(
+    () => [
+      `Alistado por${stockEntry?.alistador_name ? `: ${stockEntry.alistador_name}` : ''}`,
+      `Revisado por${stockEntry?.revisor_name ? `: ${stockEntry.revisor_name}` : ''}`,
+      `Recibido por${stockEntry?.vendedor_name ? `: ${stockEntry.vendedor_name}` : ''}`,
+    ],
+    [stockEntry?.alistador_name, stockEntry?.revisor_name, stockEntry?.vendedor_name],
+  );
+  const { slots: signatureSlots, setSlots: setSignatureSlots } = usePrintSignatures(
+    (params.id as string) || '',
+    signatureLabels,
+  );
 
   if (loading) return (
     <PageContainer>
@@ -201,15 +216,14 @@ export default function MovimientosDetallePage() {
           </Link>
 
           <div className="flex flex-wrap gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handlePrint}
-              className="min-h-[44px]"
-            >
-              <IconPrinter className="mr-2 h-4 w-4" />
-              {t('common:print')}
-            </Button>
+            <PrintWithSignaturesButton
+              documentCode={stockEntry.name}
+              signatureLabels={signatureLabels}
+              slots={signatureSlots}
+              onChangeSlots={setSignatureSlots}
+              buttonLabel={t('common:print')}
+              className="min-h-[44px] gap-1.5"
+            />
             {stockEntry.docstatus === 0 && (
               <Link href={`/dashboard/inventario/movimientos/actualizar/${stockEntry.name}`}>
                 <Button variant="outline" size="sm" className="min-h-[44px]">
@@ -224,32 +238,64 @@ export default function MovimientosDetallePage() {
           </div>
         </div>
 
-        {/* ─── HEADER PROFESIONAL DE IMPRESIÓN ────────────────────── */}
-        <div className="hidden print:block mb-6 pb-4 border-b-2 border-black">
-          <div className="flex justify-between items-start">
-            <div className="flex items-center gap-3">
-              <img
-                src="/logo-real.png"
-                alt="Logo Frutos Secos"
-                className="h-14 w-auto object-contain"
-              />
-            </div>
-            <div className="text-right">
-              <h1 className="text-xl font-bold text-black uppercase tracking-wide">
-                {t('inventory:movements.detail_title')}
-              </h1>
-              <p className="text-base font-semibold text-black mt-1">{stockEntry.name}</p>
-              <p className="text-sm text-gray-500 mt-1">
-                {t('common:printed_on')}: {new Date().toLocaleDateString('es-CO', {
-                  year: 'numeric', month: 'long', day: 'numeric'
-                })}
-              </p>
-              <p className="text-sm font-medium text-black">
-                {t('common:status')}: {stockEntry.workflow_state}
-              </p>
-            </div>
-          </div>
-        </div>
+        {/* ─── FORMATO CORPORATIVO DE IMPRESIÓN EN 1 SOLA HOJA ─────── */}
+        <CorporatePrintDocument
+          companyName={(stockEntry.company || "MANI'S CASTLE").toUpperCase()}
+          subtitle='ERP Frutos Secos · Comprobante de Movimiento de Inventario'
+          documentTitle='MOVIMIENTO DE INVENTARIO'
+          documentCode={stockEntry.name}
+          statusLabel={stockEntry.workflow_state || (stockEntry.docstatus === 1 ? 'Procesado' : 'Borrador')}
+          leftBoxTitle='DATOS DEL MOVIMIENTO Y LOGÍSTICA'
+          leftFields={[
+            { label: 'Tipo', value: stockEntry.stock_entry_type, strong: true },
+            { label: 'Bodega Origen', value: stockEntry.from_warehouse || '—' },
+            { label: 'Bodega Destino', value: stockEntry.to_warehouse || '—' },
+          ]}
+          leftNotes={[
+            stockEntry.alistador_name ? `Alistador: ${stockEntry.alistador_name}` : '',
+            stockEntry.revisor_name ? `Revisor: ${stockEntry.revisor_name}` : '',
+            stockEntry.vendedor_name ? `Recibido por: ${stockEntry.vendedor_name}` : '',
+            stockEntry.canastilla_no ? `Canastilla No.: ${stockEntry.canastilla_no}` : '',
+          ]}
+          rightBoxTitle='CONDICIONES DEL DOCUMENTO'
+          rightFields={[
+            { label: 'Fecha', value: stockEntry.posting_date },
+            {
+              label: 'Hora',
+              value: stockEntry.posting_time ? String(stockEntry.posting_time).split('.')[0] : '—',
+            },
+            { label: 'Estado Doc.', value: stockEntry.docstatus === 1 ? 'Procesado' : 'Borrador' },
+            {
+              label: 'Cant. Total',
+              value: formatNumber(
+                (stockEntry.items || []).reduce((acc, it) => acc + (Number(it.qty) || 0), 0),
+              ),
+            },
+          ]}
+          rightFootnote={`Empaque: ${stockEntry.canastillas_qty ?? 0} canastillas · ${stockEntry.bolsas_qty ?? 0} bolsas · ${stockEntry.cajas_qty ?? 0} cajas`}
+          columns={[
+            { key: 'idx', label: '#', align: 'center', widthClass: 'w-7' },
+            { key: 'code', label: 'Código', widthClass: 'w-24', mono: true, bold: true },
+            { key: 'name', label: 'Producto / Descripción', bold: true },
+            { key: 'source', label: 'Origen' },
+            { key: 'target', label: 'Destino' },
+            { key: 'batch', label: 'Lote', mono: true },
+            { key: 'qty', label: 'Cant.', align: 'right', widthClass: 'w-16', bold: true },
+            { key: 'uom', label: 'UOM', align: 'center', widthClass: 'w-14' },
+          ]}
+          rows={(stockEntry.items || []).map((item, idx) => ({
+            idx: idx + 1,
+            code: item.item_code,
+            name: item.item_name || item.item_code,
+            source: item.s_warehouse || stockEntry.from_warehouse || '—',
+            target: item.t_warehouse || stockEntry.to_warehouse || '—',
+            batch: item.batch_no || '—',
+            qty: formatNumber(item.qty),
+            uom: item.uom || item.stock_uom || 'Kg',
+          }))}
+          signatures={signatureLabels}
+          signatureSlots={signatureSlots}
+        />
 
         {/* ─── STEPPER VISUAL MEJORADO ────────────────────────────── */}
         <Card className="border-none shadow-sm bg-gradient-to-r from-muted/50 to-background print:hidden overflow-hidden">
@@ -306,7 +352,7 @@ export default function MovimientosDetallePage() {
         </Card>
 
         {/* ─── CONTENIDO PRINCIPAL ────────────────────────────────── */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 print:grid-cols-1 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 print:hidden">
           
           {/* COLUMNA IZQUIERDA: INFORMACIÓN Y ÍTEMS */}
           <div className="lg:col-span-2 space-y-6">
@@ -548,33 +594,6 @@ export default function MovimientosDetallePage() {
                 </div>
               </CardContent>
             </Card>
-
-            {/* FOOTER DE IMPRESIÓN - hidden print:block */}
-            <div className="hidden print:block mt-12 pt-8 border-t-2 border-black">
-              <div className="grid grid-cols-3 gap-12 text-center">
-                <div className="space-y-1">
-                  <div className="border-t border-black pt-2 font-bold text-xs uppercase">
-                    {t('common:print_signature_1', 'Alistado por')}
-                  </div>
-                  <p className="text-[10px]">{stockEntry.alistador_name || '____________________'}</p>
-                </div>
-                <div className="space-y-1">
-                  <div className="border-t border-black pt-2 font-bold text-xs uppercase">
-                    {t('common:print_signature_2', 'Revisado por')}
-                  </div>
-                  <p className="text-[10px]">{stockEntry.revisor_name || '____________________'}</p>
-                </div>
-                <div className="space-y-1">
-                  <div className="border-t border-black pt-2 font-bold text-xs uppercase">
-                    {t('inventory:movements.vendedor', 'Recibido por (Módulo)')}
-                  </div>
-                  <p className="text-[10px]">{stockEntry.vendedor_name || '____________________'}</p>
-                </div>
-              </div>
-              <div className="mt-8 text-center">
-                <p className="text-[9px] text-gray-400 italic">Documento generado por el Sistema ERP Frutos Secos - Hablador Digital v2.1</p>
-              </div>
-            </div>
 
           </div>
         </div>

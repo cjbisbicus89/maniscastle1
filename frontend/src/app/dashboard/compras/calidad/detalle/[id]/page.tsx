@@ -31,6 +31,7 @@ import {
   IconHistory,
   IconLoader,
   IconPackage,
+  IconPrinter,
   IconShieldCheck,
   IconTrash,
   IconX,
@@ -39,6 +40,10 @@ import purchaseManagementService from '@/features/compras/services/purchase-mana
 import type { QualityInspection } from '@/features/compras/types/purchase.types';
 import { useQualityInspectionTranslation } from '@/lib/utils/translation-utils';
 import { useDynamicMenu } from '@/hooks/use-dynamic-menu';
+import CorporatePrintDocument from '@/components/print/CorporatePrintDocument';
+import PrintWithSignaturesButton, {
+  usePrintSignatures,
+} from '@/components/print/PrintWithSignaturesButton';
 
 const QI_CANCEL_PRESET_REASONS = [
   'Error en mediciones de humedad o parámetros',
@@ -112,6 +117,15 @@ export default function DetalleCalidadPage({ params }: { params: Promise<{ id: s
 
   // Modal Eliminar Borrador
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+
+  const signatureLabels = useMemo<[string, string, string]>(
+    () => ['Inspector de Calidad', 'Jefe de Calidad', 'Aprobado por'],
+    [],
+  );
+  const { slots: signatureSlots, setSlots: setSignatureSlots } = usePrintSignatures(
+    resolvedParams.id || '',
+    signatureLabels,
+  );
 
   const formatDateTime = (dateString: string) => {
     if (!dateString) return '';
@@ -249,9 +263,55 @@ export default function DetalleCalidadPage({ params }: { params: Promise<{ id: s
 
   return (
     <PageContainer scrollable isLoading={loading}>
-      <div className='w-full space-y-4'>
+      <div className='w-full space-y-4 print:m-0 print:p-0'>
+        {inspection && (
+          <CorporatePrintDocument
+            companyName="MANI'S CASTLE"
+            subtitle='ERP Frutos Secos · Certificado de Control de Calidad'
+            documentTitle='INSPECCIÓN DE CALIDAD'
+            documentCode={inspection.name}
+            statusLabel={isCancelled ? 'Anulada' : translateStatus(inspection.status)}
+            leftBoxTitle='DATOS DEL PRODUCTO Y REFERENCIA'
+            leftFields={[
+              { label: 'Producto', value: inspection.item_name || inspection.item_code, strong: true },
+              { label: 'Código Ítem', value: inspection.item_code },
+              { label: 'Documento Origen', value: inspection.reference_name },
+              { label: 'Tipo Referencia', value: inspection.reference_type },
+            ]}
+            leftNotes={inspection.remarks ? [`Observaciones: ${inspection.remarks}`] : undefined}
+            rightBoxTitle='CONDICIONES DE INSPECCIÓN'
+            rightFields={[
+              { label: 'Fecha Reporte', value: inspection.report_date },
+              { label: 'Tipo', value: translateInspectionType(inspection.inspection_type) },
+              { label: 'Lote', value: inspection.batch_no || '—' },
+              { label: 'Tamaño Muestra', value: formatNumber(inspection.sample_size ?? 0) },
+            ]}
+            rightFootnote={`Inspector: ${inspection.inspected_by || '—'} · Resultado: ${
+              isCancelled ? 'Anulada' : translateStatus(inspection.status)
+            }`}
+            columns={[
+              { key: 'idx', label: '#', align: 'center', widthClass: 'w-7' },
+              { key: 'param', label: 'Parámetro Evaluado', bold: true },
+              { key: 'min', label: 'Mín.', align: 'right', widthClass: 'w-16' },
+              { key: 'max', label: 'Máx.', align: 'right', widthClass: 'w-16' },
+              { key: 'val', label: 'Lectura', align: 'right', widthClass: 'w-20', bold: true },
+              { key: 'status', label: 'Estado', align: 'center', widthClass: 'w-24', bold: true },
+            ]}
+            rows={(inspection.readings || []).map((r: any, idx: number) => ({
+              idx: idx + 1,
+              param: r.specification || r.parameter || 'Parámetro',
+              min: r.min_value ?? '—',
+              max: r.max_value ?? '—',
+              val: r.reading_1 ?? r.reading_value ?? '—',
+              status: r.status === 'Accepted' ? 'Aceptado' : r.status === 'Rejected' ? 'Rechazado' : (r.status || '—'),
+            }))}
+            signatures={signatureLabels}
+            signatureSlots={signatureSlots}
+          />
+        )}
+
         {/* Barra superior ejecutiva */}
-        <div className='flex flex-col items-start justify-between gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3 shadow-xs dark:bg-card sm:flex-row sm:items-center'>
+        <div className='flex flex-col items-start justify-between gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3 shadow-xs dark:bg-card sm:flex-row sm:items-center print:hidden'>
           <div className='flex flex-wrap items-center gap-2.5'>
             <Button
               variant='outline'
@@ -271,20 +331,20 @@ export default function DetalleCalidadPage({ params }: { params: Promise<{ id: s
                 >
                   {isCancelled ? 'Anulada' : translateStatus(inspection.status)}
                 </Badge>
-                {canCancel && isSubmitted && (
-                  <Badge
-                    variant='outline'
-                    className='gap-1 border-emerald-500/40 bg-emerald-500/10 text-xs text-emerald-700'
-                  >
-                    <IconShieldCheck className='h-3.5 w-3.5' />
-                    Jefatura ({activeRole?.name})
-                  </Badge>
-                )}
               </>
             )}
           </div>
 
           <div className='flex flex-wrap gap-2'>
+            {inspection && (
+              <PrintWithSignaturesButton
+                documentCode={inspection.name}
+                signatureLabels={signatureLabels}
+                slots={signatureSlots}
+                onChangeSlots={setSignatureSlots}
+                buttonLabel={t('common:print', 'Imprimir')}
+              />
+            )}
             {inspection && isDraft && canEdit && (
               <>
                 <Link href={`/dashboard/compras/calidad/actualizar/${resolvedParams.id}`}>
@@ -377,10 +437,10 @@ export default function DetalleCalidadPage({ params }: { params: Promise<{ id: s
         )}
 
         {inspection && (
-          <div className='grid grid-cols-1 gap-6 lg:grid-cols-3'>
+          <div className='grid grid-cols-1 gap-6 lg:grid-cols-3 print:hidden'>
             {/* Columna Izquierda: Datos Principales */}
-            <div className='space-y-6 lg:col-span-2'>
-              <Card>
+            <div className='space-y-4 lg:col-span-2'>
+              <Card className='rounded-xl border-emerald-950/10 bg-white shadow-xs dark:bg-card'>
                 <CardHeader className='flex flex-row items-center justify-between space-y-0 pb-3'>
                   <div className='space-y-1'>
                     <CardTitle className='text-xl font-bold'>

@@ -8,6 +8,17 @@ export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
+    try {
+      const savedLang = window.localStorage.getItem('erp_language');
+      if (savedLang === 'en' || savedLang === 'es') {
+        if (i18n.language !== savedLang) {
+          i18n.changeLanguage(savedLang);
+        }
+        document.documentElement.lang = savedLang;
+      }
+    } catch {
+      // Ignorar errores de almacenamiento
+    }
     setMounted(true);
   }, []);
 

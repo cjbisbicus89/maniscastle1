@@ -243,10 +243,12 @@ export class PurchasesService {
         throw new NotFoundException(`Purchase Receipt ${prId} no encontrada`);
       }
 
-      // Validar que PR está enviada (docstatus = 1)
-      if (pr.docstatus !== 1) {
+      // ERPNext requiere crear y validar la Inspección de Calidad en Borrador (docstatus = 0)
+      // cuando el ítem exige inspección previa a la compra, y también permite crearla confirmada (docstatus = 1).
+      // Solo se bloquea si la recepción fue anulada (docstatus = 2).
+      if (pr.docstatus === 2) {
         throw new BadRequestException(
-          'La recepción debe estar enviada para crear inspección de calidad'
+          'No se puede crear una inspección de calidad para una recepción anulada'
         );
       }
 

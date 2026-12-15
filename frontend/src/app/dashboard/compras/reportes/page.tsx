@@ -2,6 +2,8 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { fetchClient } from '@/lib/api/fetch-client';
+import PageContainer from '@/components/layout/page-container';
+import { downloadCsv } from '@/lib/export-csv';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -19,6 +21,7 @@ import {
   IconBuildingStore,
   IconChartBar,
   IconClipboardList,
+  IconDownload,
   IconRefresh,
   IconShieldCheck,
   IconTruckDelivery,
@@ -62,10 +65,10 @@ export default function ReportesComprasPage() {
     setLoading(true);
     try {
       const [poRes, prRes, qiRes, supRes] = await Promise.allSettled([
-        fetchClient<any>('/api/resource/purchase-order?limit_page_length=200'),
-        fetchClient<any>('/api/resource/purchase-receipt?limit_page_length=200'),
-        fetchClient<any>('/api/resource/quality-inspection?limit_page_length=200'),
-        fetchClient<any>('/api/resource/supplier?limit_page_length=200'),
+        fetchClient<any>('/api/resource/Purchase Order?limit_page_length=200'),
+        fetchClient<any>('/api/resource/Purchase Receipt?limit_page_length=200'),
+        fetchClient<any>('/api/resource/Quality Inspection?limit_page_length=200'),
+        fetchClient<any>('/api/resource/Supplier?limit_page_length=200'),
       ]);
 
       const extract = (r: PromiseSettledResult<any>) => {
@@ -152,52 +155,81 @@ export default function ReportesComprasPage() {
       maximumFractionDigits: 0,
     }).format(value);
 
-  return (
-    <div className='space-y-6 p-6'>
-      {/* Encabezado */}
-      <div className='flex flex-col justify-between gap-4 md:flex-row md:items-center'>
-        <div>
-          <h1 className='text-2xl font-bold tracking-tight flex items-center gap-2'>
-            <IconChartBar className='h-6 w-6 text-indigo-600' />
-            Reportes de Compras y Calidad MP
-          </h1>
-          <p className='text-sm text-muted-foreground'>
-            Indicadores en tiempo real calculados desde ERPNext vía NestJS BFF.
-          </p>
-        </div>
+  const handleExportCsv = () => {
+    downloadCsv(
+      'reporte-compras-por-proveedor',
+      ['Proveedor', 'Cantidad Órdenes', 'Monto Total (COP)'],
+      bySupplier.map((row) => [row.supplier, row.count, row.total]),
+    );
+  };
 
-        <div className='flex flex-wrap items-end gap-2'>
-          <div className='space-y-1'>
-            <Label htmlFor='from-date' className='text-xs'>Desde</Label>
-            <Input
-              id='from-date'
-              type='date'
-              value={dateFrom}
-              onChange={(e) => setDateFrom(e.target.value)}
-              className='h-9 w-36'
-            />
+  return (
+    <PageContainer scrollable>
+      <div className='w-full min-w-0 space-y-4'>
+        {/* Encabezado ejecutivo blanco */}
+        <div className='flex flex-col justify-between gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3.5 shadow-xs dark:bg-card xl:flex-row xl:items-center'>
+          <div className='min-w-0'>
+            <div className='flex items-center gap-2'>
+              <span className='flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70'>
+                <IconChartBar className='h-4 w-4' />
+              </span>
+              <h1 className='text-lg font-bold tracking-tight text-foreground sm:text-xl'>
+                Reportes de Compras y Calidad MP
+              </h1>
+            </div>
+            <p className='mt-0.5 text-xs text-muted-foreground'>
+              Indicadores en tiempo real de órdenes, recepciones, proveedores y tasa de aprobación de calidad.
+            </p>
           </div>
-          <div className='space-y-1'>
-            <Label htmlFor='to-date' className='text-xs'>Hasta</Label>
-            <Input
-              id='to-date'
-              type='date'
-              value={dateTo}
-              onChange={(e) => setDateTo(e.target.value)}
-              className='h-9 w-36'
-            />
-          </div>
-          {(dateFrom || dateTo) && (
-            <Button variant='ghost' size='sm' onClick={() => { setDateFrom(''); setDateTo(''); }}>
-              Limpiar
+
+          <div className='flex flex-wrap items-end gap-2'>
+            <div className='space-y-1'>
+              <Label htmlFor='from-date' className='text-[11px]'>Desde</Label>
+              <Input
+                id='from-date'
+                type='date'
+                value={dateFrom}
+                onChange={(e) => setDateFrom(e.target.value)}
+                className='h-8 w-36 bg-white text-xs'
+              />
+            </div>
+            <div className='space-y-1'>
+              <Label htmlFor='to-date' className='text-[11px]'>Hasta</Label>
+              <Input
+                id='to-date'
+                type='date'
+                value={dateTo}
+                onChange={(e) => setDateTo(e.target.value)}
+                className='h-8 w-36 bg-white text-xs'
+              />
+            </div>
+            {(dateFrom || dateTo) && (
+              <Button variant='ghost' size='sm' className='h-8 text-xs' onClick={() => { setDateFrom(''); setDateTo(''); }}>
+                Limpiar
+              </Button>
+            )}
+            <Button
+              variant='outline'
+              size='sm'
+              className='h-8 gap-1.5 text-xs'
+              onClick={handleExportCsv}
+              disabled={loading || bySupplier.length === 0}
+            >
+              <IconDownload className='h-3.5 w-3.5' />
+              Exportar CSV
             </Button>
-          )}
-          <Button variant='outline' size='sm' onClick={loadReportData} disabled={loading}>
-            <IconRefresh className='mr-1.5 h-4 w-4' />
-            Actualizar
-          </Button>
+            <Button
+              variant='outline'
+              size='sm'
+              className='h-8 gap-1.5 text-xs'
+              onClick={loadReportData}
+              disabled={loading}
+            >
+              <IconRefresh className='h-3.5 w-3.5' />
+              Actualizar
+            </Button>
+          </div>
         </div>
-      </div>
 
       {/* KPIs */}
       <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4'>
@@ -388,6 +420,7 @@ export default function ReportesComprasPage() {
           )}
         </CardContent>
       </Card>
-    </div>
+      </div>
+    </PageContainer>
   );
 }

@@ -41,6 +41,10 @@ import purchaseManagementService from '@/features/compras/services/purchase-mana
 import { PurchaseReceipt } from '@/features/compras/types/purchase.types';
 import { useStatusTranslation } from '@/lib/utils/translation-utils';
 import { useDynamicMenu } from '@/hooks/use-dynamic-menu';
+import CorporatePrintDocument from '@/components/print/CorporatePrintDocument';
+import PrintWithSignaturesButton, {
+  usePrintSignatures,
+} from '@/components/print/PrintWithSignaturesButton';
 
 const RECEIPT_CANCEL_PRESET_REASONS = [
   'Error en cantidades recibidas o rechazadas',
@@ -84,7 +88,6 @@ function getStatusBadgeClass(status?: string, docstatus?: number): string {
 }
 
 export default function DetalleRecepcionPage() {
-  const handlePrint = () => window.print();
   const { t } = useTranslation(['purchases', 'common']);
   const { translateStatus } = useStatusTranslation();
   const { activeRole, getPermissionForPath } = useDynamicMenu();
@@ -102,6 +105,7 @@ export default function DetalleRecepcionPage() {
   const [receipt, setReceipt] = useState<PurchaseReceipt | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [qualityRequiredItem, setQualityRequiredItem] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
 
@@ -114,6 +118,19 @@ export default function DetalleRecepcionPage() {
 
   // Modal de Eliminar Borrador
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+
+  const signatureLabels = useMemo<[string, string, string]>(
+    () => [
+      t('common:print_signature_1', 'Elaborado por'),
+      t('common:print_signature_2', 'Revisado por'),
+      t('common:print_signature_3', 'Aprobado por'),
+    ],
+    [t],
+  );
+  const { slots: signatureSlots, setSlots: setSignatureSlots } = usePrintSignatures(
+    (params.id as string) || '',
+    signatureLabels,
+  );
 
   const loadReceipt = async () => {
     try {
@@ -146,14 +163,27 @@ export default function DetalleRecepcionPage() {
     try {
       setActionLoading('submit');
       setError(null);
+      setQualityRequiredItem(null);
       setSuccessMsg(null);
       await purchaseManagementService.submitPurchaseReceipt(receipt.name);
       setSuccessMsg(
-        `Recepción ${receipt.name} confirmada en inventario. Ya puedes proceder a Control de Calidad MP (Paso 4).`
+        `Recepción ${receipt.name} confirmada en inventario correctamente.`
       );
       await loadReceipt();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error al confirmar recepción');
+      const rawMsg = err instanceof Error ? err.message : 'Error al confirmar recepción';
+      const match = rawMsg.match(/Quality Inspection is required for Item\s+([^\s.,;]+)/i);
+      if (match || /Quality Inspection.*required/i.test(rawMsg)) {
+        const code = match?.[1] || null;
+        setQualityRequiredItem(code || 'producto');
+        setError(
+          code
+            ? `El producto ${code} requiere Control de Calidad aprobado antes de confirmar el ingreso a inventario.`
+            : 'Esta recepción requiere Control de Calidad aprobado antes de confirmar el ingreso a inventario.',
+        );
+      } else {
+        setError(rawMsg);
+      }
     } finally {
       setActionLoading(null);
     }
@@ -257,53 +287,55 @@ export default function DetalleRecepcionPage() {
       <div className='w-full space-y-4 print:m-0 print:w-full print:max-w-full print:p-0'>
         {/* Navegación y acciones - print:hidden */}
         <div className='flex flex-col gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3 shadow-xs dark:bg-card sm:flex-row sm:items-center sm:justify-between print:hidden'>
-          <div className='flex flex-wrap items-center gap-2.5'>
+          <div className='flex flex-wrap items-center gap-3'>
             <Link href='/dashboard/compras/recepciones/listado'>
               <Button variant='outline' size='sm' className='h-9 gap-1.5'>
                 <IconArrowLeft className='h-4 w-4' />
                 {t('common:back')}
               </Button>
             </Link>
-            <span className='font-mono text-sm font-bold'>{receipt.name}</span>
-            <Badge
-              variant='outline'
-              className={getStatusBadgeClass(receipt.status, receipt.docstatus)}
-            >
-              {isCancelled ? 'Anulada' : translateStatus(receipt.status || '')}
-            </Badge>
-            {canCancel && isSubmitted && (
-              <Badge
-                variant='outline'
-                className='gap-1 border-emerald-500/40 bg-emerald-500/10 text-xs text-emerald-700'
-              >
-                <IconShieldCheck className='h-3.5 w-3.5' />
-                Jefatura ({activeRole?.name})
-              </Badge>
-            )}
+            <div>
+              <div className='flex flex-wrap items-center gap-2'>
+                <h1 className='text-lg font-bold tracking-tight text-foreground'>{receipt.name}</h1>
+                <Badge
+                  variant='outline'
+                  className={getStatusBadgeClass(receipt.status, receipt.docstatus)}
+                >
+                  {isCancelled ? 'Anulada' : translateStatus(receipt.status || '')}
+                </Badge>
+              </div>
+              <p className='text-xs text-muted-foreground'>
+                {receipt.supplier_name || receipt.supplier}
+              </p>
+            </div>
           </div>
 
-          <div className='flex flex-wrap gap-2'>
-            <Button variant='outline' size='sm' onClick={handlePrint} className='min-h-[44px]'>
-              <IconPrinter className='mr-2 h-4 w-4' />
-              {t('common:print')}
-            </Button>
+          <div className='flex flex-wrap items-center gap-2'>
+            <PrintWithSignaturesButton
+              documentCode={receipt.name}
+              signatureLabels={signatureLabels}
+              slots={signatureSlots}
+              onChangeSlots={setSignatureSlots}
+              buttonLabel={t('common:print')}
+            />
 
             {/* Acciones solo para Borrador (docstatus = 0) */}
             {isDraft && canEdit && (
               <>
                 <Button
+                  size='sm'
                   onClick={handleSubmit}
                   disabled={actionLoading === 'submit'}
-                  className='min-h-[44px]'
+                  className='h-9 gap-1.5 bg-emerald-700 text-white hover:bg-emerald-800'
                 >
-                  <IconCheck className='mr-2 h-4 w-4' />
+                  <IconCheck className='h-4 w-4' />
                   {actionLoading === 'submit'
                     ? t('common:sending')
                     : t('purchase_receipt.confirm_inventory')}
                 </Button>
                 <Link href={`/dashboard/compras/recepciones/actualizar/${receipt.name}`}>
-                  <Button variant='outline' size='sm' className='min-h-[44px]'>
-                    <IconEdit className='mr-2 h-4 w-4' />
+                  <Button variant='outline' size='sm' className='h-9 gap-1.5'>
+                    <IconEdit className='h-4 w-4' />
                     {t('common:edit')}
                   </Button>
                 </Link>
@@ -313,26 +345,27 @@ export default function DetalleRecepcionPage() {
             {isDraft && canDeleteDraft && (
               <Button
                 onClick={() => setDeleteModalOpen(true)}
-                variant='destructive'
+                variant='outline'
+                size='sm'
                 disabled={actionLoading === 'delete'}
-                className='min-h-[44px]'
+                className='h-9 gap-1.5 border-red-300 text-red-700 hover:bg-red-50'
               >
-                <IconTrash className='mr-2 h-4 w-4' />
+                <IconTrash className='h-4 w-4' />
                 {actionLoading === 'delete' ? t('common:deleting') : t('common:delete')}
               </Button>
             )}
 
-            {/* Acciones solo para Recepción Confirmada (docstatus = 1) */}
-            {isSubmitted && canCreateQuality && (
+            {/* Acción de Control de Calidad disponible en Borrador y Confirmada */}
+            {!isCancelled && canCreateQuality && (
               <Link
                 href={`/dashboard/compras/calidad/nueva?from_pr=${encodeURIComponent(receipt.name)}`}
               >
                 <Button
                   variant='outline'
                   size='sm'
-                  className='min-h-[44px] border-emerald-500/40 text-emerald-700 hover:bg-emerald-50'
+                  className='h-9 gap-1.5 border-emerald-500/40 text-emerald-700 hover:bg-emerald-50'
                 >
-                  <IconClipboardCheck className='mr-2 h-4 w-4' />
+                  <IconClipboardCheck className='h-4 w-4' />
                   {t('purchase_receipt.create_inspection')}
                 </Button>
               </Link>
@@ -341,12 +374,12 @@ export default function DetalleRecepcionPage() {
             {isSubmitted && canCancel && (
               <Button
                 onClick={openCancelModal}
-                variant='destructive'
+                variant='outline'
                 size='sm'
                 disabled={actionLoading === 'cancel'}
-                className='min-h-[44px]'
+                className='h-9 gap-1.5 border-red-300 text-red-700 hover:bg-red-50'
               >
-                <IconBan className='mr-2 h-4 w-4' />
+                <IconBan className='h-4 w-4' />
                 Anular Recepción
               </Button>
             )}
@@ -377,12 +410,40 @@ export default function DetalleRecepcionPage() {
         )}
 
         {error && (
-          <Alert variant='destructive' className='print:hidden'>
-            <AlertDescription className='flex items-center justify-between gap-2'>
+          <Alert
+            variant={qualityRequiredItem ? 'default' : 'destructive'}
+            className={
+              qualityRequiredItem
+                ? 'border-amber-300 bg-amber-50 text-amber-950 print:hidden'
+                : 'print:hidden'
+            }
+          >
+            <AlertDescription className='flex flex-wrap items-center justify-between gap-2'>
               <span>{error}</span>
-              <button type='button' onClick={() => setError(null)}>
-                <IconX className='h-4 w-4' />
-              </button>
+              <div className='flex items-center gap-2'>
+                {qualityRequiredItem && canCreateQuality && (
+                  <Link
+                    href={`/dashboard/compras/calidad/nueva?from_pr=${encodeURIComponent(receipt.name)}`}
+                  >
+                    <Button
+                      size='sm'
+                      className='h-8 gap-1.5 bg-emerald-700 text-white hover:bg-emerald-800'
+                    >
+                      <IconClipboardCheck className='h-4 w-4' />
+                      Ir a Control de Calidad
+                    </Button>
+                  </Link>
+                )}
+                <button
+                  type='button'
+                  onClick={() => {
+                    setError(null);
+                    setQualityRequiredItem(null);
+                  }}
+                >
+                  <IconX className='h-4 w-4' />
+                </button>
+              </div>
             </AlertDescription>
           </Alert>
         )}
@@ -390,147 +451,68 @@ export default function DetalleRecepcionPage() {
         {/* ================================================================ */}
         {/* FORMATO DEDICADO DE IMPRESIÓN EN 1 SOLA HOJA (RECEPCIÓN)         */}
         {/* ================================================================ */}
-        <style>{`@media print { @page { size: auto; margin: 10mm 12mm; } }`}</style>
-        <div className='hidden text-[11px] leading-snug text-black print:block'>
-          <div className='flex items-start justify-between border-b-2 border-emerald-900 pb-2.5'>
-            <div className='flex items-center gap-3'>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src='/logo-real.png' alt="Mani's Castle" className='h-12 w-auto object-contain' />
-              <div>
-                <p className='text-sm font-bold uppercase tracking-wide text-emerald-950'>
-                  {receipt.company || "Mani's Castle"}
-                </p>
-                <p className='text-[10px] text-gray-600'>
-                  ERP Frutos Secos · Comprobante de Ingreso a Bodega
-                </p>
-              </div>
-            </div>
-            <div className='text-right'>
-              <h1 className='text-base font-extrabold uppercase tracking-wide text-emerald-950'>
-                Recepción de Mercancía
-              </h1>
-              <p className='font-mono text-xs font-bold text-black'>{receipt.name}</p>
-              <p className='text-[10px] text-gray-600'>
-                Estado:{' '}
-                <strong className='text-black'>
-                  {isCancelled ? 'Anulada' : translateStatus(receipt.status || '')}
-                </strong>{' '}
-                · Impreso:{' '}
-                {new Date().toLocaleDateString('es-CO', {
-                  day: '2-digit',
-                  month: '2-digit',
-                  year: 'numeric',
-                })}
-              </p>
-            </div>
-          </div>
-
-          <div className='mt-2.5 grid grid-cols-12 gap-2.5'>
-            <div className='col-span-7 rounded border border-gray-300 p-2'>
-              <p className='mb-1 border-b border-gray-200 pb-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-950'>
-                Proveedor y Origen
-              </p>
-              <div className='space-y-1'>
-                <div>
-                  <span className='text-gray-500'>Proveedor: </span>
-                  <strong className='text-black'>
-                    {receipt.supplier_name || receipt.supplier}
-                  </strong>
-                </div>
-                {receipt.company && (
-                  <div>
-                    <span className='text-gray-500'>Empresa: </span>
-                    <span className='text-black'>{receipt.company}</span>
-                  </div>
-                )}
-              </div>
-            </div>
-            <div className='col-span-5 rounded border border-gray-300 p-2'>
-              <p className='mb-1 border-b border-gray-200 pb-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-950'>
-                Datos de Recepción
-              </p>
-              <div className='grid grid-cols-2 gap-x-2 gap-y-1'>
-                <div>
-                  <span className='text-gray-500'>Fecha: </span>
-                  <strong className='block text-black'>{receipt.posting_date}</strong>
-                </div>
-                <div>
-                  <span className='text-gray-500'>Hora: </span>
-                  <strong className='block text-black'>{receipt.posting_time || '—'}</strong>
-                </div>
-                <div>
-                  <span className='text-gray-500'>Moneda: </span>
-                  <strong className='text-black'>{receipt.currency || 'COP'}</strong>
-                </div>
-                <div>
-                  <span className='text-gray-500'>Total: </span>
-                  <strong className='text-black'>
-                    {receipt.currency || 'COP'} {formatNumber(receipt.grand_total ?? 0)}
-                  </strong>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className='mt-2.5'>
-            <table className='w-full border-collapse border border-gray-300 text-[10px]'>
-              <thead>
-                <tr className='bg-emerald-900 text-white'>
-                  <th className='w-7 border border-gray-300 px-1.5 py-1 text-center font-semibold'>#</th>
-                  <th className='w-24 border border-gray-300 px-2 py-1 text-left font-semibold'>Código</th>
-                  <th className='border border-gray-300 px-2 py-1 text-left font-semibold'>Producto</th>
-                  <th className='border border-gray-300 px-2 py-1 text-left font-semibold'>Bodega</th>
-                  <th className='border border-gray-300 px-2 py-1 text-left font-semibold'>Lote</th>
-                  <th className='w-14 border border-gray-300 px-2 py-1 text-right font-semibold'>Cant.</th>
-                  <th className='w-20 border border-gray-300 px-2 py-1 text-right font-semibold'>Tarifa</th>
-                  <th className='w-24 border border-gray-300 px-2 py-1 text-right font-semibold'>Monto</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(receipt.items || []).map((item, idx) => (
-                  <tr key={idx} className={idx % 2 === 1 ? 'bg-gray-50' : 'bg-white'}>
-                    <td className='border border-gray-300 px-1.5 py-1 text-center text-gray-600'>
-                      {idx + 1}
-                    </td>
-                    <td className='border border-gray-300 px-2 py-1 font-mono font-semibold text-black'>
-                      {item.item_code}
-                    </td>
-                    <td className='border border-gray-300 px-2 py-1 font-medium text-black'>
-                      {item.item_name}
-                    </td>
-                    <td className='border border-gray-300 px-2 py-1 text-gray-700'>
-                      {item.warehouse || '—'}
-                    </td>
-                    <td className='border border-gray-300 px-2 py-1 font-mono text-gray-700'>
-                      {item.batch_no || '—'}
-                    </td>
-                    <td className='border border-gray-300 px-2 py-1 text-right font-semibold text-black'>
-                      {formatNumber(item.qty)}
-                    </td>
-                    <td className='border border-gray-300 px-2 py-1 text-right text-black'>
-                      {formatNumber(item.rate ?? 0)}
-                    </td>
-                    <td className='border border-gray-300 px-2 py-1 text-right font-semibold text-black'>
-                      {formatNumber(item.amount ?? 0)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          <div className='mt-8 grid grid-cols-3 gap-6 text-center text-[10px] text-gray-700'>
-            <div>
-              <div className='border-t border-gray-500 pt-1'>{t('common:print_signature_1')}</div>
-            </div>
-            <div>
-              <div className='border-t border-gray-500 pt-1'>{t('common:print_signature_2')}</div>
-            </div>
-            <div>
-              <div className='border-t border-gray-500 pt-1'>{t('common:print_signature_3')}</div>
-            </div>
-          </div>
-        </div>
+        <CorporatePrintDocument
+          companyName={(receipt.company || "MANI'S CASTLE").toUpperCase()}
+          subtitle='ERP Frutos Secos · Comprobante de Ingreso a Bodega'
+          documentTitle='RECEPCIÓN DE MERCANCÍA'
+          documentCode={receipt.name}
+          statusLabel={isCancelled ? 'Anulada' : translateStatus(receipt.status || '')}
+          leftBoxTitle='DATOS DEL PROVEEDOR Y ORIGEN'
+          leftFields={[
+            { label: 'Proveedor', value: receipt.supplier_name || receipt.supplier, strong: true },
+            { label: 'Empresa', value: receipt.company },
+            { label: 'Estado', value: isCancelled ? 'Anulada' : translateStatus(receipt.status || '') },
+          ]}
+          rightBoxTitle='CONDICIONES DE RECEPCIÓN'
+          rightFields={[
+            { label: 'Fecha Contab.', value: receipt.posting_date },
+            {
+              label: 'Hora',
+              value: receipt.posting_time ? String(receipt.posting_time).split('.')[0] : '—',
+            },
+            { label: 'Moneda', value: receipt.currency || 'COP' },
+            {
+              label: 'Cant. Total',
+              value: formatNumber(
+                (receipt.items || []).reduce((acc, it) => acc + (Number(it.qty) || 0), 0),
+              ),
+            },
+          ]}
+          rightFootnote={`Facturado: ${formatNumber(receipt.per_billed ?? 0)}% · Devuelto: ${formatNumber(receipt.per_returned ?? 0)}%`}
+          columns={[
+            { key: 'idx', label: '#', align: 'center', widthClass: 'w-7' },
+            { key: 'code', label: 'Código', widthClass: 'w-24', mono: true, bold: true },
+            { key: 'name', label: 'Producto / Descripción', bold: true },
+            { key: 'warehouse', label: 'Bodega' },
+            { key: 'batch', label: 'Lote', mono: true },
+            { key: 'qty', label: 'Cant.', align: 'right', widthClass: 'w-14', bold: true },
+            { key: 'rate', label: 'Vlr. Unit.', align: 'right', widthClass: 'w-20' },
+            { key: 'amount', label: 'Subtotal', align: 'right', widthClass: 'w-24', bold: true },
+          ]}
+          rows={(receipt.items || []).map((item, idx) => ({
+            idx: idx + 1,
+            code: item.item_code,
+            name: item.item_name,
+            warehouse: item.warehouse || '—',
+            batch: item.batch_no || '—',
+            qty: formatNumber(item.qty),
+            rate: formatNumber(item.rate ?? 0),
+            amount: formatNumber(item.amount ?? 0),
+          }))}
+          totals={[
+            {
+              label: 'Subtotal Neto',
+              value: `${receipt.currency || 'COP'} ${formatNumber(receipt.grand_total ?? 0)}`,
+            },
+            {
+              label: 'TOTAL GENERAL',
+              value: `${receipt.currency || 'COP'} ${formatNumber(receipt.grand_total ?? 0)}`,
+              highlight: true,
+            },
+          ]}
+          signatures={signatureLabels}
+          signatureSlots={signatureSlots}
+        />
 
         {/* Vista interactiva de pantalla — oculta al imprimir */}
         <div className='space-y-4 print:hidden'>

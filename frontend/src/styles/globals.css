@@ -73,13 +73,24 @@
     display: block !important; /* Quitar flex para evitar recortes de página */
   }
 
-  /* ── 1. Ocultar chrome del template ── */
-  /* Sidebar, topbar header, nav lateral */
+  /* ── 1. Ocultar chrome del template y modales Radix ── */
+  /* Sidebar, topbar header, nav lateral, modales abiertos o cerrándose */
   aside,
   nav,
   [data-slot='sidebar'],
-  [data-slot='sidebar-inset'] > header {
+  [data-slot='sidebar-inset'] > header,
+  [data-slot='dialog-overlay'],
+  [data-slot='dialog-content'],
+  [data-slot='dialog-portal'],
+  [role='dialog'] {
     display: none !important;
+  }
+
+  body[data-scroll-locked] {
+    overflow: visible !important;
+    position: static !important;
+    margin: 0 !important;
+    padding: 0 !important;
   }
 
   /* ── 2. FIX CRÍTICO: Expandir ScrollArea en impresión ──

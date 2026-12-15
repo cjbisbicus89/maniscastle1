@@ -10,6 +10,7 @@ import {
   IconCheck,
   IconChevronLeft,
   IconChevronRight,
+  IconDownload,
   IconEdit,
   IconEye,
   IconKey,
@@ -44,8 +45,83 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import purchaseManagementService from '@/features/compras/services/purchase-management.service';
 import { Batch } from '@/features/compras/types/purchase.types';
 import { useDynamicMenu } from '@/hooks/use-dynamic-menu';
+import PageContainer from '@/components/layout/page-container';
+import { QrScannerDialogButton } from '@/features/inventario/components/QrProductLabel';
+import { downloadCsv } from '@/lib/export-csv';
 
 type FefoStatus = 'EXPIRED' | 'EXPIRING_SOON' | 'VALID' | 'NO_DATE';
+type PerishabilityLevel = 'HIGH' | 'MEDIUM' | 'LOW';
+type BatchSortMode =
+  | 'FEFO_URGENT'
+  | 'OLDEST_FIRST'
+  | 'NEWEST_FIRST'
+  | 'MOST_PERISHABLE'
+  | 'MOST_DURABLE';
+
+function getPerishabilityInfo(
+  batch: Batch,
+  isEnglish: boolean,
+): {
+  level: PerishabilityLevel;
+  shelfLifeDays: number;
+  label: string;
+  hint: string;
+  badgeClass: string;
+} {
+  let shelfLifeDays: number | null = null;
+
+  if (batch.manufacturing_date && batch.expiry_date) {
+    const mfg = new Date(`${batch.manufacturing_date.slice(0, 10)}T00:00:00`);
+    const exp = new Date(`${batch.expiry_date.slice(0, 10)}T00:00:00`);
+    if (!Number.isNaN(mfg.getTime()) && !Number.isNaN(exp.getTime())) {
+      shelfLifeDays = Math.max(1, Math.ceil((exp.getTime() - mfg.getTime()) / 86400000));
+    }
+  } else if (batch.expiry_date) {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const exp = new Date(`${batch.expiry_date.slice(0, 10)}T00:00:00`);
+    if (!Number.isNaN(exp.getTime())) {
+      shelfLifeDays = Math.max(0, Math.ceil((exp.getTime() - today.getTime()) / 86400000));
+    }
+  }
+
+  if (shelfLifeDays === null) {
+    const text = `${batch.item_name || ''} ${batch.item || ''}`.toLowerCase();
+    if (/platano|plátano|papa|banan|frito|fresc|crema|leche|queso/.test(text)) {
+      shelfLifeDays = 45;
+    } else if (/empaque|bolsa|caja|tarro|etiqueta|sal|azucar|azúcar|miel/.test(text)) {
+      shelfLifeDays = 365;
+    } else {
+      shelfLifeDays = 150;
+    }
+  }
+
+  if (shelfLifeDays <= 60) {
+    return {
+      level: 'HIGH',
+      shelfLifeDays,
+      label: isEnglish ? 'Perishes Fast' : 'Se daña rápido',
+      hint: isEnglish ? `~${shelfLifeDays}d shelf life` : `Vida útil ~${shelfLifeDays}d`,
+      badgeClass: 'bg-rose-50 text-rose-800 border-rose-200',
+    };
+  }
+  if (shelfLifeDays <= 180) {
+    return {
+      level: 'MEDIUM',
+      shelfLifeDays,
+      label: isEnglish ? 'Medium Life' : 'Duración media',
+      hint: isEnglish ? `~${shelfLifeDays}d shelf life` : `Vida útil ~${shelfLifeDays}d`,
+      badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
+    };
+  }
+  return {
+    level: 'LOW',
+    shelfLifeDays,
+    label: isEnglish ? 'Long Lasting' : 'Perdura más',
+    hint: isEnglish ? `~${shelfLifeDays}d shelf life` : `Vida útil ~${shelfLifeDays}d`,
+    badgeClass: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+  };
+}
 
 function isLeadershipRole(role?: { code: string; name: string } | null): boolean {
   if (!role) return false;
@@ -115,7 +191,8 @@ function getFefoInfo(expiryDate?: string): {
 }
 
 export default function ListadoLotesPage() {
-  const { t } = useTranslation(['purchases', 'common']);
+  const { t, i18n } = useTranslation(['purchases', 'common']);
+  const isEnglish = (i18n.language || 'es').toLowerCase().startsWith('en');
   const { activeRole, getPermissionForPath } = useDynamicMenu();
 
   const routePerm = getPermissionForPath('/dashboard/compras/lotes/listado');
@@ -132,10 +209,12 @@ export default function ListadoLotesPage() {
   const [pageSize] = useState(10);
   const [total, setTotal] = useState(0);
 
-  // Filtros locales rápidos
+  // Filtros y ordenamiento operativo FEFO / Antigüedad / Perecibilidad
   const [searchQuery, setSearchQuery] = useState('');
   const [fefoFilter, setFefoFilter] = useState<string>('ALL');
   const [availabilityFilter, setAvailabilityFilter] = useState<string>('ALL');
+  const [perishabilityFilter, setPerishabilityFilter] = useState<string>('ALL');
+  const [sortMode, setSortMode] = useState<BatchSortMode>('FEFO_URGENT');
 
   // Toggle Activo / Cuarentena
   const [togglingId, setTogglingId] = useState<string | null>(null);
@@ -146,20 +225,22 @@ export default function ListadoLotesPage() {
   const [deleting, setDeleting] = useState(false);
   const [deleteModalError, setDeleteModalError] = useState<string | null>(null);
 
-  const loadBatches = async (page: number = currentPage) => {
+  const loadBatches = async () => {
     try {
       setLoading(true);
       setError(null);
+      // Cargamos hasta 200 lotes para que el orden FEFO, Antigüedad y Perecibilidad sea real en todo el inventario
       const response = await purchaseManagementService.getBatches({
-        page,
-        page_size: pageSize,
+        page: 1,
+        page_size: 200,
         order_by: 'creation',
         order: 'desc',
       });
 
       if (response.success && response.data) {
-        setBatches(response.data.data || []);
-        setTotal(response.data.total || 0);
+        const list = response.data.data || [];
+        setBatches(list);
+        setTotal(list.length);
       } else if (Array.isArray(response)) {
         setBatches(response);
         setTotal(response.length);
@@ -175,16 +256,20 @@ export default function ListadoLotesPage() {
   };
 
   useEffect(() => {
-    loadBatches(1);
+    loadBatches();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const filteredBatches = useMemo(() => {
-    return batches.filter((batch) => {
+    const filtered = batches.filter((batch) => {
       const isDisabled = Boolean(batch.disabled);
       const fefo = getFefoInfo(batch.expiry_date);
+      const perish = getPerishabilityInfo(batch, isEnglish);
 
       if (fefoFilter !== 'ALL' && fefo.status !== fefoFilter) {
+        return false;
+      }
+      if (perishabilityFilter !== 'ALL' && perish.level !== perishabilityFilter) {
         return false;
       }
       if (availabilityFilter === 'ACTIVE' && isDisabled) return false;
@@ -201,14 +286,78 @@ export default function ListadoLotesPage() {
         batch.supplier?.toLowerCase().includes(q)
       );
     });
-  }, [batches, searchQuery, fefoFilter, availabilityFilter]);
+
+    const getDateTs = (dateStr?: string, fallback?: string): number => {
+      const raw = dateStr || fallback;
+      if (!raw) return Number.MAX_SAFE_INTEGER;
+      const ts = new Date(raw).getTime();
+      return Number.isNaN(ts) ? Number.MAX_SAFE_INTEGER : ts;
+    };
+
+    return [...filtered].sort((a, b) => {
+      if (sortMode === 'FEFO_URGENT') {
+        const expA = getDateTs(a.expiry_date);
+        const expB = getDateTs(b.expiry_date);
+        if (expA !== expB) return expA - expB;
+        return Number(b.batch_qty || 0) - Number(a.batch_qty || 0);
+      }
+      if (sortMode === 'OLDEST_FIRST') {
+        const tsA = getDateTs(a.manufacturing_date, a.creation);
+        const tsB = getDateTs(b.manufacturing_date, b.creation);
+        return tsA - tsB;
+      }
+      if (sortMode === 'NEWEST_FIRST') {
+        const tsA = getDateTs(a.manufacturing_date, a.creation);
+        const tsB = getDateTs(b.manufacturing_date, b.creation);
+        const normA = tsA === Number.MAX_SAFE_INTEGER ? 0 : tsA;
+        const normB = tsB === Number.MAX_SAFE_INTEGER ? 0 : tsB;
+        return normB - normA;
+      }
+      if (sortMode === 'MOST_PERISHABLE') {
+        const pA = getPerishabilityInfo(a, isEnglish).shelfLifeDays;
+        const pB = getPerishabilityInfo(b, isEnglish).shelfLifeDays;
+        return pA - pB;
+      }
+      if (sortMode === 'MOST_DURABLE') {
+        const pA = getPerishabilityInfo(a, isEnglish).shelfLifeDays;
+        const pB = getPerishabilityInfo(b, isEnglish).shelfLifeDays;
+        return pB - pA;
+      }
+      return 0;
+    });
+  }, [batches, searchQuery, fefoFilter, availabilityFilter, perishabilityFilter, sortMode, isEnglish]);
+
+  const kpiStats = useMemo(() => {
+    let expiringSoonWithStock = 0;
+    let fastPerish = 0;
+    let longLasting = 0;
+    for (const b of batches) {
+      const fefo = getFefoInfo(b.expiry_date);
+      const perish = getPerishabilityInfo(b, isEnglish);
+      if ((fefo.status === 'EXPIRING_SOON' || fefo.status === 'EXPIRED') && Number(b.batch_qty || 0) > 0 && !b.disabled) {
+        expiringSoonWithStock++;
+      }
+      if (perish.level === 'HIGH') fastPerish++;
+      if (perish.level === 'LOW') longLasting++;
+    }
+    return {
+      total: batches.length,
+      expiringSoonWithStock,
+      fastPerish,
+      longLasting,
+    };
+  }, [batches, isEnglish]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredBatches.length / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedBatches = useMemo(() => {
+    const start = (safePage - 1) * pageSize;
+    return filteredBatches.slice(start, start + pageSize);
+  }, [filteredBatches, safePage, pageSize]);
 
   const handlePageChange = (newPage: number) => {
-    if (newPage < 1) return;
-    const maxPage = Math.ceil(total / pageSize);
-    if (newPage > maxPage && maxPage > 0) return;
+    if (newPage < 1 || newPage > totalPages) return;
     setCurrentPage(newPage);
-    loadBatches(newPage);
   };
 
   const handleToggleDisabled = async (batch: Batch) => {
@@ -224,7 +373,7 @@ export default function ListadoLotesPage() {
           ? `Lote ${batch.name} puesto en Cuarentena / Inactivo.`
           : `Lote ${batch.name} reactivado y disponible para consumo.`
       );
-      await loadBatches(currentPage);
+      await loadBatches();
     } catch (err: any) {
       setError(err?.message || 'No se pudo cambiar el estado del lote.');
     } finally {
@@ -249,7 +398,7 @@ export default function ListadoLotesPage() {
       await purchaseManagementService.deleteBatch(deleteTarget.name);
       setSuccessMsg(`Lote ${deleteTarget.name} eliminado correctamente.`);
       setDeleteTarget(null);
-      await loadBatches(currentPage);
+      await loadBatches();
     } catch (err: any) {
       setDeleteModalError(
         err?.message ||
@@ -260,82 +409,232 @@ export default function ListadoLotesPage() {
     }
   };
 
-  const totalPages = Math.ceil(total / pageSize);
+  const handleExportCsv = () => {
+    downloadCsv(
+      'lotes-materia-prima',
+      ['ID Lote', 'Código Ítem', 'Producto', 'Cantidad', 'Fabricación', 'Vencimiento', 'Durabilidad', 'Estado'],
+      filteredBatches.map((b) => [
+        b.batch_id || b.name,
+        b.item || '',
+        b.item_name || '',
+        b.batch_qty ?? 0,
+        b.manufacturing_date || '-',
+        b.expiry_date || 'Sin vencimiento',
+        getPerishabilityInfo(b, isEnglish).label,
+        b.disabled ? 'Cuarentena' : 'Activo',
+      ]),
+    );
+  };
 
   return (
-    <div className='space-y-5 p-6'>
-      {/* Cabecera */}
-      <div className='flex flex-col justify-between gap-4 sm:flex-row sm:items-center'>
-        <div>
-          <div className='flex flex-wrap items-center gap-2'>
-            <IconKey className='h-6 w-6 text-purple-600' />
-            <h1 className='text-2xl font-bold'>{t('batch.list_title')}</h1>
-            {canDelete && (
-              <Badge
-                variant='outline'
-                className='gap-1 border-emerald-500/40 bg-emerald-500/10 text-xs text-emerald-700'
-              >
-                <IconShieldCheck className='h-3.5 w-3.5' />
-                Gestión protegida ({activeRole?.name})
-              </Badge>
+    <PageContainer scrollable>
+      <div className='w-full min-w-0 space-y-4'>
+        {/* Cabecera ejecutiva */}
+        <div className='flex flex-col justify-between gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3.5 shadow-xs dark:bg-card lg:flex-row lg:items-center'>
+          <div className='min-w-0'>
+            <div className='flex flex-wrap items-center gap-2'>
+              <span className='flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70'>
+                <IconKey className='h-4 w-4' />
+              </span>
+              <h1 className='text-lg font-bold tracking-tight text-foreground sm:text-xl'>
+                {t('batch.list_title')}
+              </h1>
+            </div>
+            <p className='mt-0.5 text-xs text-muted-foreground'>
+              Paso 5 del flujo de Compras — Trazabilidad de lotes MP, etiquetas QR por cliente, control FEFO y cuarentena.
+            </p>
+          </div>
+
+          <div className='flex shrink-0 flex-wrap items-center gap-2'>
+            <QrScannerDialogButton onSuccess={() => loadBatches()} />
+            <Button onClick={handleExportCsv} variant='outline' size='sm' className='h-9 gap-1.5'>
+              <IconDownload className='h-4 w-4' />
+              {isEnglish ? 'Export CSV' : 'Exportar CSV'}
+            </Button>
+            <Button
+              onClick={() => loadBatches()}
+              variant='outline'
+              size='sm'
+              className='h-9 gap-1.5'
+            >
+              <IconRefresh className='h-4 w-4' />
+              {t('common:refresh')}
+            </Button>
+            {canCreate && (
+              <Link href='/dashboard/compras/lotes/nuevo'>
+                <Button size='sm' className='h-9 gap-1.5 bg-emerald-700 text-white hover:bg-emerald-800'>
+                  <IconPlus className='h-4 w-4' />
+                  {t('batch.new_title')}
+                </Button>
+              </Link>
             )}
           </div>
-          <p className='text-sm text-muted-foreground'>
-            Paso 5 del flujo de Compras — Trazabilidad de lotes de materia prima, control FEFO por vencimiento y estado de disponibilidad / cuarentena.
-          </p>
         </div>
 
-        <div className='flex flex-wrap gap-2'>
-          <Button onClick={() => loadBatches(currentPage)} variant='outline' size='sm'>
-            <IconRefresh className='mr-2 h-4 w-4' /> {t('common:refresh')}
-          </Button>
-          {canCreate && (
-            <Link href='/dashboard/compras/lotes/nuevo'>
-              <Button size='sm'>
-                <IconPlus className='mr-2 h-4 w-4' /> {t('batch.new_title')}
+        {/* Franja de 4 KPIs operativos de Lotes y Perecibilidad */}
+        <div className='grid grid-cols-2 gap-3 lg:grid-cols-4'>
+          <div className='rounded-xl border border-emerald-950/10 bg-white px-4 py-3 shadow-xs dark:bg-card'>
+            <p className='text-[11px] font-medium uppercase tracking-wide text-muted-foreground'>
+              {isEnglish ? 'Total Batches' : 'Total Lotes'}
+            </p>
+            <p className='mt-1 text-2xl font-bold text-foreground'>{kpiStats.total}</p>
+          </div>
+          <div className='rounded-xl border border-amber-200/80 bg-white px-4 py-3 shadow-xs dark:bg-card'>
+            <p className='text-[11px] font-medium uppercase tracking-wide text-amber-800/80'>
+              {isEnglish ? 'FEFO Priority (≤30d + Stock)' : 'Prioridad FEFO (≤30d con Stock)'}
+            </p>
+            <p className='mt-1 text-2xl font-bold text-amber-700'>{kpiStats.expiringSoonWithStock}</p>
+          </div>
+          <div className='rounded-xl border border-rose-200/80 bg-white px-4 py-3 shadow-xs dark:bg-card'>
+            <p className='text-[11px] font-medium uppercase tracking-wide text-rose-800/80'>
+              {isEnglish ? 'Perishes Fast (≤60d)' : 'Se Dañan Más Rápido (≤60d)'}
+            </p>
+            <p className='mt-1 text-2xl font-bold text-rose-700'>{kpiStats.fastPerish}</p>
+          </div>
+          <div className='rounded-xl border border-emerald-200/80 bg-white px-4 py-3 shadow-xs dark:bg-card'>
+            <p className='text-[11px] font-medium uppercase tracking-wide text-emerald-800/80'>
+              {isEnglish ? 'Long Lasting (>180d)' : 'Perduran Más (>180d)'}
+            </p>
+            <p className='mt-1 text-2xl font-bold text-emerald-700'>{kpiStats.longLasting}</p>
+          </div>
+        </div>
+
+        {/* Alerta operativa FEFO si hay lotes por vencer con stock */}
+        {kpiStats.expiringSoonWithStock > 0 && (
+          <Alert className='border-amber-300 bg-amber-50/90 text-amber-950'>
+            <IconAlertTriangle className='h-4 w-4 text-amber-600' />
+            <AlertDescription className='flex flex-wrap items-center justify-between gap-2 text-xs'>
+              <span>
+                <strong>
+                  {isEnglish ? 'FEFO Alert:' : 'Prioridad de Despacho FEFO:'}
+                </strong>{' '}
+                {isEnglish
+                  ? `${kpiStats.expiringSoonWithStock} batch(es) with active stock are expired or expiring within 30 days. Dispatch these first.`
+                  : `Hay ${kpiStats.expiringSoonWithStock} lote(s) con stock activo próximos a vencer (≤30 días) o vencidos. Se muestran primero para consumo prioritario.`}
+              </span>
+              <Button
+                type='button'
+                size='sm'
+                variant='outline'
+                onClick={() => {
+                  setSortMode('FEFO_URGENT');
+                  setFefoFilter('EXPIRING_SOON');
+                  setAvailabilityFilter('IN_STOCK');
+                  setCurrentPage(1);
+                }}
+                className='h-7 border-amber-400 bg-white px-2.5 text-xs text-amber-900 hover:bg-amber-100'
+              >
+                {isEnglish ? 'View Expiring Stock' : 'Ver solo próximos a vencer'}
               </Button>
-            </Link>
-          )}
-        </div>
-      </div>
+            </AlertDescription>
+          </Alert>
+        )}
 
-      {/* Barra de búsqueda y filtros FEFO */}
-      <div className='flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'>
-        <div className='relative w-full sm:w-80'>
+      {/* Barra de búsqueda, ordenamiento y filtros FEFO / Perecibilidad */}
+      <div className='flex flex-col gap-2.5 rounded-xl border border-emerald-950/10 bg-white p-3 shadow-xs dark:bg-card xl:flex-row xl:items-center xl:justify-between'>
+        <div className='relative w-full xl:w-72'>
           <IconSearch className='absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground' />
           <Input
-            placeholder='Buscar por lote, producto o proveedor...'
+            placeholder={
+              isEnglish
+                ? 'Search batch, product or supplier...'
+                : 'Buscar por lote, producto o proveedor...'
+            }
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className='pl-9'
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              setCurrentPage(1);
+            }}
+            className='h-9 bg-white pl-9 text-xs'
           />
         </div>
 
         <div className='flex flex-wrap items-center gap-2'>
-          <span className='text-xs text-muted-foreground'>FEFO:</span>
-          <select
-            className='flex h-9 rounded-md border border-input bg-background px-3 py-1 text-sm'
-            value={fefoFilter}
-            onChange={(e) => setFefoFilter(e.target.value)}
-          >
-            <option value='ALL'>Todos</option>
-            <option value='EXPIRED'>Vencidos</option>
-            <option value='EXPIRING_SOON'>Próximos (≤30 días)</option>
-            <option value='VALID'>Vigentes</option>
-            <option value='NO_DATE'>Sin fecha</option>
-          </select>
+          <div className='flex items-center gap-1.5'>
+            <span className='text-[11px] font-medium text-muted-foreground'>
+              {isEnglish ? 'Sort:' : 'Ordenar:'}
+            </span>
+            <select
+              className='flex h-8 rounded-md border border-input bg-white px-2.5 py-1 text-xs font-medium'
+              value={sortMode}
+              onChange={(e) => {
+                setSortMode(e.target.value as BatchSortMode);
+                setCurrentPage(1);
+              }}
+            >
+              <option value='FEFO_URGENT'>
+                {isEnglish ? 'FEFO Priority (Expiring First)' : 'Prioridad FEFO (Próximos a vencer)'}
+              </option>
+              <option value='OLDEST_FIRST'>
+                {isEnglish ? 'Oldest to Newest (FIFO)' : 'Más antiguos a más recientes'}
+              </option>
+              <option value='NEWEST_FIRST'>
+                {isEnglish ? 'Newest to Oldest' : 'Más recientes a más antiguos'}
+              </option>
+              <option value='MOST_PERISHABLE'>
+                {isEnglish ? 'Most Perishable First' : 'Se dañan más rápido primero'}
+              </option>
+              <option value='MOST_DURABLE'>
+                {isEnglish ? 'Longest Lasting First' : 'Perduran más primero'}
+              </option>
+            </select>
+          </div>
 
-          <span className='ml-1 text-xs text-muted-foreground'>Estado:</span>
-          <select
-            className='flex h-9 rounded-md border border-input bg-background px-3 py-1 text-sm'
-            value={availabilityFilter}
-            onChange={(e) => setAvailabilityFilter(e.target.value)}
-          >
-            <option value='ALL'>Todos</option>
-            <option value='ACTIVE'>Activos</option>
-            <option value='DISABLED'>Cuarentena / Inactivos</option>
-            <option value='IN_STOCK'>Con Stock (&gt; 0)</option>
-          </select>
+          <div className='flex items-center gap-1.5'>
+            <span className='text-[11px] font-medium text-muted-foreground'>
+              {isEnglish ? 'Shelf Life:' : 'Durabilidad:'}
+            </span>
+            <select
+              className='flex h-8 rounded-md border border-input bg-white px-2.5 py-1 text-xs'
+              value={perishabilityFilter}
+              onChange={(e) => {
+                setPerishabilityFilter(e.target.value);
+                setCurrentPage(1);
+              }}
+            >
+              <option value='ALL'>{isEnglish ? 'All' : 'Todas'}</option>
+              <option value='HIGH'>{isEnglish ? 'Perishes Fast (≤60d)' : 'Se daña rápido (≤60d)'}</option>
+              <option value='MEDIUM'>{isEnglish ? 'Medium (61-180d)' : 'Duración media (61-180d)'}</option>
+              <option value='LOW'>{isEnglish ? 'Long Lasting (>180d)' : 'Perdura más (>180d)'}</option>
+            </select>
+          </div>
+
+          <div className='flex items-center gap-1.5'>
+            <span className='text-[11px] font-medium text-muted-foreground'>FEFO:</span>
+            <select
+              className='flex h-8 rounded-md border border-input bg-white px-2.5 py-1 text-xs'
+              value={fefoFilter}
+              onChange={(e) => {
+                setFefoFilter(e.target.value);
+                setCurrentPage(1);
+              }}
+            >
+              <option value='ALL'>{isEnglish ? 'All' : 'Todos'}</option>
+              <option value='EXPIRED'>{isEnglish ? 'Expired' : 'Vencidos'}</option>
+              <option value='EXPIRING_SOON'>{isEnglish ? 'Expiring (≤30d)' : 'Próximos (≤30d)'}</option>
+              <option value='VALID'>{isEnglish ? 'Valid' : 'Vigentes'}</option>
+              <option value='NO_DATE'>{isEnglish ? 'No Date' : 'Sin fecha'}</option>
+            </select>
+          </div>
+
+          <div className='flex items-center gap-1.5'>
+            <span className='text-[11px] font-medium text-muted-foreground'>
+              {isEnglish ? 'Status:' : 'Estado:'}
+            </span>
+            <select
+              className='flex h-8 rounded-md border border-input bg-white px-2.5 py-1 text-xs'
+              value={availabilityFilter}
+              onChange={(e) => {
+                setAvailabilityFilter(e.target.value);
+                setCurrentPage(1);
+              }}
+            >
+              <option value='ALL'>{isEnglish ? 'All' : 'Todos'}</option>
+              <option value='ACTIVE'>{isEnglish ? 'Active' : 'Activos'}</option>
+              <option value='DISABLED'>{isEnglish ? 'Quarantine' : 'Cuarentena'}</option>
+              <option value='IN_STOCK'>{isEnglish ? 'In Stock (>0)' : 'Con Stock (>0)'}</option>
+            </select>
+          </div>
         </div>
       </div>
 
@@ -366,74 +665,98 @@ export default function ListadoLotesPage() {
         <div className='py-8 text-center text-sm text-muted-foreground'>{t('common:loading')}</div>
       ) : (
         <>
-          <div className='overflow-x-auto rounded-md border'>
+          <div className='overflow-x-auto rounded-xl border border-emerald-950/10 bg-white shadow-xs dark:bg-card'>
             <Table>
               <TableHeader>
-                <TableRow>
-                  <TableHead className='w-[170px]'>{t('batch.batch_id')}</TableHead>
+                <TableRow className='bg-muted/35'>
+                  <TableHead className='w-[155px]'>{t('batch.batch_id')}</TableHead>
                   <TableHead>{t('batch.item_name')}</TableHead>
-                  <TableHead className='text-right'>{t('batch.batch_qty')}</TableHead>
-                  <TableHead>{t('batch.expiry_date')}</TableHead>
-                  <TableHead>FEFO</TableHead>
-                  <TableHead>Estado</TableHead>
+                  <TableHead className='w-[80px] text-right'>{isEnglish ? 'Qty' : 'Cant.'}</TableHead>
+                  <TableHead className='w-[110px]'>{isEnglish ? 'Expiry' : 'Vencimiento'}</TableHead>
+                  <TableHead className='w-[115px]'>FEFO</TableHead>
+                  <TableHead className='w-[125px]'>{isEnglish ? 'Shelf Life' : 'Durabilidad'}</TableHead>
+                  <TableHead className='w-[90px]'>{isEnglish ? 'Status' : 'Estado'}</TableHead>
                   <TableHead className='text-right'>{t('common:actions')}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredBatches.length === 0 ? (
+                {paginatedBatches.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={7} className='py-8 text-center text-sm text-muted-foreground'>
-                      No hay lotes de materia prima con ese filtro en esta página.
+                    <TableCell colSpan={8} className='py-8 text-center text-sm text-muted-foreground'>
+                      {isEnglish
+                        ? 'No raw material batches match this filter.'
+                        : 'No hay lotes de materia prima con ese filtro.'}
                     </TableCell>
                   </TableRow>
                 ) : (
-                  filteredBatches.map((batch) => {
+                  paginatedBatches.map((batch) => {
                     const isDisabled = Boolean(batch.disabled);
                     const fefo = getFefoInfo(batch.expiry_date);
+                    const perish = getPerishabilityInfo(batch, isEnglish);
 
                     return (
                       <TableRow key={batch.name} className={isDisabled ? 'opacity-65' : ''}>
                         <TableCell className='font-mono text-xs font-semibold'>
-                          {batch.batch_id || batch.name}
+                          <div className='truncate max-w-[155px]' title={batch.batch_id || batch.name}>
+                            {batch.batch_id || batch.name}
+                          </div>
+                          {batch.manufacturing_date && (
+                            <div className='text-[10px] font-normal text-muted-foreground'>
+                              {isEnglish ? 'Mfg:' : 'Fab:'} {batch.manufacturing_date}
+                            </div>
+                          )}
                         </TableCell>
                         <TableCell>
-                          <div className='font-medium'>{batch.item_name || batch.item}</div>
+                          <div className='text-xs font-semibold text-foreground'>
+                            {batch.item_name || batch.item}
+                          </div>
                           {batch.item && batch.item_name && (
-                            <div className='font-mono text-[11px] text-muted-foreground'>
+                            <div className='font-mono text-[10px] text-muted-foreground'>
                               {batch.item}
                             </div>
                           )}
                         </TableCell>
                         <FormattedTableCell value={batch.batch_qty} decimals={2} />
-                        <TableCell>{batch.expiry_date || '-'}</TableCell>
-                        <TableCell>
-                          <Badge variant='outline' className={fefo.badgeClass}>
+                        <TableCell className='text-xs font-medium whitespace-nowrap'>
+                          {batch.expiry_date || '—'}
+                        </TableCell>
+                        <TableCell className='whitespace-nowrap'>
+                          <Badge variant='outline' className={`text-[11px] ${fefo.badgeClass}`}>
                             {fefo.label}
                           </Badge>
                         </TableCell>
-                        <TableCell>
+                        <TableCell className='whitespace-nowrap'>
+                          <Badge
+                            variant='outline'
+                            className={`text-[11px] ${perish.badgeClass}`}
+                            title={perish.hint}
+                          >
+                            {perish.label}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className='whitespace-nowrap'>
                           {isDisabled ? (
                             <Badge
                               variant='outline'
-                              className='border-amber-300 bg-amber-100 text-amber-900'
+                              className='border-amber-300 bg-amber-100 text-[11px] text-amber-900'
                             >
-                              Cuarentena
+                              {isEnglish ? 'Quarantine' : 'Cuarentena'}
                             </Badge>
                           ) : (
                             <Badge
                               variant='outline'
-                              className='border-emerald-300 bg-emerald-100 text-emerald-800'
+                              className='border-emerald-300 bg-emerald-100 text-[11px] text-emerald-800'
                             >
-                              Activo
+                              {isEnglish ? 'Active' : 'Activo'}
                             </Badge>
                           )}
                         </TableCell>
-                        <TableCell className='text-right'>
-                          <div className='flex flex-wrap items-center justify-end gap-1.5'>
+                        <TableCell className='text-right whitespace-nowrap'>
+                          <div className='inline-flex items-center justify-end gap-1'>
                             <Link
                               href={`/dashboard/compras/lotes/detalle/${encodeURIComponent(batch.name)}`}
                             >
-                              <Button variant='outline' size='sm' className='h-8 px-2.5'>
+                              <Button variant='outline' size='sm' className='h-7 px-2 text-xs'>
                                 <IconEye className='mr-1 h-3.5 w-3.5' />
                                 {t('common:view')}
                               </Button>
@@ -444,7 +767,7 @@ export default function ListadoLotesPage() {
                                 <Link
                                   href={`/dashboard/compras/lotes/actualizar/${encodeURIComponent(batch.name)}`}
                                 >
-                                  <Button variant='outline' size='sm' className='h-8 px-2.5'>
+                                  <Button variant='outline' size='sm' className='h-7 px-2 text-xs'>
                                     <IconEdit className='mr-1 h-3.5 w-3.5' />
                                     {t('common:edit')}
                                   </Button>
@@ -452,7 +775,11 @@ export default function ListadoLotesPage() {
                                 <Button
                                   variant='outline'
                                   size='sm'
-                                  className='h-8 px-2.5'
+                                  className={
+                                    isDisabled
+                                      ? 'h-7 border-emerald-300 px-2 text-xs text-emerald-700 hover:bg-emerald-50'
+                                      : 'h-7 border-amber-300 px-2 text-xs text-amber-800 hover:bg-amber-50'
+                                  }
                                   disabled={togglingId === batch.name}
                                   onClick={() => handleToggleDisabled(batch)}
                                   title={
@@ -463,13 +790,13 @@ export default function ListadoLotesPage() {
                                 >
                                   {isDisabled ? (
                                     <>
-                                      <IconPower className='mr-1 h-3.5 w-3.5 text-emerald-600' />
-                                      Activar
+                                      <IconPower className='mr-1 h-3.5 w-3.5' />
+                                      {isEnglish ? 'Activate' : 'Activar'}
                                     </>
                                   ) : (
                                     <>
-                                      <IconBan className='mr-1 h-3.5 w-3.5 text-amber-600' />
-                                      Cuarentena
+                                      <IconBan className='mr-1 h-3.5 w-3.5' />
+                                      {isEnglish ? 'Quarantine' : 'Cuarentena'}
                                     </>
                                   )}
                                 </Button>
@@ -478,14 +805,13 @@ export default function ListadoLotesPage() {
 
                             {canDelete && (
                               <Button
-                                variant='destructive'
+                                variant='outline'
                                 size='sm'
-                                className='h-8 px-2.5'
+                                className='h-7 border-red-300 px-2 text-xs text-red-700 hover:bg-red-50'
                                 onClick={() => openDeleteModal(batch)}
                                 title='Eliminar lote sin movimientos vinculados (requiere confirmación)'
                               >
-                                <IconTrash className='mr-1 h-3.5 w-3.5' />
-                                Eliminar
+                                <IconTrash className='h-3.5 w-3.5' />
                               </Button>
                             )}
                           </div>
@@ -498,29 +824,33 @@ export default function ListadoLotesPage() {
             </Table>
           </div>
 
-          {total > 0 && (
+          {filteredBatches.length > 0 && (
             <div className='flex flex-col items-center justify-between gap-2 sm:flex-row'>
-              <div className='text-sm text-muted-foreground'>
-                Mostrando {(currentPage - 1) * pageSize + 1} a{' '}
-                {Math.min(currentPage * pageSize, total)} de {total} registros
+              <div className='text-xs text-muted-foreground'>
+                {isEnglish ? 'Showing' : 'Mostrando'} {(safePage - 1) * pageSize + 1} –{' '}
+                {Math.min(safePage * pageSize, filteredBatches.length)}{' '}
+                {isEnglish ? 'of' : 'de'} {filteredBatches.length}{' '}
+                {isEnglish ? 'batches' : 'lotes'}
               </div>
               <div className='flex items-center gap-2'>
                 <Button
                   variant='outline'
                   size='sm'
-                  onClick={() => handlePageChange(currentPage - 1)}
-                  disabled={currentPage === 1 || loading}
+                  className='h-8'
+                  onClick={() => handlePageChange(safePage - 1)}
+                  disabled={safePage === 1 || loading}
                 >
                   <IconChevronLeft className='h-4 w-4' />
                 </Button>
-                <span className='text-sm'>
-                  Página {currentPage} de {totalPages}
+                <span className='text-xs font-medium'>
+                  {isEnglish ? 'Page' : 'Página'} {safePage} {isEnglish ? 'of' : 'de'} {totalPages}
                 </span>
                 <Button
                   variant='outline'
                   size='sm'
-                  onClick={() => handlePageChange(currentPage + 1)}
-                  disabled={currentPage === totalPages || loading}
+                  className='h-8'
+                  onClick={() => handlePageChange(safePage + 1)}
+                  disabled={safePage === totalPages || loading}
                 >
                   <IconChevronRight className='h-4 w-4' />
                 </Button>
@@ -580,6 +910,7 @@ export default function ListadoLotesPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+      </div>
+    </PageContainer>
   );
 }

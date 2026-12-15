@@ -303,15 +303,56 @@ export class ResourceService {
       this.logger.log(`Updating ${doctype}/${id} with data: ${JSON.stringify(data)}`);
       return await this.erpNextClient.update(doctype, id, data);
     } catch (error: any) {
+      const rawMessage =
+        error?.response?.data?.message ||
+        error?.response?.data?.error ||
+        error?.message ||
+        'Error al actualizar documento en ERPNext';
+
+      // En ERPNext, si un Batch fue enviado (docstatus = 1), cambiar disabled (Cuarentena),
+      // expiry_date o description falla si el campo no tiene allow_on_submit = 1.
+      // Aplicamos el Property Setter oficial de Frappe y reintentamos automáticamente.
+      if (
+        doctype === 'Batch' &&
+        /Not allowed to change .* after submission/i.test(String(rawMessage))
+      ) {
+        try {
+          const allowedBatchFields = ['disabled', 'expiry_date', 'description', 'manufacturing_date'];
+          const fieldsToAllow = Object.keys(data || {}).filter((k) =>
+            allowedBatchFields.includes(k),
+          );
+          for (const fieldName of fieldsToAllow) {
+            try {
+              await this.erpNextClient.insert('Property Setter', {
+                doctype_or_field: 'DocField',
+                doc_type: 'Batch',
+                field_name: fieldName,
+                property: 'allow_on_submit',
+                property_type: 'Check',
+                value: '1',
+              });
+              this.logger.log(
+                `[BATCH-QUARANTINE] Property Setter allow_on_submit=1 aplicado a Batch.${fieldName}`,
+              );
+            } catch {
+              // Puede ya existir el Property Setter; continuamos con el reintento
+            }
+          }
+          return await this.erpNextClient.update(doctype, id, data);
+        } catch (retryErr: any) {
+          this.logger.error(
+            `Error reintentando actualización de Batch/${id}: ${(retryErr as Error).message}`,
+          );
+          throw new BadRequestException(
+            retryErr?.response?.data?.message ||
+              retryErr?.message ||
+              'No se pudo actualizar el estado del lote en ERPNext.',
+          );
+        }
+      }
+
       this.logger.error(`Error updating ${doctype}/${id}: ${(error as Error).message}`);
-      
-      // Extraer mensaje de error específico de ERPNext si está disponible
-      const errorMessage = error?.response?.data?.message || 
-                          error?.response?.data?.error || 
-                          error?.message || 
-                          'Error al actualizar documento en ERPNext';
-      
-      throw new BadRequestException(errorMessage);
+      throw new BadRequestException(rawMessage);
     }
   }
 

@@ -65,10 +65,14 @@ class RelatedDataService {
 
   // ==================== BATCHES ====================
 
-  async getBatches(itemCode?: string): Promise<ApiResponse<{ data: Array<{ name: string; batch_id: string; item: string }> }>> {
-    const filterParams = itemCode ? `filters=${JSON.stringify([["item", "=", itemCode]])}&` : '';
-    const params = `?${filterParams}limit_page_length=200`;
-    return this.apiRequest<{ data: Array<{ name: string; batch_id: string; item: string }> }>(`/api/resource/Batch${params}`);
+  async getBatches(itemCode?: string): Promise<ApiResponse<{ data: Array<{ name: string; batch_id: string; item: string; batch_qty?: number; expiry_date?: string }> }>> {
+    const query = new URLSearchParams({ limit_page_length: '200' });
+    if (itemCode && itemCode.trim()) {
+      query.set('filters', JSON.stringify([['item', '=', itemCode.trim()]]));
+    }
+    return this.apiRequest<{ data: Array<{ name: string; batch_id: string; item: string; batch_qty?: number; expiry_date?: string }> }>(
+      `/api/resource/Batch?${query.toString()}`,
+    );
   }
 }
 

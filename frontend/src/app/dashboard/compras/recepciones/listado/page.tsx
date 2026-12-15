@@ -12,6 +12,7 @@ import {
   IconChevronLeft,
   IconChevronRight,
   IconClipboardCheck,
+  IconDownload,
   IconEdit,
   IconEye,
   IconPlus,
@@ -46,6 +47,19 @@ import purchaseManagementService from '@/features/compras/services/purchase-mana
 import { PurchaseReceipt } from '@/features/compras/types/purchase.types';
 import { useStatusTranslation } from '@/lib/utils/translation-utils';
 import { useDynamicMenu } from '@/hooks/use-dynamic-menu';
+import PageContainer from '@/components/layout/page-container';
+import { downloadCsv } from '@/lib/export-csv';
+
+function parseQualityRequiredError(message: string): { isQualityRequired: boolean; itemCode?: string } {
+  const match = message.match(/Quality Inspection is required for Item\s+([^\s.,;]+)/i);
+  if (match) {
+    return { isQualityRequired: true, itemCode: match[1] };
+  }
+  if (/Quality Inspection.*required/i.test(message)) {
+    return { isQualityRequired: true };
+  }
+  return { isQualityRequired: false };
+}
 
 const RECEIPT_CANCEL_PRESET_REASONS = [
   'Error en cantidades recibidas o rechazadas',
@@ -123,6 +137,11 @@ export default function ListadoRecepcionesPage() {
   // Modal de Confirmación de Ingreso a Inventario (Submit Draft)
   const [submitTarget, setSubmitTarget] = useState<PurchaseReceipt | null>(null);
   const [submittingDraft, setSubmittingDraft] = useState(false);
+  const [submitModalError, setSubmitModalError] = useState<{
+    message: string;
+    requiresQuality?: boolean;
+    itemCode?: string;
+  } | null>(null);
 
   // Modal Profesional de Anulación de Recepción
   const [cancelTarget, setCancelTarget] = useState<PurchaseReceipt | null>(null);
@@ -222,17 +241,29 @@ export default function ListadoRecepcionesPage() {
     if (!submitTarget) return;
     setSubmittingDraft(true);
     setError(null);
+    setSubmitModalError(null);
     setSuccessMsg(null);
     try {
       await purchaseManagementService.submitPurchaseReceipt(submitTarget.name);
       setSuccessMsg(
-        `Recepción ${submitTarget.name} confirmada en inventario. Ahora puedes realizar el Control de Calidad MP (Paso 4).`
+        `Recepción ${submitTarget.name} confirmada en inventario correctamente.`
       );
       setSubmitTarget(null);
       await loadReceipts(currentPage);
     } catch (err: any) {
-      setError(err?.message || 'No se pudo confirmar la recepción en ERPNext.');
-      setSubmitTarget(null);
+      const rawMsg = err?.message || 'No se pudo confirmar la recepción en ERPNext.';
+      const qiCheck = parseQualityRequiredError(rawMsg);
+      if (qiCheck.isQualityRequired) {
+        setSubmitModalError({
+          requiresQuality: true,
+          itemCode: qiCheck.itemCode,
+          message: qiCheck.itemCode
+            ? `El producto ${qiCheck.itemCode} requiere Control de Calidad aprobado antes de ingresar a inventario.`
+            : 'Esta recepción incluye productos que requieren Control de Calidad aprobado antes de ingresar a inventario.',
+        });
+      } else {
+        setSubmitModalError({ message: rawMsg });
+      }
     } finally {
       setSubmittingDraft(false);
     }
@@ -288,42 +319,58 @@ export default function ListadoRecepcionesPage() {
 
   const totalPages = Math.ceil(total / pageSize);
 
+  const handleExportCsv = () => {
+    downloadCsv(
+      'recepciones-compra',
+      ['ID Recepción', 'Proveedor', 'Fecha', 'Estado', 'Total General'],
+      filteredReceipts.map((row) => [
+        row.name,
+        row.supplier_name || row.supplier || '',
+        row.posting_date || '',
+        translateStatus(String(row.status || '')),
+        row.grand_total ?? 0,
+      ]),
+    );
+  };
+
   return (
-    <div className='space-y-5 p-6'>
-      {/* Cabecera */}
-      <div className='flex flex-col justify-between gap-4 sm:flex-row sm:items-center'>
-        <div>
-          <div className='flex flex-wrap items-center gap-2'>
-            <IconTruckDelivery className='h-6 w-6 text-amber-600' />
-            <h1 className='text-2xl font-bold'>{t('purchase_receipt.list_title')}</h1>
-            {canCancel && (
-              <Badge
-                variant='outline'
-                className='gap-1 border-emerald-500/40 bg-emerald-500/10 text-xs text-emerald-700'
-              >
-                <IconShieldCheck className='h-3.5 w-3.5' />
-                Anulación habilitada ({activeRole?.name})
-              </Badge>
+    <PageContainer scrollable>
+      <div className='w-full min-w-0 space-y-4'>
+        {/* Cabecera ejecutiva */}
+        <div className='flex flex-col justify-between gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3.5 shadow-xs dark:bg-card lg:flex-row lg:items-center'>
+          <div className='min-w-0'>
+            <div className='flex flex-wrap items-center gap-2'>
+              <span className='flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70'>
+                <IconTruckDelivery className='h-4 w-4' />
+              </span>
+              <h1 className='text-lg font-bold tracking-tight text-foreground sm:text-xl'>
+                {t('purchase_receipt.list_title')}
+              </h1>
+            </div>
+            <p className='mt-0.5 text-xs text-muted-foreground'>
+              Paso 3 del flujo de Compras — Registro físico en bodega, control de calidad MP y confirmación de ingreso a inventario.
+            </p>
+          </div>
+
+          <div className='flex shrink-0 flex-wrap items-center gap-2'>
+            <Button onClick={handleExportCsv} variant='outline' size='sm' className='h-9 gap-1.5'>
+              <IconDownload className='h-4 w-4' />
+              Exportar CSV
+            </Button>
+            <Button onClick={() => loadReceipts(currentPage)} variant='outline' size='sm' className='h-9 gap-1.5'>
+              <IconRefresh className='h-4 w-4' />
+              {t('common:refresh')}
+            </Button>
+            {canCreate && (
+              <Link href='/dashboard/compras/recepciones/nueva'>
+                <Button size='sm' className='h-9 gap-1.5 bg-emerald-700 text-white hover:bg-emerald-800'>
+                  <IconPlus className='h-4 w-4' />
+                  Nueva Recepción
+                </Button>
+              </Link>
             )}
           </div>
-          <p className='text-sm text-muted-foreground'>
-            Paso 3 del flujo de Compras — Registro físico de materia prima en bodega, ingreso a inventario y enlace a Control de Calidad MP.
-          </p>
         </div>
-
-        <div className='flex flex-wrap gap-2'>
-          <Button onClick={() => loadReceipts(currentPage)} variant='outline' size='sm'>
-            <IconRefresh className='mr-2 h-4 w-4' /> {t('common:refresh')}
-          </Button>
-          {canCreate && (
-            <Link href='/dashboard/compras/recepciones/nueva'>
-              <Button size='sm'>
-                <IconPlus className='mr-2 h-4 w-4' /> {t('purchase_receipt.new_title')}
-              </Button>
-            </Link>
-          )}
-        </div>
-      </div>
 
       {/* Barra de búsqueda y filtro por estado */}
       <div className='flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'>
@@ -379,15 +426,15 @@ export default function ListadoRecepcionesPage() {
         <div className='py-8 text-center text-sm text-muted-foreground'>{t('common:loading')}</div>
       ) : (
         <>
-          <div className='overflow-x-auto rounded-md border'>
+          <div className='overflow-x-auto rounded-xl border border-emerald-950/10 bg-white shadow-xs dark:bg-card'>
             <Table>
               <TableHeader>
-                <TableRow>
-                  <TableHead className='w-[180px]'>{t('common:id')}</TableHead>
+                <TableRow className='bg-muted/35'>
+                  <TableHead className='w-[155px]'>{t('common:id')}</TableHead>
                   <TableHead>{t('purchase_receipt.supplier')}</TableHead>
-                  <TableHead>{t('purchase_receipt.date')}</TableHead>
-                  <TableHead>{t('purchase_receipt.status')}</TableHead>
-                  <TableHead className='text-right'>{t('purchase_receipt.grand_total')}</TableHead>
+                  <TableHead className='w-[105px]'>{t('purchase_receipt.date')}</TableHead>
+                  <TableHead className='w-[115px]'>{t('purchase_receipt.status')}</TableHead>
+                  <TableHead className='w-[110px] text-right'>{t('purchase_receipt.grand_total')}</TableHead>
                   <TableHead className='text-right'>{t('common:actions')}</TableHead>
                 </TableRow>
               </TableHeader>
@@ -421,9 +468,9 @@ export default function ListadoRecepcionesPage() {
                         </TableCell>
                         <FormattedTableCell value={receipt.grand_total} decimals={2} />
                         <TableCell className='text-right'>
-                          <div className='flex flex-wrap items-center justify-end gap-1.5'>
-                            <Link href={`/dashboard/compras/recepciones/detalle/${receipt.name}`}>
-                              <Button variant='outline' size='sm' className='h-8 px-2.5'>
+                          <div className='flex flex-wrap items-center justify-end gap-1'>
+                            <Link href={`/dashboard/compras/recepciones/detalle/${encodeURIComponent(receipt.name)}`}>
+                              <Button variant='outline' size='sm' className='h-7 px-2 text-xs'>
                                 <IconEye className='mr-1 h-3.5 w-3.5' />
                                 {t('common:view')}
                               </Button>
@@ -431,16 +478,19 @@ export default function ListadoRecepcionesPage() {
 
                             {canEdit && isDraft && (
                               <>
-                                <Link href={`/dashboard/compras/recepciones/actualizar/${receipt.name}`}>
-                                  <Button variant='outline' size='sm' className='h-8 px-2.5'>
+                                <Link href={`/dashboard/compras/recepciones/actualizar/${encodeURIComponent(receipt.name)}`}>
+                                  <Button variant='outline' size='sm' className='h-7 px-2 text-xs'>
                                     <IconEdit className='mr-1 h-3.5 w-3.5' />
                                     {t('common:edit')}
                                   </Button>
                                 </Link>
                                 <Button
                                   size='sm'
-                                  className='h-8 px-2.5'
-                                  onClick={() => setSubmitTarget(receipt)}
+                                  className='h-7 bg-emerald-700 px-2 text-xs text-white hover:bg-emerald-800'
+                                  onClick={() => {
+                                    setSubmitModalError(null);
+                                    setSubmitTarget(receipt);
+                                  }}
                                   title='Confirmar ingreso de mercancía a inventario'
                                 >
                                   <IconCheck className='mr-1 h-3.5 w-3.5' />
@@ -449,15 +499,19 @@ export default function ListadoRecepcionesPage() {
                               </>
                             )}
 
-                            {isSubmitted && canCreateQuality && (
+                            {!isCancelled && canCreateQuality && (
                               <Link
                                 href={`/dashboard/compras/calidad/nueva?from_pr=${encodeURIComponent(receipt.name)}`}
                               >
                                 <Button
                                   variant='outline'
                                   size='sm'
-                                  className='h-8 border-emerald-500/40 px-2.5 text-emerald-700 hover:bg-emerald-50'
-                                  title='Continuar a Paso 4: Control de Calidad MP'
+                                  className='h-7 border-emerald-500/40 px-2 text-xs text-emerald-700 hover:bg-emerald-50'
+                                  title={
+                                    isDraft
+                                      ? 'Crear Inspección de Calidad antes de confirmar el ingreso'
+                                      : 'Crear Control de Calidad MP para esta recepción'
+                                  }
                                 >
                                   <IconClipboardCheck className='mr-1 h-3.5 w-3.5' />
                                   Calidad
@@ -467,9 +521,9 @@ export default function ListadoRecepcionesPage() {
 
                             {canCancel && isSubmitted && (
                               <Button
-                                variant='destructive'
+                                variant='outline'
                                 size='sm'
-                                className='h-8 px-2.5'
+                                className='h-7 border-red-300 px-2 text-xs text-red-700 hover:bg-red-50'
                                 onClick={() => openCancelModal(receipt)}
                                 title='Anular recepción de mercancía (requiere motivo y confirmación)'
                               >
@@ -480,9 +534,9 @@ export default function ListadoRecepcionesPage() {
 
                             {canDeleteDraft && isDraft && (
                               <Button
-                                variant='destructive'
+                                variant='outline'
                                 size='sm'
-                                className='h-8 px-2.5'
+                                className='h-7 border-red-300 px-2 text-xs text-red-700 hover:bg-red-50'
                                 onClick={() => setDeleteTarget(receipt)}
                                 title='Eliminar borrador de recepción'
                               >
@@ -533,7 +587,15 @@ export default function ListadoRecepcionesPage() {
       )}
 
       {/* Modal Confirmar Ingreso a Inventario (Submit Draft) */}
-      <Dialog open={Boolean(submitTarget)} onOpenChange={(open) => !open && setSubmitTarget(null)}>
+      <Dialog
+        open={Boolean(submitTarget)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setSubmitTarget(null);
+            setSubmitModalError(null);
+          }
+        }}
+      >
         <DialogContent className='sm:max-w-md'>
           <DialogHeader>
             <DialogTitle className='flex items-center gap-2 text-emerald-700'>
@@ -543,19 +605,62 @@ export default function ListadoRecepcionesPage() {
             <DialogDescription>
               Al confirmar la recepción <strong>{submitTarget?.name}</strong> (proveedor{' '}
               <strong>{submitTarget?.supplier_name || submitTarget?.supplier}</strong>), ERPNext
-              registrará el ingreso físico de la materia prima en bodega (<code>docstatus = 1</code>)
-              y habilitará el Control de Calidad MP (Paso 4).
+              registrará el ingreso físico de la materia prima en bodega (<code>docstatus = 1</code>).
             </DialogDescription>
           </DialogHeader>
+
+          {submitModalError && (
+            <Alert
+              variant={submitModalError.requiresQuality ? 'default' : 'destructive'}
+              className={
+                submitModalError.requiresQuality
+                  ? 'border-amber-300 bg-amber-50 text-amber-950'
+                  : undefined
+              }
+            >
+              <IconAlertTriangle className='h-4 w-4 text-amber-600' />
+              <AlertDescription className='space-y-2.5 text-xs'>
+                <p className='font-medium'>{submitModalError.message}</p>
+                {submitModalError.requiresQuality && submitTarget && (
+                  <div className='space-y-2'>
+                    <p className='text-amber-900/90'>
+                      <strong>Pasos rápidos:</strong> 1) Crea y aprueba la Inspección de Calidad
+                      para esta recepción. 2) Regresa aquí y pulsa <strong>Confirmar</strong>.
+                    </p>
+                    <Link
+                      href={`/dashboard/compras/calidad/nueva?from_pr=${encodeURIComponent(submitTarget.name)}`}
+                      onClick={() => setSubmitTarget(null)}
+                    >
+                      <Button
+                        size='sm'
+                        className='h-8 w-full gap-1.5 bg-emerald-700 text-white hover:bg-emerald-800'
+                      >
+                        <IconClipboardCheck className='h-4 w-4' />
+                        Ir a Control de Calidad ({submitTarget.name})
+                      </Button>
+                    </Link>
+                  </div>
+                )}
+              </AlertDescription>
+            </Alert>
+          )}
+
           <DialogFooter className='gap-2 sm:gap-0'>
             <Button
               variant='outline'
-              onClick={() => setSubmitTarget(null)}
+              onClick={() => {
+                setSubmitTarget(null);
+                setSubmitModalError(null);
+              }}
               disabled={submittingDraft}
             >
               Cancelar
             </Button>
-            <Button onClick={handleConfirmSubmit} disabled={submittingDraft}>
+            <Button
+              onClick={handleConfirmSubmit}
+              disabled={submittingDraft}
+              className='bg-emerald-700 text-white hover:bg-emerald-800'
+            >
               <IconCheck className='mr-1.5 h-4 w-4' />
               {submittingDraft ? 'Confirmando...' : 'Confirmar Inventario'}
             </Button>
@@ -699,6 +804,7 @@ export default function ListadoRecepcionesPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+      </div>
+    </PageContainer>
   );
 }

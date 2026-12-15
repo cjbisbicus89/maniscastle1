@@ -42,6 +42,10 @@ import purchaseManagementService from '@/features/compras/services/purchase-mana
 import { PurchaseOrder } from '@/features/compras/types/purchase.types';
 import { useStatusTranslation } from '@/lib/utils/translation-utils';
 import { useDynamicMenu } from '@/hooks/use-dynamic-menu';
+import CorporateSignaturesFooter from '@/components/print/CorporateSignaturesFooter';
+import PrintWithSignaturesButton, {
+  usePrintSignatures,
+} from '@/components/print/PrintWithSignaturesButton';
 
 const CANCEL_PRESET_REASONS = [
   'Error en cantidades o precios',
@@ -100,7 +104,18 @@ export default function DetalleOrdenPage() {
     return extra ? `${cancelPreset} — ${extra}` : cancelPreset;
   }, [cancelPreset, cancelDetails]);
 
-  const handlePrint = () => window.print();
+  const signatureLabels = useMemo<[string, string, string]>(
+    () => [
+      t('common:print_signature_1', 'Elaborado por'),
+      t('common:print_signature_2', 'Revisado por'),
+      t('common:print_signature_3', 'Aprobado por'),
+    ],
+    [t],
+  );
+  const { slots: signatureSlots, setSlots: setSignatureSlots } = usePrintSignatures(
+    (params.id as string) || '',
+    signatureLabels,
+  );
 
   const loadOrder = async () => {
     try {
@@ -235,10 +250,13 @@ export default function DetalleOrdenPage() {
                 </Button>
               </Link>
             )}
-            <Button variant="outline" size="sm" onClick={handlePrint} className="h-9 gap-1.5">
-              <IconPrinter className="h-4 w-4" />
-              {t('common:print')}
-            </Button>
+            <PrintWithSignaturesButton
+              documentCode={order.name}
+              signatureLabels={signatureLabels}
+              slots={signatureSlots}
+              onChangeSlots={setSignatureSlots}
+              buttonLabel={t('common:print')}
+            />
             {order.docstatus === 0 && canEdit && (
               <Link href={`/dashboard/compras/ordenes/actualizar/${encodeURIComponent(order.name)}`}>
                 <Button variant="outline" size="sm" className="h-9 gap-1.5">
@@ -519,18 +537,8 @@ export default function DetalleOrdenPage() {
             </div>
           </div>
 
-          {/* Firmas compactas en la misma hoja */}
-          <div className="mt-8 grid grid-cols-3 gap-6 text-center text-[10px] text-gray-700">
-            <div>
-              <div className="border-t border-gray-500 pt-1">{t('common:print_signature_1')}</div>
-            </div>
-            <div>
-              <div className="border-t border-gray-500 pt-1">{t('common:print_signature_2')}</div>
-            </div>
-            <div>
-              <div className="border-t border-gray-500 pt-1">{t('common:print_signature_3')}</div>
-            </div>
-          </div>
+          {/* Firmas compactas (Manual o Electrónica) en la misma hoja */}
+          <CorporateSignaturesFooter labels={signatureLabels} slots={signatureSlots} />
         </div>
 
         {/* Vista interactiva de pantalla — oculta al imprimir para ahorrar papel */}

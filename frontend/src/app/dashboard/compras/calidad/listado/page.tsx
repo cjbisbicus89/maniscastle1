@@ -11,6 +11,7 @@ import {
   IconCheck,
   IconChevronLeft,
   IconChevronRight,
+  IconDownload,
   IconEdit,
   IconEye,
   IconKey,
@@ -44,6 +45,8 @@ import purchaseManagementService from '@/features/compras/services/purchase-mana
 import { QualityInspection } from '@/features/compras/types/purchase.types';
 import { useQualityInspectionTranslation } from '@/lib/utils/translation-utils';
 import { useDynamicMenu } from '@/hooks/use-dynamic-menu';
+import PageContainer from '@/components/layout/page-container';
+import { downloadCsv } from '@/lib/export-csv';
 
 const QI_CANCEL_PRESET_REASONS = [
   'Error en mediciones de humedad o parámetros',
@@ -75,7 +78,7 @@ function getStatusBadgeClass(status?: string, docstatus?: number): string {
     return 'bg-red-100 text-red-800 border-red-300 hover:bg-red-100';
   }
   if (docstatus === 0 || status === 'Draft') {
-    return 'bg-slate-100 text-slate-700 border-slate-300 hover:bg-slate-100';
+    return 'bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-50';
   }
   if (status === 'Accepted') {
     return 'bg-emerald-100 text-emerald-800 border-emerald-300 hover:bg-emerald-100';
@@ -87,7 +90,8 @@ function getStatusBadgeClass(status?: string, docstatus?: number): string {
 }
 
 export default function ListadoCalidadPage() {
-  const { t } = useTranslation(['purchases', 'common']);
+  const { t, i18n } = useTranslation(['purchases', 'common']);
+  const isEnglish = (i18n.language || 'es').toLowerCase().startsWith('en');
   const { translateInspectionType, translateStatus } = useQualityInspectionTranslation();
   const { activeRole, getPermissionForPath } = useDynamicMenu();
 
@@ -286,42 +290,139 @@ export default function ListadoCalidadPage() {
 
   const totalPages = Math.ceil(total / pageSize);
 
+  const kpiStats = useMemo(() => {
+    let accepted = 0;
+    let pending = 0;
+    let rejectedOrCancelled = 0;
+    for (const insp of inspections) {
+      const cancelled = insp.docstatus === 2 || insp.status === 'Cancelled';
+      const draft = insp.docstatus === 0 || insp.status === 'Draft';
+      if (cancelled || insp.status === 'Rejected') {
+        rejectedOrCancelled++;
+      } else if (draft) {
+        pending++;
+      } else if (insp.status === 'Accepted') {
+        accepted++;
+      }
+    }
+    return {
+      total: total || inspections.length,
+      accepted,
+      pending,
+      rejectedOrCancelled,
+    };
+  }, [inspections, total]);
+
+  const handleExportCsv = () => {
+    downloadCsv(
+      'inspecciones-calidad',
+      [
+        'ID',
+        isEnglish ? 'Item Code' : 'Código Ítem',
+        isEnglish ? 'Item Name' : 'Producto',
+        isEnglish ? 'Reference' : 'Referencia',
+        isEnglish ? 'Type' : 'Tipo',
+        isEnglish ? 'Report Date' : 'Fecha Reporte',
+        isEnglish ? 'Status' : 'Estado',
+      ],
+      filteredInspections.map((insp) => {
+        const isCancelled = insp.docstatus === 2 || insp.status === 'Cancelled';
+        const isDraft = insp.docstatus === 0 || insp.status === 'Draft';
+        const statusLabel = isCancelled
+          ? isEnglish
+            ? 'Cancelled'
+            : 'Anulada'
+          : isDraft
+            ? isEnglish
+              ? 'Draft (Pending)'
+              : 'Borrador (Pendiente)'
+            : translateStatus(insp.status || '');
+        return [
+          insp.name,
+          insp.item_code || '',
+          insp.item_name || '',
+          insp.reference_name || '',
+          translateInspectionType(insp.inspection_type),
+          insp.report_date || '',
+          statusLabel,
+        ];
+      }),
+    );
+  };
+
   return (
-    <div className='space-y-5 p-6'>
-      {/* Cabecera */}
-      <div className='flex flex-col justify-between gap-4 sm:flex-row sm:items-center'>
-        <div>
-          <div className='flex flex-wrap items-center gap-2'>
-            <IconShieldCheck className='h-6 w-6 text-green-700' />
-            <h1 className='text-2xl font-bold'>{t('quality_inspection.list_title')}</h1>
-            {canCancel && (
-              <Badge
-                variant='outline'
-                className='gap-1 border-emerald-500/40 bg-emerald-500/10 text-xs text-emerald-700'
-              >
-                <IconShieldCheck className='h-3.5 w-3.5' />
-                Anulación habilitada ({activeRole?.name})
-              </Badge>
+    <PageContainer scrollable>
+      <div className='w-full min-w-0 space-y-4'>
+        {/* Cabecera ejecutiva blanca */}
+        <div className='flex flex-col justify-between gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3.5 shadow-xs dark:bg-card lg:flex-row lg:items-center'>
+          <div className='min-w-0'>
+            <div className='flex flex-wrap items-center gap-2'>
+              <span className='flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70'>
+                <IconShieldCheck className='h-4 w-4' />
+              </span>
+              <h1 className='text-lg font-bold tracking-tight text-foreground sm:text-xl'>
+                {t('quality_inspection.list_title')}
+              </h1>
+            </div>
+            <p className='mt-0.5 text-xs text-muted-foreground'>
+              {isEnglish
+                ? 'Step 4 of Purchasing — Food safety, moisture, and raw material specifications before releasing RM Batches.'
+                : 'Paso 4 del flujo de Compras — Control de inocuidad, humedad y especificaciones de materia prima antes de liberar Lotes MP.'}
+            </p>
+          </div>
+
+          <div className='flex shrink-0 flex-wrap items-center gap-2'>
+            <Button onClick={handleExportCsv} variant='outline' size='sm' className='h-9 gap-1.5'>
+              <IconDownload className='h-4 w-4' />
+              {isEnglish ? 'Export CSV' : 'Exportar CSV'}
+            </Button>
+            <Button
+              onClick={() => loadInspections(currentPage)}
+              variant='outline'
+              size='sm'
+              className='h-9 gap-1.5'
+            >
+              <IconRefresh className='h-4 w-4' />
+              {t('common:refresh')}
+            </Button>
+            {canCreate && (
+              <Link href='/dashboard/compras/calidad/nueva'>
+                <Button size='sm' className='h-9 gap-1.5 bg-emerald-700 text-white hover:bg-emerald-800'>
+                  <IconPlus className='h-4 w-4' />
+                  {t('quality_inspection.new_title')}
+                </Button>
+              </Link>
             )}
           </div>
-          <p className='text-sm text-muted-foreground'>
-            Paso 4 del flujo de Compras — Control de inocuidad, humedad y especificaciones de materia prima antes de liberar Lotes MP.
-          </p>
         </div>
 
-        <div className='flex flex-wrap gap-2'>
-          <Button onClick={() => loadInspections(currentPage)} variant='outline' size='sm'>
-            <IconRefresh className='mr-2 h-4 w-4' /> {t('common:refresh')}
-          </Button>
-          {canCreate && (
-            <Link href='/dashboard/compras/calidad/nueva'>
-              <Button size='sm'>
-                <IconPlus className='mr-2 h-4 w-4' /> {t('quality_inspection.new_title')}
-              </Button>
-            </Link>
-          )}
+        {/* Franja ejecutiva de 4 KPIs */}
+        <div className='grid grid-cols-2 gap-3 lg:grid-cols-4'>
+          <div className='rounded-xl border border-emerald-950/10 bg-white px-4 py-3 shadow-xs dark:bg-card'>
+            <p className='text-[11px] font-medium uppercase tracking-wide text-muted-foreground'>
+              {isEnglish ? 'Total Inspections' : 'Total Inspecciones'}
+            </p>
+            <p className='mt-1 text-2xl font-bold text-foreground'>{kpiStats.total}</p>
+          </div>
+          <div className='rounded-xl border border-emerald-200/80 bg-white px-4 py-3 shadow-xs dark:bg-card'>
+            <p className='text-[11px] font-medium uppercase tracking-wide text-emerald-800/80'>
+              {isEnglish ? 'Accepted (Page)' : 'Aprobadas (Página)'}
+            </p>
+            <p className='mt-1 text-2xl font-bold text-emerald-700'>{kpiStats.accepted}</p>
+          </div>
+          <div className='rounded-xl border border-amber-200/80 bg-white px-4 py-3 shadow-xs dark:bg-card'>
+            <p className='text-[11px] font-medium uppercase tracking-wide text-amber-800/80'>
+              {isEnglish ? 'Pending Validation' : 'Pendientes por Validar'}
+            </p>
+            <p className='mt-1 text-2xl font-bold text-amber-700'>{kpiStats.pending}</p>
+          </div>
+          <div className='rounded-xl border border-rose-200/80 bg-white px-4 py-3 shadow-xs dark:bg-card'>
+            <p className='text-[11px] font-medium uppercase tracking-wide text-rose-800/80'>
+              {isEnglish ? 'Rejected / Cancelled' : 'Rechazadas / Anuladas'}
+            </p>
+            <p className='mt-1 text-2xl font-bold text-rose-700'>{kpiStats.rejectedOrCancelled}</p>
+          </div>
         </div>
-      </div>
 
       {/* Barra de búsqueda y filtros */}
       <div className='flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'>
@@ -390,13 +491,13 @@ export default function ListadoCalidadPage() {
         <div className='py-8 text-center text-sm text-muted-foreground'>{t('common:loading')}</div>
       ) : (
         <>
-          <div className='overflow-x-auto rounded-md border'>
+          <div className='overflow-x-auto rounded-xl border border-emerald-950/10 bg-white shadow-xs dark:bg-card'>
             <Table>
               <TableHeader>
-                <TableRow>
-                  <TableHead className='w-[180px]'>{t('common:id')}</TableHead>
+                <TableRow className='bg-muted/35'>
+                  <TableHead className='w-[160px]'>{t('common:id')}</TableHead>
                   <TableHead>{t('quality_inspection.item_name')}</TableHead>
-                  <TableHead>Referencia</TableHead>
+                  <TableHead>{isEnglish ? 'Reference' : 'Referencia'}</TableHead>
                   <TableHead>{t('quality_inspection.inspection_type')}</TableHead>
                   <TableHead>{t('quality_inspection.report_date')}</TableHead>
                   <TableHead>{t('quality_inspection.status')}</TableHead>
@@ -456,13 +557,23 @@ export default function ListadoCalidadPage() {
                             variant='outline'
                             className={getStatusBadgeClass(inspection.status, inspection.docstatus)}
                           >
-                            {isCancelled ? 'Anulada' : translateStatus(inspection.status || '')}
+                            {isCancelled
+                              ? isEnglish
+                                ? 'Cancelled'
+                                : 'Anulada'
+                              : isDraft
+                                ? isEnglish
+                                  ? 'Draft (Pending)'
+                                  : 'Borrador (Pendiente)'
+                                : translateStatus(inspection.status || '')}
                           </Badge>
                         </TableCell>
                         <TableCell className='text-right'>
-                          <div className='flex flex-wrap items-center justify-end gap-1.5'>
-                            <Link href={`/dashboard/compras/calidad/detalle/${inspection.name}`}>
-                              <Button variant='outline' size='sm' className='h-8 px-2.5'>
+                          <div className='flex flex-wrap items-center justify-end gap-1'>
+                            <Link
+                              href={`/dashboard/compras/calidad/detalle/${encodeURIComponent(inspection.name)}`}
+                            >
+                              <Button variant='outline' size='sm' className='h-7 px-2 text-xs'>
                                 <IconEye className='mr-1 h-3.5 w-3.5' />
                                 {t('common:view')}
                               </Button>
@@ -471,21 +582,25 @@ export default function ListadoCalidadPage() {
                             {canEdit && isDraft && (
                               <>
                                 <Link
-                                  href={`/dashboard/compras/calidad/actualizar/${inspection.name}`}
+                                  href={`/dashboard/compras/calidad/actualizar/${encodeURIComponent(inspection.name)}`}
                                 >
-                                  <Button variant='outline' size='sm' className='h-8 px-2.5'>
+                                  <Button variant='outline' size='sm' className='h-7 px-2 text-xs'>
                                     <IconEdit className='mr-1 h-3.5 w-3.5' />
                                     {t('common:edit')}
                                   </Button>
                                 </Link>
                                 <Button
                                   size='sm'
-                                  className='h-8 px-2.5'
+                                  className='h-7 bg-emerald-700 px-2 text-xs text-white hover:bg-emerald-800'
                                   onClick={() => setSubmitTarget(inspection)}
-                                  title='Enviar y validar inspección de calidad'
+                                  title={
+                                    isEnglish
+                                      ? 'Submit and validate quality inspection'
+                                      : 'Enviar y validar inspección de calidad'
+                                  }
                                 >
                                   <IconCheck className='mr-1 h-3.5 w-3.5' />
-                                  Validar
+                                  {isEnglish ? 'Validate' : 'Validar'}
                                 </Button>
                               </>
                             )}
@@ -497,38 +612,50 @@ export default function ListadoCalidadPage() {
                                 <Button
                                   variant='outline'
                                   size='sm'
-                                  className='h-8 border-purple-500/40 px-2.5 text-purple-700 hover:bg-purple-50'
-                                  title='Continuar a Paso 5: Crear Lote MP'
+                                  className='h-7 border-purple-500/40 px-2 text-xs text-purple-700 hover:bg-purple-50'
+                                  title={
+                                    isEnglish
+                                      ? 'Continue to Step 5: Create RM Batch'
+                                      : 'Continuar a Paso 5: Crear Lote MP'
+                                  }
                                 >
                                   <IconKey className='mr-1 h-3.5 w-3.5' />
-                                  Lote MP
+                                  {isEnglish ? 'RM Batch' : 'Lote MP'}
                                 </Button>
                               </Link>
                             )}
 
                             {canCancel && isSubmitted && (
                               <Button
-                                variant='destructive'
+                                variant='outline'
                                 size='sm'
-                                className='h-8 px-2.5'
+                                className='h-7 border-red-300 px-2 text-xs text-red-700 hover:bg-red-50'
                                 onClick={() => openCancelModal(inspection)}
-                                title='Anular inspección de calidad (requiere jefatura, motivo y confirmación)'
+                                title={
+                                  isEnglish
+                                    ? 'Cancel quality inspection'
+                                    : 'Anular inspección de calidad (requiere jefatura, motivo y confirmación)'
+                                }
                               >
                                 <IconBan className='mr-1 h-3.5 w-3.5' />
-                                Anular
+                                {isEnglish ? 'Cancel' : 'Anular'}
                               </Button>
                             )}
 
                             {canDeleteDraft && isDraft && (
                               <Button
-                                variant='destructive'
+                                variant='outline'
                                 size='sm'
-                                className='h-8 px-2.5'
+                                className='h-7 border-red-300 px-2 text-xs text-red-700 hover:bg-red-50'
                                 onClick={() => setDeleteTarget(inspection)}
-                                title='Eliminar borrador de inspección'
+                                title={
+                                  isEnglish
+                                    ? 'Delete inspection draft'
+                                    : 'Eliminar borrador de inspección'
+                                }
                               >
                                 <IconTrash className='mr-1 h-3.5 w-3.5' />
-                                Eliminar
+                                {isEnglish ? 'Delete' : 'Eliminar'}
                               </Button>
                             )}
                           </div>
@@ -740,6 +867,7 @@ export default function ListadoCalidadPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+      </div>
+    </PageContainer>
   );
 }

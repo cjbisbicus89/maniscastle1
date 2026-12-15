@@ -3,6 +3,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { fetchClient } from '@/lib/api/fetch-client';
 import { useDynamicMenu } from '@/hooks/use-dynamic-menu';
+import PageContainer from '@/components/layout/page-container';
+import { downloadCsv } from '@/lib/export-csv';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -30,6 +32,7 @@ import {
   IconBan,
   IconBuildingStore,
   IconCheck,
+  IconDownload,
   IconEdit,
   IconLock,
   IconPlus,
@@ -300,46 +303,81 @@ export default function ProveedoresPage() {
 
   const activeCount = suppliers.filter((s) => !s.disabled).length;
 
-  return (
-    <div className='space-y-6 p-6'>
-      {/* Encabezado */}
-      <div className='flex flex-col justify-between gap-4 sm:flex-row sm:items-center'>
-        <div>
-          <div className='flex flex-wrap items-center gap-2'>
-            <h1 className='text-2xl font-bold tracking-tight flex items-center gap-2'>
-              <IconBuildingStore className='h-6 w-6 text-emerald-600' />
-              Proveedores de Materia Prima
-            </h1>
-            <Badge variant='outline' className='gap-1 border-emerald-500/40 bg-emerald-500/10 text-emerald-700 text-xs'>
-              <IconShieldCheck className='h-3.5 w-3.5' />
-              Acceso Protegido: Jefatura
-            </Badge>
-          </div>
-          <p className='text-sm text-muted-foreground mt-1'>
-            Gestión protegida por RBAC: solo <strong>Administrador</strong>, <strong>Jefe de Compras</strong> o <strong>Supervisor</strong> pueden crear, editar o eliminar proveedores.
-          </p>
-        </div>
+  const handleExportCsv = () => {
+    downloadCsv(
+      'proveedores-materia-prima',
+      ['ID', 'Nombre Proveedor', 'Grupo', 'Tipo', 'País', 'Moneda', 'Estado'],
+      filteredSuppliers.map((s) => [
+        s.name,
+        s.supplier_name || s.name,
+        s.supplier_group || '',
+        s.supplier_type || '',
+        s.country || '',
+        s.default_currency || 'COP',
+        s.disabled ? 'Inactivo' : 'Activo',
+      ]),
+    );
+  };
 
-        <div className='flex flex-wrap items-center gap-2'>
-          <Button variant='outline' size='sm' onClick={loadSuppliers} disabled={loading}>
-            <IconRefresh className='mr-1.5 h-4 w-4' />
-            Actualizar
-          </Button>
-          {canCreate && (
-            <Button size='sm' onClick={() => (showForm ? resetForm() : openCreateForm())}>
-              {showForm ? (
-                <>
-                  <IconX className='mr-1.5 h-4 w-4' /> Cerrar Formulario
-                </>
-              ) : (
-                <>
-                  <IconPlus className='mr-1.5 h-4 w-4' /> Nuevo Proveedor
-                </>
-              )}
+  return (
+    <PageContainer scrollable>
+      <div className='w-full min-w-0 space-y-4'>
+        {/* Encabezado ejecutivo blanco */}
+        <div className='flex flex-col justify-between gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3.5 shadow-xs dark:bg-card lg:flex-row lg:items-center'>
+          <div className='min-w-0'>
+            <div className='flex flex-wrap items-center gap-2'>
+              <span className='flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70'>
+                <IconBuildingStore className='h-4 w-4' />
+              </span>
+              <h1 className='text-lg font-bold tracking-tight text-foreground sm:text-xl'>
+                Proveedores de Materia Prima
+              </h1>
+            </div>
+            <p className='mt-0.5 text-xs text-muted-foreground'>
+              Directorio maestro de proveedores, condiciones comerciales y estado operativo.
+            </p>
+          </div>
+
+          <div className='flex shrink-0 flex-wrap items-center gap-2'>
+            <Button
+              variant='outline'
+              size='sm'
+              className='h-9 gap-1.5'
+              onClick={handleExportCsv}
+              disabled={loading || filteredSuppliers.length === 0}
+            >
+              <IconDownload className='h-4 w-4' />
+              Exportar CSV
             </Button>
-          )}
+            <Button
+              variant='outline'
+              size='sm'
+              className='h-9 gap-1.5'
+              onClick={loadSuppliers}
+              disabled={loading}
+            >
+              <IconRefresh className='h-4 w-4' />
+              Actualizar
+            </Button>
+            {canCreate && (
+              <Button
+                size='sm'
+                className='h-9 gap-1.5 bg-emerald-700 text-white hover:bg-emerald-800'
+                onClick={() => (showForm ? resetForm() : openCreateForm())}
+              >
+                {showForm ? (
+                  <>
+                    <IconX className='h-4 w-4' /> Cerrar Formulario
+                  </>
+                ) : (
+                  <>
+                    <IconPlus className='h-4 w-4' /> Nuevo Proveedor
+                  </>
+                )}
+              </Button>
+            )}
+          </div>
         </div>
-      </div>
 
       {/* Aviso de solo lectura para roles sin jefatura */}
       {!canCreate && !canEdit && !canDelete && (
@@ -634,6 +672,7 @@ export default function ProveedoresPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+      </div>
+    </PageContainer>
   );
 }

@@ -71,47 +71,57 @@ export const useStockEntryTranslation = () => {
  * Hook para traducir tipos de inspección de calidad
  */
 export const useQualityInspectionTranslation = () => {
-  const { t } = useTranslation(['inventory', 'common', 'purchases']);
+  const { t, i18n } = useTranslation(['inventory', 'common', 'purchases']);
+  const isEnglish = (i18n.language || 'es').toLowerCase().startsWith('en');
 
   const translateInspectionType = (type: string): string => {
-    // Primero intentar con el valor original (con espacios)
-    let translated = t(`inventory.quality_inspection.types.${type}`, '');
-    if (translated && translated !== `inventory.quality_inspection.types.${type}`) {
+    const typeMapEs: Record<string, string> = {
+      Incoming: 'Entrada (MP)',
+      'In Process': 'En Proceso',
+      Outgoing: 'Salida (PT)',
+    };
+    const typeMapEn: Record<string, string> = {
+      Incoming: 'Incoming (RM)',
+      'In Process': 'In Process',
+      Outgoing: 'Outgoing (FG)',
+    };
+    if (isEnglish && typeMapEn[type]) return typeMapEn[type];
+    if (!isEnglish && typeMapEs[type]) return typeMapEs[type];
+
+    let translated = t(`inventory:quality_inspection.types.${type}`, '');
+    if (translated && translated !== `inventory:quality_inspection.types.${type}`) {
       return translated;
     }
-    // Fallback: reemplazar espacios con guiones bajos
     const normalizedType = type.replace(/\s+/g, '_');
-    translated = t(`inventory.quality_inspection.types.${normalizedType}`, '');
-    if (translated && translated !== `inventory.quality_inspection.types.${normalizedType}`) {
+    translated = t(`inventory:quality_inspection.types.${normalizedType}`, '');
+    if (translated && translated !== `inventory:quality_inspection.types.${normalizedType}`) {
       return translated;
     }
-    // Fallback a purchases.quality_inspection (lowercase)
-    translated = t(`purchases.quality_inspection.${type.toLowerCase()}`, '');
-    if (translated && translated !== `purchases.quality_inspection.${type.toLowerCase()}`) {
-      return translated;
-    }
-    // Fallback al valor original
     return type;
   };
 
   const translateStatus = (status: string): string => {
-    // Primero intentar con el valor original (con espacios)
-    let translated = t(`statuses.${status}`, '');
-    if (translated && translated !== `statuses.${status}`) {
+    const statusMapEs: Record<string, string> = {
+      Accepted: 'Aprobada',
+      Rejected: 'Rechazada',
+      Draft: 'Borrador',
+      Cancelled: 'Anulada',
+      Submitted: 'Validada',
+    };
+    const statusMapEn: Record<string, string> = {
+      Accepted: 'Accepted',
+      Rejected: 'Rejected',
+      Draft: 'Draft',
+      Cancelled: 'Cancelled',
+      Submitted: 'Submitted',
+    };
+    if (isEnglish && statusMapEn[status]) return statusMapEn[status];
+    if (!isEnglish && statusMapEs[status]) return statusMapEs[status];
+
+    let translated = t(`common:statuses.${status}`, '');
+    if (translated && translated !== `common:statuses.${status}`) {
       return translated;
     }
-    // Fallback: reemplazar espacios con guiones bajos
-    const normalizedStatus = status.replace(/\s+/g, '_');
-    translated = t(`statuses.${normalizedStatus}`, '');
-    if (translated && translated !== `statuses.${normalizedStatus}`) {
-      return translated;
-    }
-    // Fallback a purchases.quality_inspection (lowercase)
-    translated = t(`purchases.quality_inspection.${status.toLowerCase()}`, '');
-    if (translated && translated !== `purchases.quality_inspection.${status.toLowerCase()}`) {
-      return translated;
-    }
-    // Fallback al valor original
     return status;
   };
 

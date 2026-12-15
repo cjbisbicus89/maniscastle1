@@ -1,13 +1,17 @@
 'use client';
 
-import { useEffect, useState, use } from 'react';
+import { useEffect, useMemo, useState, use } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
-import { IconArrowLeft } from '@tabler/icons-react';
+import { IconArrowLeft, IconPrinter } from '@tabler/icons-react';
 import { formatNumber } from '@/lib/utils';
 import Link from 'next/link';
 import { Badge } from '@/components/ui/badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import CorporatePrintDocument from '@/components/print/CorporatePrintDocument';
+import PrintWithSignaturesButton, {
+  usePrintSignatures,
+} from '@/components/print/PrintWithSignaturesButton';
 import ventasManagementService from '@/features/ventas/services/ventas-management.service';
 import { SalesInvoice } from '@/features/ventas/types/ventas.types';
 
@@ -17,6 +21,14 @@ export default function FacturaDetallePage({ params }: { params: Promise<{ id: s
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const resolvedParams = use(params);
+  const signatureLabels = useMemo<[string, string, string]>(
+    () => ['Elaborado por', 'Revisado por', 'Recibido / Cliente'],
+    [],
+  );
+  const { slots: signatureSlots, setSlots: setSignatureSlots } = usePrintSignatures(
+    resolvedParams.id || '',
+    signatureLabels,
+  );
 
   useEffect(() => {
     const loadInvoice = async () => {
@@ -59,9 +71,60 @@ export default function FacturaDetallePage({ params }: { params: Promise<{ id: s
     );
   }
 
+  const totalQty = (invoice.items || []).reduce((acc, it) => acc + (Number(it.qty) || 0), 0);
+
   return (
-    <div className="p-6">
-      <div className="max-w-4xl mx-auto">
+    <div className="p-6 print:p-0">
+      <CorporatePrintDocument
+        companyName="MANI'S CASTLE"
+        subtitle="ERP Frutos Secos · Gestión Comercial y Facturación"
+        documentTitle="FACTURA DE VENTA"
+        documentCode={invoice.name}
+        statusLabel={invoice.status || (invoice.docstatus === 1 ? 'Confirmada' : 'Borrador')}
+        leftBoxTitle="DATOS DEL CLIENTE"
+        leftFields={[
+          { label: 'Cliente', value: invoice.customer_name || invoice.customer, strong: true },
+          { label: 'Cuenta Débito', value: invoice.debit_to },
+          { label: 'Estado Doc.', value: invoice.docstatus === 1 ? 'Confirmado' : 'Borrador' },
+        ]}
+        rightBoxTitle="CONDICIONES DEL DOCUMENTO"
+        rightFields={[
+          { label: 'Fecha Factura', value: invoice.posting_date },
+          { label: 'Vencimiento', value: invoice.due_date || '—' },
+          { label: 'Moneda', value: 'COP' },
+          { label: 'Cant. Total', value: formatNumber(totalQty) },
+        ]}
+        rightFootnote={`Pagado: COP ${formatNumber(invoice.paid_amount ?? 0)} · Pendiente: COP ${formatNumber(invoice.outstanding_amount ?? 0)}`}
+        columns={[
+          { key: 'idx', label: '#', align: 'center', widthClass: 'w-7' },
+          { key: 'code', label: 'Código', widthClass: 'w-24', mono: true, bold: true },
+          { key: 'name', label: 'Producto / Descripción', bold: true },
+          { key: 'qty', label: 'Cant.', align: 'right', widthClass: 'w-16', bold: true },
+          { key: 'rate', label: 'Vlr. Unit.', align: 'right', widthClass: 'w-24' },
+          { key: 'amount', label: 'Subtotal', align: 'right', widthClass: 'w-24', bold: true },
+        ]}
+        rows={(invoice.items || []).map((item, idx) => ({
+          idx: idx + 1,
+          code: item.item_code,
+          name: item.item_name,
+          qty: formatNumber(item.qty),
+          rate: formatNumber(item.rate ?? 0),
+          amount: formatNumber(item.amount ?? 0),
+        }))}
+        totals={[
+          { label: 'Pagado', value: `COP ${formatNumber(invoice.paid_amount ?? 0)}` },
+          { label: 'Saldo Pendiente', value: `COP ${formatNumber(invoice.outstanding_amount ?? 0)}` },
+          {
+            label: 'TOTAL GENERAL',
+            value: `COP ${formatNumber(invoice.grand_total ?? 0)}`,
+            highlight: true,
+          },
+        ]}
+        signatures={signatureLabels}
+        signatureSlots={signatureSlots}
+      />
+
+      <div className="max-w-4xl mx-auto print:hidden">
         <div className="flex justify-between items-center mb-6">
           <div>
             <Link href="/dashboard/ventas/listado">
@@ -69,12 +132,20 @@ export default function FacturaDetallePage({ params }: { params: Promise<{ id: s
                 <IconArrowLeft className="mr-2 h-4 w-4" /> Volver
               </Button>
             </Link>
-            <h1 className="text-2xl font-bold mt-2">Detalle Sales Invoice</h1>
+            <h1 className="text-2xl font-bold mt-2">Detalle Factura de Venta</h1>
             <p className="text-muted-foreground">{invoice.name}</p>
           </div>
-          <Badge variant={invoice.status === 'Paid' ? 'default' : invoice.status === 'Unpaid' ? 'secondary' : 'outline'}>
-            {invoice.status || '-'}
-          </Badge>
+          <div className="flex items-center gap-2">
+            <PrintWithSignaturesButton
+              documentCode={invoice.name}
+              signatureLabels={signatureLabels}
+              slots={signatureSlots}
+              onChangeSlots={setSignatureSlots}
+            />
+            <Badge variant={invoice.status === 'Paid' ? 'default' : invoice.status === 'Unpaid' ? 'secondary' : 'outline'}>
+              {invoice.status || '-'}
+            </Badge>
+          </div>
         </div>
 
         <div className="space-y-6">

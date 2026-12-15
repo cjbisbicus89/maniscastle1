@@ -17,7 +17,7 @@ import {
   IconPlus,
   IconRefresh,
   IconSearch,
-  IconShieldCheck,
+  IconShoppingCart,
   IconTrash,
   IconX,
 } from '@tabler/icons-react';
@@ -43,6 +43,8 @@ import { Badge } from '@/components/ui/badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import purchaseManagementService from '@/features/compras/services/purchase-management.service';
 import { PurchaseOrder } from '@/features/compras/types/purchase.types';
+import PageContainer from '@/components/layout/page-container';
+import { formatNumber } from '@/lib/utils';
 import { useStatusTranslation } from '@/lib/utils/translation-utils';
 import { useDynamicMenu } from '@/hooks/use-dynamic-menu';
 import { downloadCsv } from '@/lib/export-csv';
@@ -285,75 +287,127 @@ export default function ListadoOrdenesPage() {
 
   const totalPages = Math.ceil(total / pageSize);
 
+  const pageStats = useMemo(() => {
+    let pendingReceipt = 0;
+    let drafts = 0;
+    let pageAmount = 0;
+    for (const o of filteredOrders) {
+      if (o.docstatus === 0 || o.status === 'Draft') drafts++;
+      if (o.status === 'To Receive and Bill' || o.status === 'To Receive') pendingReceipt++;
+      if (o.docstatus !== 2 && o.status !== 'Cancelled') {
+        pageAmount += Number(o.grand_total || 0);
+      }
+    }
+    return { pendingReceipt, drafts, pageAmount };
+  }, [filteredOrders]);
+
   return (
-    <div className='space-y-5 p-6'>
-      {/* Cabecera */}
-      <div className='flex flex-col justify-between gap-4 sm:flex-row sm:items-center'>
-        <div>
-          <div className='flex flex-wrap items-center gap-2'>
-            <h1 className='text-2xl font-bold'>{t('purchase_order.list_title')}</h1>
-            {canCancel && (
-              <Badge
-                variant='outline'
-                className='gap-1 border-emerald-500/40 bg-emerald-500/10 text-xs text-emerald-700'
-              >
-                <IconShieldCheck className='h-3.5 w-3.5' />
-                Anulación habilitada ({activeRole?.name})
-              </Badge>
+    <PageContainer scrollable>
+      <div className='w-full min-w-0 space-y-4'>
+        {/* Cabecera ejecutiva blanca */}
+        <div className='flex flex-col justify-between gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3.5 shadow-xs dark:bg-card lg:flex-row lg:items-center'>
+          <div className='min-w-0'>
+            <div className='flex flex-wrap items-center gap-2'>
+              <span className='flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70'>
+                <IconShoppingCart className='h-4 w-4' />
+              </span>
+              <h1 className='text-lg font-bold tracking-tight text-foreground sm:text-xl'>
+                {t('purchase_order.list_title')}
+              </h1>
+            </div>
+            <p className='mt-0.5 text-xs text-muted-foreground'>
+              Gestión de solicitudes de compra a proveedores, seguimiento de entregas y control financiero.
+            </p>
+          </div>
+
+          <div className='flex shrink-0 flex-wrap items-center gap-2'>
+            <Button
+              onClick={handleExportCsv}
+              variant='outline'
+              size='sm'
+              className='h-9 gap-1.5'
+              disabled={loading || orders.length === 0}
+            >
+              <IconDownload className='h-4 w-4' />
+              Exportar CSV
+            </Button>
+            <Button
+              onClick={() => loadOrders(currentPage)}
+              variant='outline'
+              size='sm'
+              className='h-9 gap-1.5'
+            >
+              <IconRefresh className='h-4 w-4' />
+              {t('common:refresh')}
+            </Button>
+            {canCreate && (
+              <Link href='/dashboard/compras/ordenes/nueva'>
+                <Button size='sm' className='h-9 gap-1.5 bg-emerald-700 text-white hover:bg-emerald-800'>
+                  <IconPlus className='h-4 w-4' />
+                  {t('purchase_order.new_title')}
+                </Button>
+              </Link>
             )}
           </div>
-          <p className='text-sm text-muted-foreground'>{t('purchase_order.title')}</p>
         </div>
 
-        <div className='flex flex-wrap gap-2'>
-          <Button
-            onClick={handleExportCsv}
-            variant='outline'
-            size='sm'
-            disabled={loading || orders.length === 0}
-          >
-            <IconDownload className='mr-2 h-4 w-4' /> Exportar CSV
-          </Button>
-          <Button onClick={() => loadOrders(currentPage)} variant='outline' size='sm'>
-            <IconRefresh className='mr-2 h-4 w-4' /> {t('common:refresh')}
-          </Button>
-          {canCreate && (
-            <Link href='/dashboard/compras/ordenes/nueva'>
-              <Button size='sm'>
-                <IconPlus className='mr-2 h-4 w-4' /> {t('purchase_order.new_title')}
-              </Button>
-            </Link>
-          )}
+        {/* Franja ejecutiva de 4 KPIs */}
+        <div className='grid grid-cols-2 gap-3 lg:grid-cols-4'>
+          <div className='rounded-xl border border-emerald-950/10 bg-white px-4 py-3 shadow-xs dark:bg-card'>
+            <p className='text-[11px] font-medium uppercase tracking-wide text-muted-foreground'>
+              Total Órdenes
+            </p>
+            <p className='mt-1 text-2xl font-bold text-foreground'>{total}</p>
+          </div>
+          <div className='rounded-xl border border-amber-200/80 bg-white px-4 py-3 shadow-xs dark:bg-card'>
+            <p className='text-[11px] font-medium uppercase tracking-wide text-amber-800/80'>
+              Pendientes de Recepción
+            </p>
+            <p className='mt-1 text-2xl font-bold text-amber-700'>{pageStats.pendingReceipt}</p>
+          </div>
+          <div className='rounded-xl border border-slate-200/80 bg-white px-4 py-3 shadow-xs dark:bg-card'>
+            <p className='text-[11px] font-medium uppercase tracking-wide text-slate-600'>
+              Iniciadas / Borrador
+            </p>
+            <p className='mt-1 text-2xl font-bold text-slate-800'>{pageStats.drafts}</p>
+          </div>
+          <div className='rounded-xl border border-emerald-200/80 bg-white px-4 py-3 shadow-xs dark:bg-card'>
+            <p className='text-[11px] font-medium uppercase tracking-wide text-emerald-800/80'>
+              Total en Página (COP)
+            </p>
+            <p className='mt-1 text-2xl font-bold text-emerald-700'>
+              ${formatNumber(pageStats.pageAmount)}
+            </p>
+          </div>
         </div>
-      </div>
 
-      {/* Barra de búsqueda y filtro por estado */}
-      <div className='flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'>
-        <div className='relative w-full sm:w-80'>
-          <IconSearch className='absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground' />
-          <Input
-            placeholder='Buscar por ID o proveedor...'
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className='pl-9'
-          />
+        {/* Barra blanca de búsqueda y filtro por estado */}
+        <div className='flex flex-col gap-2.5 rounded-xl border border-emerald-950/10 bg-white p-3 shadow-xs dark:bg-card sm:flex-row sm:items-center sm:justify-between'>
+          <div className='relative w-full sm:w-80'>
+            <IconSearch className='absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground' />
+            <Input
+              placeholder='Buscar por ID o proveedor...'
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className='h-9 bg-white pl-9 text-xs'
+            />
+          </div>
+          <div className='flex flex-wrap items-center gap-2'>
+            <span className='text-[11px] font-medium text-muted-foreground'>Estado:</span>
+            <select
+              className='flex h-8 rounded-md border border-input bg-white px-2.5 py-1 text-xs font-medium'
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+            >
+              <option value='ALL'>Todos los estados</option>
+              <option value='To Receive and Bill'>Pendiente de Recepción</option>
+              <option value='To Bill'>Por Facturar</option>
+              <option value='Draft'>Borrador</option>
+              <option value='Completed'>Completada</option>
+              <option value='Cancelled'>Anulada</option>
+            </select>
+          </div>
         </div>
-        <div className='flex flex-wrap items-center gap-2'>
-          <span className='text-xs text-muted-foreground'>Estado:</span>
-          <select
-            className='flex h-9 rounded-md border border-input bg-background px-3 py-1 text-sm'
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-          >
-            <option value='ALL'>Todos los estados</option>
-            <option value='To Receive and Bill'>Pendiente de Recepción</option>
-            <option value='To Bill'>Por Facturar</option>
-            <option value='Draft'>Borrador</option>
-            <option value='Completed'>Completada</option>
-            <option value='Cancelled'>Anulada</option>
-          </select>
-        </div>
-      </div>
 
       {successMsg && (
         <Alert className='border-emerald-300 bg-emerald-50 text-emerald-900'>
@@ -377,16 +431,16 @@ export default function ListadoOrdenesPage() {
         <div className='py-8 text-center text-sm text-muted-foreground'>{t('common:loading')}</div>
       ) : (
         <>
-          <div className='rounded-md border overflow-x-auto'>
+          <div className='overflow-x-auto rounded-xl border border-emerald-950/10 bg-white shadow-xs dark:bg-card'>
             <Table>
               <TableHeader>
-                <TableRow>
-                  <TableHead className='w-[170px]'>{t('common:id')}</TableHead>
+                <TableRow className='bg-muted/35'>
+                  <TableHead className='w-[165px]'>{t('common:id')}</TableHead>
                   <TableHead>{t('purchase_order.supplier')}</TableHead>
-                  <TableHead>{t('purchase_order.date')}</TableHead>
-                  <TableHead>{t('purchase_order.delivery_date')}</TableHead>
-                  <TableHead>{t('purchase_order.status')}</TableHead>
-                  <TableHead className='text-right'>{t('purchase_order.grand_total')}</TableHead>
+                  <TableHead className='w-[105px]'>{t('purchase_order.date')}</TableHead>
+                  <TableHead className='w-[115px]'>{t('purchase_order.delivery_date')}</TableHead>
+                  <TableHead className='w-[160px]'>{t('purchase_order.status')}</TableHead>
+                  <TableHead className='w-[125px] text-right'>{t('purchase_order.grand_total')}</TableHead>
                   <TableHead className='text-right'>{t('common:actions')}</TableHead>
                 </TableRow>
               </TableHeader>
@@ -405,31 +459,39 @@ export default function ListadoOrdenesPage() {
 
                     return (
                       <TableRow key={order.name} className={isCancelled ? 'opacity-60' : ''}>
-                        <TableCell className='font-mono text-xs font-semibold'>{order.name}</TableCell>
-                        <TableCell>{order.supplier_name || order.supplier}</TableCell>
-                        <TableCell>{order.transaction_date}</TableCell>
-                        <TableCell>{order.schedule_date || '-'}</TableCell>
-                        <TableCell>
+                        <TableCell className='font-mono text-xs font-semibold text-foreground'>
+                          {order.name}
+                        </TableCell>
+                        <TableCell className='text-xs font-medium text-foreground'>
+                          {order.supplier_name || order.supplier}
+                        </TableCell>
+                        <TableCell className='text-xs text-muted-foreground whitespace-nowrap'>
+                          {order.transaction_date}
+                        </TableCell>
+                        <TableCell className='text-xs text-muted-foreground whitespace-nowrap'>
+                          {order.schedule_date || '—'}
+                        </TableCell>
+                        <TableCell className='whitespace-nowrap'>
                           <Badge
                             variant='outline'
-                            className={getStatusBadgeClass(order.status, order.docstatus)}
+                            className={`text-[11px] ${getStatusBadgeClass(order.status, order.docstatus)}`}
                           >
                             {isCancelled ? 'Anulada' : translateStatus(order.status || '')}
                           </Badge>
                         </TableCell>
                         <FormattedTableCell value={order.grand_total} decimals={2} />
-                        <TableCell className='text-right'>
-                          <div className='flex items-center justify-end gap-1.5'>
-                            <Link href={`/dashboard/compras/ordenes/detalle/${order.name}`}>
-                              <Button variant='outline' size='sm' className='h-8 px-2.5'>
+                        <TableCell className='text-right whitespace-nowrap'>
+                          <div className='inline-flex items-center justify-end gap-1'>
+                            <Link href={`/dashboard/compras/ordenes/detalle/${encodeURIComponent(order.name)}`}>
+                              <Button variant='outline' size='sm' className='h-7 px-2 text-xs'>
                                 <IconEye className='mr-1 h-3.5 w-3.5' />
                                 {t('common:view')}
                               </Button>
                             </Link>
 
-                            {canEdit && !isCancelled && (
-                              <Link href={`/dashboard/compras/ordenes/actualizar/${order.name}`}>
-                                <Button variant='outline' size='sm' className='h-8 px-2.5'>
+                            {canEdit && isDraft && (
+                              <Link href={`/dashboard/compras/ordenes/actualizar/${encodeURIComponent(order.name)}`}>
+                                <Button variant='outline' size='sm' className='h-7 px-2 text-xs'>
                                   <IconEdit className='mr-1 h-3.5 w-3.5' />
                                   {t('common:edit')}
                                 </Button>
@@ -438,9 +500,9 @@ export default function ListadoOrdenesPage() {
 
                             {canCancel && isSubmitted && (
                               <Button
-                                variant='destructive'
+                                variant='outline'
                                 size='sm'
-                                className='h-8 px-2.5'
+                                className='h-7 border-red-300 px-2 text-xs text-red-700 hover:bg-red-50'
                                 onClick={() => openCancelModal(order)}
                                 title='Anular orden de compra (requiere motivo y confirmación)'
                               >
@@ -451,9 +513,9 @@ export default function ListadoOrdenesPage() {
 
                             {canDeleteDraft && isDraft && (
                               <Button
-                                variant='destructive'
+                                variant='outline'
                                 size='sm'
-                                className='h-8 px-2.5'
+                                className='h-7 border-red-300 px-2 text-xs text-red-700 hover:bg-red-50'
                                 onClick={() => setDeleteTarget(order)}
                                 title='Eliminar borrador'
                               >
@@ -636,6 +698,7 @@ export default function ListadoOrdenesPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+      </div>
+    </PageContainer>
   );
 }
