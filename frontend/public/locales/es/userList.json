@@ -1,0 +1,62 @@
+{
+  "title": "Gestión de Usuarios",
+  "searchPlaceholder": "Buscar por email...",
+  "filters": {
+    "status": {
+      "label": "Estado",
+      "all": "Todos los estados",
+      "enabled": "Habilitado",
+      "disabled": "Deshabilitado"
+    },
+    "userType": {
+      "label": "Tipo de Usuario",
+      "all": "Todos los tipos",
+      "systemUser": "Usuario de Sistema",
+      "websiteUser": "Usuario Web",
+      "systemManager": "Administrador de Sistema"
+    },
+    "role": {
+      "label": "Rol",
+      "all": "Todos los roles"
+    }
+  },
+  "table": {
+    "headers": {
+      "email": "Correo",
+      "name": "Nombre",
+      "type": "Tipo",
+      "status": "Estado",
+      "roles": "Roles",
+      "lastLogin": "Último Acceso",
+      "actions": "Acciones"
+    },
+    "status": {
+      "enabled": "Habilitado",
+      "disabled": "Deshabilitado"
+    },
+    "lastLogin": {
+      "never": "Nunca"
+    }
+  },
+  "buttons": {
+    "edit": "Editar",
+    "delete": "Eliminar",
+    "cancel": "Cancelar",
+    "confirm": "Confirmar"
+  },
+  "dialog": {
+    "deleteTitle": "Eliminar Usuario",
+    "deleteDescription": "¿Estás seguro de que deseas eliminar el usuario \"{{email}}\"? Esta acción no se puede deshacer."
+  },
+  "pagination": {
+    "pageOf": "Página {{current}} de {{total}}",
+    "previous": "Anterior",
+    "next": "Siguiente",
+    "showing": "Mostrando {{count}} de {{total}} usuarios"
+  },
+  "errors": {
+    "loading": "Error al cargar usuarios",
+    "network": "Error de red al cargar usuarios",
+    "invalidDate": "Fecha inválida"
+  }
+}

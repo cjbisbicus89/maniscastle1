@@ -1,0 +1,79 @@
+# ============================================
+# 🔐 SEGURIDAD - Nunca versionar
+# ============================================
+.env
+.env.local
+.env.production
+*.pem
+*.key
+
+# ============================================
+# 📦 Dependencias
+# ============================================
+node_modules/
+.pnp
+.pnp.js
+
+# ============================================
+# 🏗️ Build outputs
+# ============================================
+.next/
+out/
+dist/
+build/
+*.tsbuildinfo
+
+# ============================================
+# 🐳 Docker
+# ============================================
+docker-compose.override.yml
+
+# ============================================
+# 📝 Logs
+# ============================================
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# ============================================
+# 💻 IDE
+# ============================================
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# ============================================
+# 🖥️ OS
+# ============================================
+.DS_Store
+Thumbs.db
+
+# ============================================
+# Datos y secretos locales del ERP
+# ============================================
+seed/*
+!seed/.gitkeep
+transfer/
+jwt_token.txt
+cookies_*.txt
+erp_session.xml
+*.log
+frontend_dev.log
+
+# Datos de negocio y configuraciones con claves (no versionar)
+documentation/*.csv
+documentation/*.xlsx
+documentation/*.pdf
+datos_reales_cache.json
+site_config_fixed.json
+common_site_config.json
+.env.*
+!.env.example
+
+coverage/
+bff/test-*.js
+bff/*.txt
+bff/*.log

@@ -1,0 +1,22 @@
+# Dockerfile para desarrollo - Next.js Frontend
+FROM node:22-slim
+
+WORKDIR /app
+
+# Copiar archivos de dependencias
+COPY package*.json ./
+
+# Instalar dependencias
+RUN npm ci --legacy-peer-deps
+
+# Copiar el resto del código
+COPY . .
+
+# Establecer variable de entorno
+ENV NEXT_PUBLIC_API_URL=http://localhost:3000
+
+# Exponer puerto
+EXPOSE 3000
+
+# Comando para desarrollo
+CMD ["npm", "run", "dev"]

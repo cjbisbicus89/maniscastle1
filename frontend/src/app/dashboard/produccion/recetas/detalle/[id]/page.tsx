@@ -1,0 +1,514 @@
+'use client';
+
+import { useEffect, useMemo, useState } from 'react';
+import { useParams, useRouter } from 'next/navigation';
+import { useTranslation } from 'react-i18next';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import {
+  IconAlertTriangle,
+  IconArrowLeft,
+  IconBan,
+  IconCheck,
+  IconClipboardList,
+  IconEdit,
+  IconFileText,
+  IconLoader,
+  IconShieldCheck,
+  IconTrash,
+  IconX,
+} from '@tabler/icons-react';
+import { formatNumber } from '@/lib/utils';
+import Link from 'next/link';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import productionManagementService from '@/features/produccion/services/production-management.service';
+import { BOM } from '@/features/produccion/types/production.types';
+import { useStatusTranslation } from '@/lib/utils/translation-utils';
+import { useDynamicMenu } from '@/hooks/use-dynamic-menu';
+
+const BOM_CANCEL_PRESET_REASONS = [
+  'Actualización de fórmula o proporciones de ingredientes',
+  'Cambio de porcentaje de merma esperada',
+  'Receta duplicada o reemplazada por nueva versión',
+  'Producto descontinuado temporalmente',
+  'Error en códigos de materia prima o UOM',
+  'Otro motivo',
+];
+
+function isLeadershipRole(role?: { code: string; name: string } | null): boolean {
+  if (!role) return false;
+  const code = (role.code || '').toUpperCase();
+  const name = (role.name || '').toLowerCase();
+  return (
+    code === 'ADMIN' ||
+    code === 'PRODUCCION' ||
+    code.includes('SUPERVISOR') ||
+    code.includes('JEFE') ||
+    name.includes('administrador') ||
+    name.includes('jefe') ||
+    name.includes('supervisor')
+  );
+}
+
+export default function DetalleRecetaPage() {
+  const { t } = useTranslation(['production', 'common']);
+  const { translateStatus } = useStatusTranslation();
+  const { activeRole, getPermissionForPath } = useDynamicMenu();
+  const params = useParams();
+  const router = useRouter();
+
+  const routePerm = getPermissionForPath('/dashboard/produccion/recetas/listado');
+  const workOrderPerm = getPermissionForPath('/dashboard/produccion/ordenes/listado');
+  const hasLeadership = isLeadershipRole(activeRole);
+  const canEdit = Boolean(routePerm?.canEdit);
+  const canCancel = Boolean(hasLeadership && (routePerm?.canDelete || routePerm?.canEdit));
+  const canDeleteDraft = Boolean(hasLeadership && routePerm?.canDelete);
+  const canCreateWorkOrder = Boolean(workOrderPerm?.canCreate || workOrderPerm?.canView);
+
+  const bomId = decodeURIComponent(String(params.id || ''));
+
+  const [bom, setBom] = useState<BOM | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [actionLoading, setActionLoading] = useState<string | null>(null);
+
+  // Modales
+  const [cancelModalOpen, setCancelModalOpen] = useState(false);
+  const [cancelPreset, setCancelPreset] = useState(BOM_CANCEL_PRESET_REASONS[0]);
+  const [cancelDetails, setCancelDetails] = useState('');
+  const [cancelConfirmId, setCancelConfirmId] = useState('');
+  const [cancelModalError, setCancelModalError] = useState<string | null>(null);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+
+  const loadBOM = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const response = await productionManagementService.getBOM(bomId);
+      if (response.success && response.data) {
+        setBom(response.data);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Error al cargar receta');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadBOM();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bomId]);
+
+  const effectiveCancelReason = useMemo(() => {
+    const extra = cancelDetails.trim();
+    if (cancelPreset === 'Otro motivo') return extra;
+    return extra ? `${cancelPreset} — ${extra}` : cancelPreset;
+  }, [cancelPreset, cancelDetails]);
+
+  const handleSubmit = async () => {
+    if (!bom) return;
+    try {
+      setActionLoading('submit');
+      setError(null);
+      setSuccessMsg(null);
+      await productionManagementService.submitBOM(bom.name);
+      setSuccessMsg(`Receta ${bom.name} aprobada y activa en ERPNext.`);
+      await loadBOM();
+    } catch (err: any) {
+      setError(err?.message || 'Error al aprobar receta');
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleConfirmCancel = async () => {
+    if (!bom) return;
+    if (cancelConfirmId.trim() !== bom.name) return;
+    if (effectiveCancelReason.trim().length < 6) {
+      setCancelModalError('Indica un motivo de anulación (mínimo 6 caracteres).');
+      return;
+    }
+    try {
+      setActionLoading('cancel');
+      setCancelModalError(null);
+      setSuccessMsg(null);
+      await productionManagementService.cancelBOM(bom.name, effectiveCancelReason.trim());
+      setCancelModalOpen(false);
+      setSuccessMsg(
+        `Receta ${bom.name} anulada correctamente. Motivo registrado: "${effectiveCancelReason.trim()}".`
+      );
+      await loadBOM();
+    } catch (err: any) {
+      setCancelModalError(err?.message || 'No se pudo anular la receta en ERPNext.');
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!bom) return;
+    try {
+      setActionLoading('delete');
+      setError(null);
+      await productionManagementService.deleteBOM(bom.name);
+      router.push('/dashboard/produccion/recetas/listado');
+    } catch (err: any) {
+      setError(err?.message || 'Error al eliminar receta');
+      setDeleteModalOpen(false);
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className='flex justify-center p-10'>
+        <IconLoader className='h-8 w-8 animate-spin text-muted-foreground' />
+      </div>
+    );
+  }
+
+  if (!bom) {
+    return (
+      <div className='p-6'>
+        <Alert variant='destructive'>
+          <AlertDescription>{error || 'Receta no encontrada'}</AlertDescription>
+        </Alert>
+      </div>
+    );
+  }
+
+  const isCancelled = bom.docstatus === 2 || bom.status === 'Cancelled';
+  const isDraft = bom.docstatus === 0 || bom.status === 'Draft';
+  const isSubmitted = !isCancelled && !isDraft;
+
+  return (
+    <div className='mx-auto max-w-5xl space-y-6 p-6'>
+      {/* Navegación y acciones */}
+      <div className='flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between'>
+        <div className='space-y-1'>
+          <Link href='/dashboard/produccion/recetas/listado'>
+            <Button variant='ghost' size='sm' className='-ml-2 mb-1'>
+              <IconArrowLeft className='mr-2 h-4 w-4' /> Volver
+            </Button>
+          </Link>
+          <div className='flex flex-wrap items-center gap-2'>
+            <IconFileText className='h-6 w-6 text-emerald-600' />
+            <h1 className='text-2xl font-bold'>Receta (BOM)</h1>
+            <Badge
+              variant='outline'
+              className={
+                isCancelled
+                  ? 'border-red-300 bg-red-100 text-red-800'
+                  : isDraft
+                    ? 'border-slate-300 bg-slate-100 text-slate-700'
+                    : 'border-emerald-300 bg-emerald-100 text-emerald-800'
+              }
+            >
+              {isCancelled ? 'Anulada' : isDraft ? 'Borrador' : translateStatus(bom.status || 'Active')}
+            </Badge>
+            {Boolean(bom.is_default) && <Badge variant='secondary'>Por Defecto</Badge>}
+            {canCancel && isSubmitted && (
+              <Badge
+                variant='outline'
+                className='gap-1 border-emerald-500/40 bg-emerald-500/10 text-xs text-emerald-700'
+              >
+                <IconShieldCheck className='h-3.5 w-3.5' />
+                Jefatura ({activeRole?.name})
+              </Badge>
+            )}
+          </div>
+          <p className='font-mono text-sm text-muted-foreground'>{bom.name}</p>
+        </div>
+
+        <div className='flex flex-wrap gap-2'>
+          {isDraft && canEdit && (
+            <>
+              <Button size='sm' onClick={handleSubmit} disabled={Boolean(actionLoading)}>
+                <IconCheck className='mr-1.5 h-4 w-4' />
+                {actionLoading === 'submit' ? 'Aprobando...' : 'Aprobar Receta'}
+              </Button>
+              <Link href={`/dashboard/produccion/recetas/actualizar/${encodeURIComponent(bom.name)}`}>
+                <Button variant='outline' size='sm' disabled={Boolean(actionLoading)}>
+                  <IconEdit className='mr-1.5 h-4 w-4' /> Editar
+                </Button>
+              </Link>
+            </>
+          )}
+
+          {isDraft && canDeleteDraft && (
+            <Button
+              variant='destructive'
+              size='sm'
+              onClick={() => setDeleteModalOpen(true)}
+              disabled={Boolean(actionLoading)}
+            >
+              <IconTrash className='mr-1.5 h-4 w-4' /> Eliminar
+            </Button>
+          )}
+
+          {isSubmitted && canCreateWorkOrder && (
+            <Link href={`/dashboard/produccion/ordenes/nueva?from_bom=${encodeURIComponent(bom.name)}`}>
+              <Button
+                variant='outline'
+                size='sm'
+                className='border-blue-500/40 text-blue-700 hover:bg-blue-50'
+              >
+                <IconClipboardList className='mr-1.5 h-4 w-4' /> Crear Orden de Fabricación
+              </Button>
+            </Link>
+          )}
+
+          {isSubmitted && canCancel && (
+            <Button
+              variant='destructive'
+              size='sm'
+              onClick={() => {
+                setCancelPreset(BOM_CANCEL_PRESET_REASONS[0]);
+                setCancelDetails('');
+                setCancelConfirmId('');
+                setCancelModalError(null);
+                setCancelModalOpen(true);
+              }}
+              disabled={Boolean(actionLoading)}
+            >
+              <IconBan className='mr-1.5 h-4 w-4' /> Anular Receta
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {isCancelled && (
+        <Alert variant='destructive'>
+          <IconAlertTriangle className='h-4 w-4' />
+          <AlertDescription>
+            Esta receta (BOM) fue <strong>anulada (docstatus = 2)</strong> en ERPNext y se muestra
+            únicamente en modo de consulta histórica.
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {successMsg && (
+        <Alert className='border-emerald-300 bg-emerald-50 text-emerald-900'>
+          <IconCheck className='h-4 w-4 text-emerald-600' />
+          <AlertDescription className='flex items-center justify-between gap-2'>
+            <span>{successMsg}</span>
+            <button type='button' onClick={() => setSuccessMsg(null)}>
+              <IconX className='h-4 w-4' />
+            </button>
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {error && (
+        <Alert variant='destructive'>
+          <AlertDescription className='flex items-center justify-between gap-2'>
+            <span>{error}</span>
+            <button type='button' onClick={() => setError(null)}>
+              <IconX className='h-4 w-4' />
+            </button>
+          </AlertDescription>
+        </Alert>
+      )}
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Información de la Fórmula</CardTitle>
+        </CardHeader>
+        <CardContent className='space-y-6'>
+          <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4'>
+            <div>
+              <p className='text-sm text-muted-foreground'>Producto Terminado</p>
+              <p className='font-semibold'>{bom.item_name || bom.item}</p>
+              <p className='font-mono text-xs text-muted-foreground'>{bom.item}</p>
+            </div>
+            <div>
+              <p className='text-sm text-muted-foreground'>Cantidad Base</p>
+              <p className='font-semibold'>
+                {formatNumber(bom.quantity)} {bom.uom}
+              </p>
+            </div>
+            <div>
+              <p className='text-sm text-muted-foreground'>Merma Esperada</p>
+              <p className='font-semibold'>
+                {bom.process_loss_percentage !== undefined
+                  ? `${formatNumber(bom.process_loss_percentage)}%`
+                  : '0%'}
+              </p>
+            </div>
+            <div>
+              <p className='text-sm text-muted-foreground'>Operaciones en Planta</p>
+              <p className='font-semibold'>{Boolean(bom.with_operations) ? 'Sí' : 'No'}</p>
+            </div>
+          </div>
+
+          <div>
+            <h3 className='mb-3 font-semibold'>Materias Primas / Componentes ({bom.items?.length || 0})</h3>
+            <div className='rounded-md border'>
+              {bom.items && bom.items.length > 0 ? (
+                bom.items.map((item, index) => (
+                  <div key={index} className='border-b p-4 last:border-b-0'>
+                    <div className='grid grid-cols-2 gap-4 sm:grid-cols-4'>
+                      <div>
+                        <p className='text-xs text-muted-foreground'>Código</p>
+                        <p className='font-mono text-sm font-medium'>{item.item_code}</p>
+                      </div>
+                      <div>
+                        <p className='text-xs text-muted-foreground'>Material</p>
+                        <p className='text-sm font-medium'>{item.item_name || '-'}</p>
+                      </div>
+                      <div>
+                        <p className='text-xs text-muted-foreground'>Cantidad</p>
+                        <p className='text-sm font-semibold'>{formatNumber(item.qty)}</p>
+                      </div>
+                      <div>
+                        <p className='text-xs text-muted-foreground'>UOM</p>
+                        <p className='text-sm font-medium'>{item.uom || '-'}</p>
+                      </div>
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <div className='p-4 text-sm text-muted-foreground'>{t('no_items')}</div>
+              )}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Modal Anulación BOM */}
+      <Dialog open={cancelModalOpen} onOpenChange={(open) => !open && setCancelModalOpen(false)}>
+        <DialogContent className='sm:max-w-lg'>
+          <DialogHeader>
+            <DialogTitle className='flex items-center gap-2 text-red-700'>
+              <IconAlertTriangle className='h-5 w-5' />
+              Anular Receta (BOM)
+            </DialogTitle>
+            <DialogDescription>
+              Esta acción marcará <strong>{bom.name}</strong> como{' '}
+              <strong>Anulada (docstatus = 2)</strong> en ERPNext bajo auditoría del rol{' '}
+              <strong>{activeRole?.name}</strong>.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className='space-y-4 py-1'>
+            <div className='space-y-1.5'>
+              <Label htmlFor='detail-bom-preset'>Motivo principal de anulación *</Label>
+              <select
+                id='detail-bom-preset'
+                className='flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm'
+                value={cancelPreset}
+                onChange={(e) => setCancelPreset(e.target.value)}
+              >
+                {BOM_CANCEL_PRESET_REASONS.map((r) => (
+                  <option key={r} value={r}>
+                    {r}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className='space-y-1.5'>
+              <Label htmlFor='detail-bom-details'>
+                Observación / detalle{' '}
+                {cancelPreset === 'Otro motivo' ? '(obligatorio)' : '(opcional)'}
+              </Label>
+              <Input
+                id='detail-bom-details'
+                placeholder='Ej: Se emite versión v2 con ajuste de receta...'
+                value={cancelDetails}
+                onChange={(e) => setCancelDetails(e.target.value)}
+              />
+            </div>
+
+            <div className='space-y-1.5'>
+              <div className='rounded-md border border-red-200 bg-red-50/70 p-2.5 text-xs text-red-900'>
+                Para confirmar, escribe exactamente el ID de la receta:{' '}
+                <span className='select-all font-mono font-bold'>{bom.name}</span>
+              </div>
+              <Input
+                placeholder={bom.name}
+                value={cancelConfirmId}
+                onChange={(e) => setCancelConfirmId(e.target.value)}
+                autoComplete='off'
+              />
+            </div>
+
+            {cancelModalError && (
+              <Alert variant='destructive'>
+                <AlertDescription className='text-xs'>{cancelModalError}</AlertDescription>
+              </Alert>
+            )}
+          </div>
+
+          <DialogFooter className='gap-2 sm:gap-0'>
+            <Button
+              type='button'
+              variant='outline'
+              onClick={() => setCancelModalOpen(false)}
+              disabled={actionLoading === 'cancel'}
+            >
+              Volver
+            </Button>
+            <Button
+              type='button'
+              variant='destructive'
+              onClick={handleConfirmCancel}
+              disabled={
+                actionLoading === 'cancel' ||
+                cancelConfirmId.trim() !== bom.name ||
+                effectiveCancelReason.trim().length < 6
+              }
+            >
+              <IconBan className='mr-1.5 h-4 w-4' />
+              {actionLoading === 'cancel' ? 'Anulando...' : 'Confirmar Anulación'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal Eliminar Borrador */}
+      <Dialog open={deleteModalOpen} onOpenChange={(open) => !open && setDeleteModalOpen(false)}>
+        <DialogContent className='sm:max-w-md'>
+          <DialogHeader>
+            <DialogTitle className='text-red-700'>Eliminar Borrador de Receta</DialogTitle>
+            <DialogDescription>
+              ¿Deseas eliminar el borrador <strong>{bom.name}</strong>? Esta acción no se puede
+              deshacer.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className='gap-2 sm:gap-0'>
+            <Button
+              variant='outline'
+              onClick={() => setDeleteModalOpen(false)}
+              disabled={actionLoading === 'delete'}
+            >
+              Cancelar
+            </Button>
+            <Button
+              variant='destructive'
+              onClick={handleConfirmDelete}
+              disabled={actionLoading === 'delete'}
+            >
+              <IconTrash className='mr-1.5 h-4 w-4' />
+              {actionLoading === 'delete' ? 'Eliminando...' : 'Eliminar Borrador'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

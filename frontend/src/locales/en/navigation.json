@@ -1,0 +1,17 @@
+{
+  "menu": {
+    "overview": "Overview",
+    "profile": "Profile",
+    "billing": "Billing",
+    "notifications": "Notifications",
+    "logout": "Sign Out",
+    "settings": "Settings",
+    "dashboard": "Dashboard",
+    "compras": "Purchasing",
+    "inventario": "Inventory",
+    "calidad": "Quality",
+    "produccion": "Production",
+    "ventas": "Sales",
+    "admin": "Administration"
+  }
+}

@@ -1,0 +1,485 @@
+import { Injectable, Logger, NotFoundException, BadRequestException } from '@nestjs/common';
+import { ErpNextClientService } from '../users/erpnext/erpnext-client.service';
+import { EmailService } from '../email/email.service';
+
+/**
+ * ResourceService - Servicio genérico para operaciones CRUD en ERPNext
+ * 
+ * Maneja operaciones estándar para cualquier doctype de ERPNext:
+ * - Listar (GET)
+ * - Obtener por ID (GET /{id})
+ * - Crear (POST)
+ * - Actualizar (PUT /{id})
+ * - Submit (PUT /{id} con docstatus: 1)
+ * - Cancel (PUT /{id} con docstatus: 2)
+ * - Eliminar (DELETE /{id})
+ */
+@Injectable()
+export class ResourceService {
+  private readonly logger = new Logger(ResourceService.name);
+
+  constructor(
+    private readonly erpNextClient: ErpNextClientService,
+    private readonly emailService: EmailService
+  ) {}
+
+  /**
+   * Listar documentos de un doctype con paginación, filtros reales en Frappe y búsqueda global
+   */
+  async list(doctype: string, params?: any): Promise<any> {
+    try {
+      this.logger.log(`Listing ${doctype} with params: ${JSON.stringify(params)}`);
+
+      const listParams: Record<string, any> = { ...(params || {}) };
+      if (listParams.order_by && listParams.order) {
+        listParams.order_by = `${listParams.order_by} ${listParams.order}`;
+        delete listParams.order;
+      }
+
+      // Extraer filtros amigables y convertirlos al formato oficial de Frappe: filters=[[campo, op, val]]
+      const searchTerm = String(listParams.search || '').trim();
+      delete listParams.search;
+
+      const erpFilters: any[] = [];
+      if (listParams.filters) {
+        try {
+          const parsed =
+            typeof listParams.filters === 'string'
+              ? JSON.parse(listParams.filters)
+              : listParams.filters;
+          if (Array.isArray(parsed)) {
+            erpFilters.push(...parsed);
+          }
+        } catch {
+          // Mantener si ya venía en otro formato
+        }
+        delete listParams.filters;
+      }
+
+      const directFilterKeys = ['supplier', 'status', 'docstatus', 'company', 'warehouse'];
+      for (const key of directFilterKeys) {
+        if (listParams[key] !== undefined && listParams[key] !== null && listParams[key] !== '') {
+          const val = key === 'docstatus' ? Number(listParams[key]) : listParams[key];
+          erpFilters.push([key, '=', val]);
+          delete listParams[key];
+        }
+      }
+
+      if (listParams.transaction_date_from) {
+        erpFilters.push(['transaction_date', '>=', listParams.transaction_date_from]);
+        delete listParams.transaction_date_from;
+      }
+      if (listParams.transaction_date_to) {
+        erpFilters.push(['transaction_date', '<=', listParams.transaction_date_to]);
+        delete listParams.transaction_date_to;
+      }
+      if (listParams.posting_date_from) {
+        erpFilters.push(['posting_date', '>=', listParams.posting_date_from]);
+        delete listParams.posting_date_from;
+      }
+      if (listParams.posting_date_to) {
+        erpFilters.push(['posting_date', '<=', listParams.posting_date_to]);
+        delete listParams.posting_date_to;
+      }
+
+      if (erpFilters.length > 0) {
+        listParams.filters = erpFilters;
+      }
+
+      // Búsqueda global real en Frappe vía or_filters (sin depender de get_count que no soporta or_filters)
+      if (searchTerm) {
+        const likeVal = `%${searchTerm}%`;
+        const orFilters: any[] = [['name', 'like', likeVal]];
+        if (doctype === 'Purchase Order' || doctype === 'Purchase Receipt') {
+          orFilters.push(['supplier', 'like', likeVal], ['supplier_name', 'like', likeVal]);
+        } else if (doctype === 'Supplier') {
+          orFilters.push(['supplier_name', 'like', likeVal]);
+        } else if (doctype === 'Sales Invoice' || doctype === 'POS Invoice') {
+          orFilters.push(['customer', 'like', likeVal], ['customer_name', 'like', likeVal]);
+        }
+
+        const limitStart = Math.max(0, Number(listParams.limit_start) || 0);
+        const limitLen = Math.max(1, Number(listParams.limit_page_length) || 20);
+        const searchParams = {
+          ...listParams,
+          or_filters: orFilters,
+          limit_start: 0,
+          limit_page_length: 200,
+        };
+
+        const searchResult = await this.erpNextClient.get(doctype, undefined, searchParams);
+        const allMatched = Array.isArray(searchResult) ? searchResult : searchResult?.data || [];
+        const sliced = allMatched.slice(limitStart, limitStart + limitLen);
+        this.logger.log(
+          `Search ${doctype} "${searchTerm}": ${sliced.length} returned of ${allMatched.length} matched`,
+        );
+        return { data: sliced, total: allMatched.length };
+      }
+
+      // Sin búsqueda de texto: listado paginado nativo + conteo exacto en paralelo
+      const countFilters = erpFilters.length > 0 ? erpFilters : {};
+      const [listResult, total] = await Promise.all([
+        this.erpNextClient.get(doctype, undefined, listParams),
+        this.erpNextClient.count(doctype, countFilters),
+      ]);
+      const data = Array.isArray(listResult) ? listResult : (listResult?.data || []);
+
+      this.logger.log(`List ${doctype}: ${data.length} records, total: ${total}`);
+      return { data, total };
+    } catch (error) {
+      this.logger.error(`Error listing ${doctype}: ${(error as Error).message}`);
+      throw error;
+    }
+  }
+
+  /**
+   * Obtener documento por ID
+   */
+  async get(doctype: string, id: string): Promise<any> {
+    try {
+      this.logger.log(`Getting ${doctype} with id: ${id}`);
+      const result = await this.erpNextClient.get(doctype, id);
+      
+      if (!result || (Array.isArray(result) && result.length === 0)) {
+        throw new NotFoundException(`${doctype} with id ${id} not found`);
+      }
+      
+      return result;
+    } catch (error) {
+      this.logger.error(`Error getting ${doctype}/${id}: ${(error as Error).message}`);
+      throw error;
+    }
+  }
+
+  /**
+   * Crear nuevo documento
+   */
+  async create(doctype: string, data: any): Promise<any> {
+    try {
+      this.logger.log(`Creating ${doctype} with data: ${JSON.stringify(data)}`);
+      
+      // Filtrar campos no estándar de ERPNext (usados para guided flow en frontend)
+      // Nota: para doctype 'Supplier', supplier_name SÍ es campo obligatorio en ERPNext
+      const excludeFields =
+        doctype === 'Supplier'
+          ? ['_source_id', '_source_type']
+          : ['_source_id', '_source_type', 'supplier_name'];
+      const filteredData: any = {};
+      for (const [key, value] of Object.entries(data)) {
+        if (!excludeFields.includes(key)) {
+          filteredData[key] = value;
+        }
+      }
+      
+      this.logger.log(`Filtered data for ERPNext: ${JSON.stringify(filteredData)}`);
+
+      // Validación y saneo específico para Purchase Order (evita 404 DoesNotExistError en campos Link vacíos o texto libre)
+      const payloadToInsert =
+        doctype === 'Purchase Order'
+          ? await this.sanitizePurchaseOrderPayload(filteredData)
+          : filteredData;
+
+      const result = await this.erpNextClient.insert(doctype, payloadToInsert);
+      
+      return result;
+    } catch (error: any) {
+      if (error instanceof BadRequestException) throw error;
+      this.logger.error(`Error creating ${doctype}: ${(error as Error).message}`);
+      
+      // Extraer mensaje de error específico de ERPNext si está disponible
+      const errorMessage = error?.response?.data?.message || 
+                          error?.response?.data?.error || 
+                          error?.message || 
+                          'Error al crear documento en ERPNext';
+      
+      throw new BadRequestException(errorMessage);
+    }
+  }
+
+  /**
+   * Sanea y valida el payload de Purchase Order antes de enviarlo a Frappe/ERPNext
+   */
+  private async sanitizePurchaseOrderPayload(raw: Record<string, any>): Promise<Record<string, any>> {
+    const supplier = String(raw.supplier || '').trim();
+    if (!supplier) {
+      throw new BadRequestException('Debes seleccionar un proveedor para crear la Orden de Compra.');
+    }
+
+    const rawItems = Array.isArray(raw.items) ? raw.items : [];
+    const validItems = rawItems.filter(
+      (item: any) => item && String(item.item_code || '').trim().length > 0 && Number(item.qty) > 0,
+    );
+    if (validItems.length === 0) {
+      throw new BadRequestException(
+        'Debes agregar al menos un producto (ítem) con cantidad mayor a 0 en la Orden de Compra.',
+      );
+    }
+
+    const scheduleDate =
+      String(raw.schedule_date || '').trim() ||
+      String(raw.transaction_date || '').trim() ||
+      new Date().toISOString().slice(0, 10);
+
+    // Resolver empresa válida en ERPNext si no se envió o no coincide
+    let company = String(raw.company || '').trim();
+    if (!company) {
+      try {
+        const compRes = await this.erpNextClient.get('Company', undefined, {
+          fields: ['name'],
+          limit_page_length: 1,
+        });
+        const compList = Array.isArray(compRes?.data) ? compRes.data : [];
+        if (compList[0]?.name) company = compList[0].name;
+      } catch {
+        // continuar sin forzar
+      }
+    }
+
+    const clean: Record<string, any> = {
+      supplier,
+      transaction_date: String(raw.transaction_date || '').trim() || new Date().toISOString().slice(0, 10),
+      schedule_date: scheduleDate,
+      currency: String(raw.currency || 'COP').trim() || 'COP',
+    };
+
+    if (company) clean.company = company;
+    if (String(raw.contact_email || '').trim()) clean.contact_email = String(raw.contact_email).trim();
+    if (String(raw.incoterm || '').trim()) clean.incoterm = String(raw.incoterm).trim();
+
+    // Consolidar direcciones/transporte/notas en campos de texto seguro para evitar 404 por Link inexistente
+    const extraNotes: string[] = [];
+    if (String(raw.shipping_address_name || '').trim()) {
+      clean.shipping_address_display = String(raw.shipping_address_name).trim();
+      extraNotes.push(`Dirección de envío: ${String(raw.shipping_address_name).trim()}`);
+    }
+    if (String(raw.billing_address_name || '').trim()) {
+      extraNotes.push(`Dirección de facturación: ${String(raw.billing_address_name).trim()}`);
+    }
+    if (String(raw.transporter || '').trim()) {
+      extraNotes.push(`Transportador: ${String(raw.transporter).trim()}`);
+    }
+    if (String(raw.transporter_contact_no || '').trim()) {
+      extraNotes.push(`Teléfono transportador: ${String(raw.transporter_contact_no).trim()}`);
+    }
+    if (String(raw.remarks || '').trim()) {
+      extraNotes.push(`Observaciones: ${String(raw.remarks).trim()}`);
+    }
+    if (String(raw.customer_notes || '').trim()) {
+      extraNotes.push(`Notas: ${String(raw.customer_notes).trim()}`);
+    }
+
+    const baseTerms = String(raw.terms || '').trim();
+    if (baseTerms || extraNotes.length > 0) {
+      clean.terms = [baseTerms, ...extraNotes].filter(Boolean).join('\n');
+    }
+
+    clean.items = validItems.map((item: any) => {
+      const qty = Number(item.qty) || 1;
+      const rate = Number(item.rate) || 0;
+      const mapped: Record<string, any> = {
+        item_code: String(item.item_code).trim(),
+        qty,
+        rate,
+        schedule_date: String(item.schedule_date || '').trim() || scheduleDate,
+      };
+      if (String(item.warehouse || '').trim()) mapped.warehouse = String(item.warehouse).trim();
+      if (String(item.description || '').trim()) mapped.description = String(item.description).trim();
+      if (Number(item.discount_percentage) > 0) mapped.discount_percentage = Number(item.discount_percentage);
+      if (Number(item.discount_amount) > 0) mapped.discount_amount = Number(item.discount_amount);
+      if (Number(item.conversion_factor) > 0 && Number(item.conversion_factor) !== 1) {
+        mapped.conversion_factor = Number(item.conversion_factor);
+      }
+      return mapped;
+    });
+
+    return clean;
+  }
+
+  /**
+   * Actualizar documento existente
+   */
+  async update(doctype: string, id: string, data: any): Promise<any> {
+    try {
+      this.logger.log(`Updating ${doctype}/${id} with data: ${JSON.stringify(data)}`);
+      return await this.erpNextClient.update(doctype, id, data);
+    } catch (error: any) {
+      this.logger.error(`Error updating ${doctype}/${id}: ${(error as Error).message}`);
+      
+      // Extraer mensaje de error específico de ERPNext si está disponible
+      const errorMessage = error?.response?.data?.message || 
+                          error?.response?.data?.error || 
+                          error?.message || 
+                          'Error al actualizar documento en ERPNext';
+      
+      throw new BadRequestException(errorMessage);
+    }
+  }
+
+  /**
+   * Submit documento (docstatus: 1)
+   */
+  async submit(doctype: string, id: string): Promise<any> {
+    try {
+      this.logger.log(`Submitting ${doctype}/${id}`);
+      const result = await this.erpNextClient.update(doctype, id, { docstatus: 1 });
+      const updatedDoc = result?.data || result;
+
+      // Disparar email si es Purchase Order
+      if (doctype === 'Purchase Order') {
+        // Obtener el documento completo para tener todos los campos (contact_email, items, etc)
+        const fullDoc = await this.get(doctype, id);
+        const docData = fullDoc?.data || fullDoc;
+        
+        if (docData && docData.contact_email) {
+          this.handlePurchaseOrderEmail(docData, 'Enviada');
+        }
+      }
+
+      return result;
+    } catch (error: any) {
+      this.logger.error(`Error submitting ${doctype}/${id}: ${(error as Error).message}`);
+      
+      // Extraer mensaje de error específico de ERPNext si está disponible
+      const errorMessage = error?.response?.data?.message || 
+                          error?.response?.data?.error || 
+                          error?.message || 
+                          'Error al enviar documento en ERPNext';
+      
+      throw new BadRequestException(errorMessage);
+    }
+  }
+
+  /**
+   * Anular documento enviado (docstatus: 2) con validación previa y registro de motivo
+   */
+  async cancel(doctype: string, id: string, reason?: string): Promise<any> {
+    try {
+      const cleanReason = reason?.trim() || 'Anulación solicitada desde ERP';
+      this.logger.log(`[AUDIT-CANCEL] Iniciando anulación ${doctype}/${id} | Motivo: "${cleanReason}"`);
+
+      // Verificar estado actual en ERPNext antes de intentar anular
+      const existingRes = await this.erpNextClient.get(doctype, id);
+      const doc = existingRes?.data || existingRes;
+      if (doc) {
+        if (Number(doc.docstatus) === 2) {
+          throw new BadRequestException(`El documento ${id} ya se encuentra anulado.`);
+        }
+        if (Number(doc.docstatus) === 0) {
+          throw new BadRequestException(
+            `El documento ${id} está en estado Borrador (no ha sido enviado). Para quitar un borrador utiliza la opción Eliminar.`,
+          );
+        }
+      }
+
+      const result = await this.erpNextClient.update(doctype, id, { docstatus: 2 });
+      this.logger.log(`[AUDIT-CANCEL] Anulación exitosa ${doctype}/${id} | Motivo: "${cleanReason}"`);
+      return {
+        ...(result || {}),
+        cancelled: true,
+        reason: cleanReason,
+      };
+    } catch (error: any) {
+      if (error instanceof BadRequestException) throw error;
+      this.logger.error(`Error cancelling ${doctype}/${id}: ${(error as Error).message}`);
+
+      const rawMessage =
+        error?.response?.data?.message ||
+        error?.response?.data?.error ||
+        error?.message ||
+        'Error al anular documento en ERPNext';
+
+      const lower = String(rawMessage).toLowerCase();
+      if (
+        lower.includes('linked') ||
+        lower.includes('linkexistserror') ||
+        lower.includes('purchase receipt') ||
+        lower.includes('purchase invoice') ||
+        lower.includes('quality inspection') ||
+        lower.includes('stock entry') ||
+        lower.includes('cannot cancel')
+      ) {
+        const linkedLabel =
+          doctype === 'Purchase Receipt'
+            ? 'Inspecciones de Calidad, Facturas de Compra o movimientos de inventario vinculados'
+            : doctype === 'Quality Inspection'
+              ? 'Recepciones de Mercancía, Lotes o movimientos vinculados'
+              : doctype === 'BOM'
+                ? 'Órdenes de Fabricación u otras recetas vinculadas'
+                : doctype === 'Work Order'
+                  ? 'Salidas de Material, Tarjetas de Trabajo o entradas de fabricación vinculadas'
+                  : doctype === 'Job Card'
+                    ? 'Órdenes de Fabricación vinculadas'
+                    : doctype === 'Stock Entry'
+                      ? 'Lotes, Órdenes de Fabricación o registros de inventario vinculados'
+                      : doctype === 'POS Invoice' || doctype === 'Sales Invoice'
+                        ? 'Pagos (Payment Entry), consolidaciones POS o notas crédito vinculadas'
+                        : 'Recepciones o Facturas vinculadas';
+        throw new BadRequestException(
+          `No se puede anular ${id} porque tiene ${linkedLabel} en ERPNext. Primero debes anular los documentos asociados.`,
+        );
+      }
+
+      throw new BadRequestException(rawMessage);
+    }
+  }
+
+  /**
+   * Eliminar documento (solo borradores)
+   */
+  async delete(doctype: string, id: string): Promise<any> {
+    try {
+      this.logger.log(`Deleting ${doctype}/${id}`);
+      return await this.erpNextClient.delete(doctype, id);
+    } catch (error: any) {
+      this.logger.error(`Error deleting ${doctype}/${id}: ${(error as Error).message}`);
+      
+      const errorMessage = error?.response?.data?.message || 
+                          error?.response?.data?.error || 
+                          error?.message || 
+                          'Error al eliminar documento en ERPNext';
+      
+      throw new BadRequestException(errorMessage);
+    }
+  }
+
+  /**
+   * Helper privado para manejar el envío de emails de Purchase Order
+   */
+  private async handlePurchaseOrderEmail(doc: any, statusLabel: string) {
+    try {
+      const email = doc.contact_email;
+      const orderId = doc.name;
+      const supplier = doc.supplier_name || doc.supplier;
+      const itemsCount = (doc.items || []).length;
+      const totalAmount = doc.grand_total || 0;
+      
+      // Extraer ítems detallados para la plantilla
+      const items = (doc.items || []).map((item: any) => ({
+        item_code: item.item_code,
+        item_name: item.item_name,
+        qty: item.qty,
+        uom: item.uom,
+        rate: item.rate,
+      }));
+
+      // Extraer dirección (preferir shipping_address_display si existe)
+      const shippingAddress = doc.shipping_address_display || doc.address_display || doc.shipping_address || '';
+
+      this.logger.log(`Enviando notificación DETALLADA de Purchase Order ${orderId} a ${email}`);
+      
+      await this.emailService.sendOrderNotification(email, {
+        orderId,
+        customerName: supplier,
+        status: statusLabel,
+        itemsCount,
+        totalAmount,
+        items,
+        shippingAddress,
+        deliveryDate: doc.schedule_date,
+      });
+    } catch (error) {
+      this.logger.error(`Fallo al enviar notificación de Purchase Order: ${error.message}`);
+      // No lanzamos error para no bloquear la operación de ERPNext si falla el email
+    }
+  }
+}

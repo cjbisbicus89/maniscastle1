@@ -1,0 +1,168 @@
+{
+  "title": "Inventario",
+  "list": "Listado",
+  "description": "Gestión centralizada de stock, alistamiento y distribución",
+  "no_results": "No hay resultados",
+  "no_orchestrated": "No orquestado",
+  "showing_records": "Mostrando {start} a {end} de {total} registros",
+  "page_of": "Página {current} de {total}",
+  "modules": {
+    "movements": {
+      "title": "Movimientos de Inventario",
+      "description": "Control centralizado de traslados, alistamientos, despachos y recepciones (Stock Entry)"
+    },
+    "batches_pt": {
+      "title": "Lotes de Producto Terminado",
+      "description": "Gestión y trazabilidad de lotes de PT"
+    }
+  },
+  "stock_entry": {
+    "title": "Movimiento de Stock",
+    "stock_entry_type": "Tipo de Movimiento de Stock",
+    "purpose": "Propósito",
+    "types": {
+      "Material Receipt": "Recepción de Material",
+      "Material Issue": "Salida de Material",
+      "Material Transfer": "Transferencia de Material",
+      "Material Consumption": "Consumo de Material",
+      "Manufacture": "Fabricación",
+      "Repack": "Reempaque"
+    },
+    "purposes": {
+      "Material Receipt": "Recepción de Material",
+      "Material Transfer": "Transferencia de Material",
+      "Material Issue": "Salida de Material",
+      "Material Consumption": "Consumo de Material",
+      "Manufacture": "Fabricación",
+      "Repack": "Reempaque"
+    }
+  },
+  "quality_inspection": {
+    "inspection_type": "Tipo de Inspección",
+    "types": {
+      "Incoming": "Entrante",
+      "Outgoing": "Saliente",
+      "In Process": "En Proceso"
+    }
+  },
+  "movements": {
+    "title": "Movimientos de Inventario",
+    "subtitle": "Transferencias entre almacenes y ajustes de stock (Stock Entry)",
+    "new_title": "Nuevo Movimiento",
+    "detail_title": "Detalle de Movimiento",
+    "information": "Información del Movimiento",
+    "tracking": "Control de Firmas y Flujo",
+    "alistador": "Alistador",
+    "revisor": "Revisor y Totales",
+    "vendedor": "Vendedor (Recibe)",
+    "canastilla_no": "# Canastilla",
+    "canastillas_qty": "Canastillas",
+    "bolsas_qty": "Bolsas",
+    "cajas_qty": "Cajas",
+    "items_title": "ÍTEMS PARA DISTRIBUCIÓN (HABLADOR DIGITAL)",
+    "flow_completed": "FLUJO COMPLETADO",
+    "stock_updated": "Stock actualizado correctamente",
+    "approve_revision": "APROBAR REVISIÓN",
+    "execute_despacho": "EJECUTAR DESPACHO",
+    "confirm_reception": "CONFIRMAR RECEPCIÓN",
+    "table": {
+      "id": "ID",
+      "type_purpose": "Tipo / Propósito",
+      "module": "Módulo",
+      "workflow_state": "Estado de Flujo",
+      "date": "Fecha",
+      "status": "Estado ERP",
+      "alistador": "Alistador",
+      "revisor": "Revisor",
+      "vendedor": "Vendedor",
+      "canastilla": "Canastilla",
+      "empaque": "Empaque",
+      "actions": "Acciones"
+    },
+    "workflow_states": {
+      "Alistado": "Alistado",
+      "Revisado": "Revisado",
+      "Despachado": "Despachado",
+      "Recibido": "Recibido"
+    },
+    "form": {
+      "company": "Compañía",
+      "date": "Fecha",
+      "module": "Módulo",
+      "items": "Items",
+      "add_item": "Agregar Item",
+      "item_number": "Item {number}",
+      "item_code": "Código Item",
+      "select_item": "Seleccionar item...",
+      "quantity": "Cantidad",
+      "source_warehouse": "Almacén Origen",
+      "select_source_warehouse": "Seleccionar almacén origen...",
+      "target_warehouse": "Almacén Destino",
+      "select_target_warehouse": "Seleccionar almacén destino...",
+      "loading": "Cargando...",
+      "create": "Crear",
+      "error_create": "Error al crear movimiento"
+    },
+    "modal": {
+      "revision": {
+        "title": "Aprobar Revisión",
+        "description": "Complete la información del revisor y los datos de empaque para continuar con el proceso.",
+        "revisor_label": "Nombre del Revisor",
+        "revisor_placeholder": "Ej: Juan Pérez",
+        "canastilla_label": "Número de Canastilla",
+        "canastilla_placeholder": "Ej: CAN-001",
+        "canastillas": "Canastillas",
+        "bolsas": "Bolsas",
+        "cajas": "Cajas",
+        "cancel": "Cancelar",
+        "confirm": "Confirmar Revisión",
+        "processing": "Procesando...",
+        "validation_error": "Nombre del revisor y número de canastilla son obligatorios"
+      },
+      "despacho": {
+        "title": "Ejecutar Despacho",
+        "description": "Esta acción confirmará la salida física de bodega y actualizará el inventario legalmente.",
+        "warning": "⚠️ Advertencia: Una vez confirmado, el stock será descontado automáticamente del sistema.",
+        "cancel": "Cancelar",
+        "confirm": "Confirmar Despacho",
+        "processing": "Procesando..."
+      },
+      "recepcion": {
+        "title": "Confirmar Recepción",
+        "description": "Registre el nombre del vendedor que recibe los productos en el módulo.",
+        "vendedor_label": "Nombre del Vendedor",
+        "vendedor_placeholder": "Ej: María López",
+        "cancel": "Cancelar",
+        "confirm": "Confirmar Recepción",
+        "processing": "Procesando...",
+        "validation_error": "El nombre del vendedor es obligatorio"
+      }
+    }
+  },
+  "batches": {
+    "title": "Lotes de Producto Terminado",
+    "subtitle": "Gestión de lotes y trazabilidad de productos (Batch)",
+    "new_title": "Nuevo Lote",
+    "detail_title": "Detalle de Lote",
+    "table": {
+      "id": "ID Lote",
+      "item": "Item",
+      "manufacturing_date": "Fecha Fabricación",
+      "expiry_date": "Fecha Expiración",
+      "status": "Estado",
+      "actions": "Acciones"
+    },
+    "status": {
+      "active": "Activo",
+      "inactive": "Inactivo"
+    },
+    "form": {
+      "batch_id": "ID de Lote",
+      "item": "Item",
+      "manufacturing_date": "Fecha de Fabricación",
+      "expiry_date": "Fecha de Expiración",
+      "create": "Crear",
+      "error_create": "Error al crear lote"
+    }
+  }
+}
