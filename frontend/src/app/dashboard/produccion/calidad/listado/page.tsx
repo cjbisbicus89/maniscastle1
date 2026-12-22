@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
+import { FilterToggleButton } from '@/components/ui/filter-toggle-button';
+import { TablePagination } from '@/components/ui/table-pagination';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -11,6 +13,7 @@ import {
   IconCheck,
   IconChevronLeft,
   IconChevronRight,
+  IconDownload,
   IconEdit,
   IconEye,
   IconKey,
@@ -44,6 +47,8 @@ import productionManagementService from '@/features/produccion/services/producti
 import { QualityInspectionPT } from '@/features/produccion/types/production.types';
 import { useStatusTranslation } from '@/lib/utils/translation-utils';
 import { useDynamicMenu } from '@/hooks/use-dynamic-menu';
+import PageContainer from '@/components/layout/page-container';
+import { downloadCsv } from '@/lib/export-csv';
 
 const QIPT_CANCEL_PRESET_REASONS = [
   'Error en mediciones de crocancia, humedad o gramaje',
@@ -108,6 +113,7 @@ export default function CalidadListadoPage() {
 
   // Filtros
   const [searchQuery, setSearchQuery] = useState('');
+  const [showFilters, setShowFilters] = useState(false);
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
 
   // Modales
@@ -266,69 +272,155 @@ export default function CalidadListadoPage() {
 
   const totalPages = Math.ceil(total / pageSize);
 
+  const handleExportCsv = () => {
+    downloadCsv(
+      'control-calidad-pt',
+      ['ID Inspección', 'Producto Terminado', 'Lote PT', 'Fecha Reporte', 'Estado'],
+      filteredInspections.map((i) => [
+        i.name,
+        i.item_name || i.item_code || '',
+        i.batch_no || '',
+        i.report_date || '',
+        i.docstatus === 2 ? 'Anulada' : i.docstatus === 0 ? 'Borrador' : translateStatus(i.status || ''),
+      ]),
+    );
+  };
+
   return (
-    <div className='space-y-5 p-6'>
-      <div className='flex flex-col justify-between gap-4 sm:flex-row sm:items-center'>
-        <div>
-          <div className='flex flex-wrap items-center gap-2'>
-            <IconShieldCheck className='h-6 w-6 text-green-700' />
-            <h1 className='text-2xl font-bold'>Control de Calidad PT</h1>
-            {canCancel && (
-              <Badge
-                variant='outline'
-                className='gap-1 border-emerald-500/40 bg-emerald-500/10 text-xs text-emerald-700'
-              >
-                <IconShieldCheck className='h-3.5 w-3.5' />
-                Anulación habilitada ({activeRole?.name})
-              </Badge>
+    <PageContainer scrollable>
+      <div className='w-full min-w-0 space-y-4'>
+        <div className='flex flex-col justify-between gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3.5 shadow-xs dark:bg-card lg:flex-row lg:items-center'>
+          <div className='min-w-0'>
+            <div className='flex flex-wrap items-center gap-2'>
+              <span className='flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70'>
+                <IconShieldCheck className='h-4 w-4' />
+              </span>
+              <h1 className='text-lg font-bold tracking-tight text-foreground sm:text-xl'>
+                Control de Calidad PT
+              </h1>
+            </div>
+          </div>
+
+          <div className='flex shrink-0 flex-wrap items-center gap-2'>
+            <Button onClick={handleExportCsv} variant='outline' size='sm' className='h-9 gap-1.5' disabled={filteredInspections.length === 0}>
+              <IconDownload className='h-4 w-4' /> Exportar CSV
+            </Button>
+            <Button onClick={() => loadInspections(currentPage)} variant='outline' size='sm' className='h-9 gap-1.5'>
+              <IconRefresh className='h-4 w-4' /> {t('common:refresh')}
+            </Button>
+            {canCreate && (
+              <Link href='/dashboard/produccion/calidad/nuevo'>
+                <Button size='sm' className='h-9 gap-1.5 bg-emerald-700 text-white hover:bg-emerald-800'>
+                  <IconPlus className='h-4 w-4' /> Nuevo Control PT
+                </Button>
+              </Link>
             )}
           </div>
-          <p className='text-sm text-muted-foreground'>
-            Paso 7 de Producción — Inspección final de producto terminado (crocancia, humedad, peso y sellado) antes de liberar a Lotes PT.
-          </p>
         </div>
 
-        <div className='flex flex-wrap gap-2'>
-          <Button onClick={() => loadInspections(currentPage)} variant='outline' size='sm'>
-            <IconRefresh className='mr-2 h-4 w-4' /> {t('common:refresh')}
-          </Button>
-          {canCreate && (
-            <Link href='/dashboard/produccion/calidad/nuevo'>
-              <Button size='sm'>
-                <IconPlus className='mr-2 h-4 w-4' /> Nuevo Control PT
+        {/* KPIs Ejecutivos */}
+        <div className='grid grid-cols-2 gap-3 lg:grid-cols-4'>
+          <div className='flex min-h-[76px] flex-col justify-center rounded-xl border border-emerald-950/10 bg-white px-4 py-3 shadow-xs dark:bg-card'>
+            <div className='truncate text-[11px] font-semibold uppercase tracking-wide text-muted-foreground'>
+              Total Controles PT
+            </div>
+            <div className='mt-1 truncate text-2xl font-bold leading-none tabular-nums text-foreground'>{total}</div>
+          </div>
+          <div className='flex min-h-[76px] flex-col justify-center rounded-xl border border-emerald-200/80 bg-white px-4 py-3 shadow-xs dark:bg-card'>
+            <div className='truncate text-[11px] font-semibold uppercase tracking-wide text-emerald-700'>
+              Aprobadas
+            </div>
+            <div className='mt-1 truncate text-2xl font-bold leading-none tabular-nums text-emerald-800'>
+              {inspections.filter((i) => i.docstatus === 1 && i.status === 'Accepted').length}
+            </div>
+          </div>
+          <div className='flex min-h-[76px] flex-col justify-center rounded-xl border border-emerald-950/10 bg-white px-4 py-3 shadow-xs dark:bg-card'>
+            <div className='truncate text-[11px] font-semibold uppercase tracking-wide text-slate-600'>
+              Pendientes / Borrador
+            </div>
+            <div className='mt-1 truncate text-2xl font-bold leading-none tabular-nums text-slate-800'>
+              {inspections.filter((i) => i.docstatus === 0 || i.status === 'Draft').length}
+            </div>
+          </div>
+          <div className='flex min-h-[76px] flex-col justify-center rounded-xl border border-rose-200/80 bg-white px-4 py-3 shadow-xs dark:bg-card'>
+            <div className='truncate text-[11px] font-semibold uppercase tracking-wide text-red-700'>
+              Rechazadas / Anuladas
+            </div>
+            <div className='mt-1 truncate text-2xl font-bold leading-none tabular-nums text-red-700'>
+              {inspections.filter((i) => i.docstatus === 2 || i.status === 'Rejected' || i.status === 'Cancelled').length}
+            </div>
+          </div>
+        </div>
+
+        {/* Búsqueda y filtros desplegables */}
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            loadInspections(1);
+          }}
+          className='flex flex-col gap-2.5 rounded-xl border border-emerald-950/10 bg-white p-3 shadow-xs dark:bg-card'
+        >
+          <div className='flex flex-wrap items-center justify-between gap-2'>
+            <div className='flex w-full items-center gap-2 sm:w-auto sm:flex-1'>
+              <div className='relative min-w-0 flex-1 sm:max-w-sm'>
+                <IconSearch className='pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground' />
+                <Input
+                  type='search'
+                  placeholder='Buscar por ID, producto, lote PT o inspector...'
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className='h-9 bg-white pl-9 pr-8 text-xs'
+                />
+                {searchQuery && (
+                  <button
+                    type='button'
+                    onClick={() => setSearchQuery('')}
+                    title='Limpiar búsqueda'
+                    className='absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground'
+                  >
+                    <IconX className='h-3.5 w-3.5' />
+                  </button>
+                )}
+              </div>
+              <Button
+                type='submit'
+                size='sm'
+                className='h-9 shrink-0 gap-1.5 bg-emerald-700 px-3.5 text-xs text-white hover:bg-emerald-800'
+                disabled={loading}
+              >
+                <IconSearch className='h-3.5 w-3.5' />
+                Buscar
               </Button>
-            </Link>
+            </div>
+
+            <FilterToggleButton
+              open={showFilters}
+              onToggle={() => setShowFilters((v) => !v)}
+            hasSearch={Boolean(searchQuery.trim())}
+              activeCount={statusFilter !== 'ALL' ? 1 : 0}
+              onClear={() => { setSearchQuery(''); setStatusFilter('ALL'); }}
+            />
+          </div>
+
+          {showFilters && (
+            <div className='grid grid-cols-1 gap-2.5 border-t border-emerald-950/10 pt-2.5 sm:max-w-xs'>
+              <div className='flex flex-col gap-1'>
+                <span className='text-[11px] font-medium text-muted-foreground'>Estado</span>
+                <select
+                  className='flex h-9 w-full rounded-md border border-input bg-white px-2.5 py-1 text-xs font-medium'
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                >
+                  <option value='ALL'>Todos los estados</option>
+                  <option value='Accepted'>Aprobada</option>
+                  <option value='Rejected'>Rechazada</option>
+                  <option value='Draft'>Borrador</option>
+                  <option value='Cancelled'>Anulada</option>
+                </select>
+              </div>
+            </div>
           )}
-        </div>
-      </div>
-
-      {/* Búsqueda y filtros */}
-      <div className='flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'>
-        <div className='relative w-full sm:w-80'>
-          <IconSearch className='absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground' />
-          <Input
-            placeholder='Buscar por ID, producto, lote PT o inspector...'
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className='pl-9'
-          />
-        </div>
-
-        <div className='flex flex-wrap items-center gap-2'>
-          <span className='text-xs text-muted-foreground'>Estado:</span>
-          <select
-            className='flex h-9 rounded-md border border-input bg-background px-3 py-1 text-sm'
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-          >
-            <option value='ALL'>Todos los estados</option>
-            <option value='Accepted'>Aprobada</option>
-            <option value='Rejected'>Rechazada</option>
-            <option value='Draft'>Borrador</option>
-            <option value='Cancelled'>Anulada</option>
-          </select>
-        </div>
-      </div>
+        </form>
 
       {successMsg && (
         <Alert className='border-emerald-300 bg-emerald-50 text-emerald-900'>
@@ -357,16 +449,16 @@ export default function CalidadListadoPage() {
         <div className='py-8 text-center text-sm text-muted-foreground'>{t('common:loading')}</div>
       ) : (
         <>
-          <div className='overflow-x-auto rounded-md border'>
+          <div className='overflow-x-auto rounded-xl border border-emerald-950/10 bg-white shadow-xs dark:bg-card'>
             <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className='w-[170px]'>ID Inspección</TableHead>
-                  <TableHead>Producto Terminado</TableHead>
-                  <TableHead>Lote PT</TableHead>
-                  <TableHead>Fecha Reporte</TableHead>
-                  <TableHead>Estado</TableHead>
-                  <TableHead className='text-right'>Acciones</TableHead>
+              <TableHeader className='text-[11px] font-semibold uppercase tracking-wide text-muted-foreground'>
+                <TableRow className='bg-muted/35'>
+                  <TableHead className='text-[11px] font-semibold uppercase tracking-wide text-muted-foreground w-[170px]'>ID Inspección</TableHead>
+                  <TableHead className='text-[11px] font-semibold uppercase tracking-wide text-muted-foreground'>Producto Terminado</TableHead>
+                  <TableHead className='text-[11px] font-semibold uppercase tracking-wide text-muted-foreground'>Lote PT</TableHead>
+                  <TableHead className='text-[11px] font-semibold uppercase tracking-wide text-muted-foreground'>Fecha Reporte</TableHead>
+                  <TableHead className='text-[11px] font-semibold uppercase tracking-wide text-muted-foreground'>Estado</TableHead>
+                  <TableHead className='text-[11px] font-semibold uppercase tracking-wide text-muted-foreground text-right'>Acciones</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -386,7 +478,7 @@ export default function CalidadListadoPage() {
                     const isAccepted = isSubmitted && inspection.status === 'Accepted';
 
                     return (
-                      <TableRow key={inspection.name} className={isCancelled ? 'opacity-60' : ''}>
+                      <TableRow key={inspection.name} className={isCancelled ? 'opacity-60' : 'hover:bg-emerald-50/30'}>
                         <TableCell className='font-mono text-xs font-semibold'>
                           {inspection.name}
                         </TableCell>
@@ -418,15 +510,19 @@ export default function CalidadListadoPage() {
                             variant='outline'
                             className={getStatusBadgeClass(inspection.status, inspection.docstatus)}
                           >
-                            {isCancelled ? 'Anulada' : translateStatus(inspection.status || '')}
+                            {isCancelled
+                              ? 'Anulada'
+                              : isDraft
+                                ? 'Borrador (Pendiente)'
+                                : translateStatus(inspection.status || '')}
                           </Badge>
                         </TableCell>
                         <TableCell className='text-right'>
-                          <div className='flex flex-wrap items-center justify-end gap-1.5'>
+                          <div className='inline-flex items-center justify-end gap-1.5'>
                             <Link
                               href={`/dashboard/produccion/calidad/detalle/${encodeURIComponent(inspection.name)}`}
                             >
-                              <Button variant='outline' size='sm' className='h-8 px-2.5'>
+                              <Button variant='outline' size='sm' className='h-7 border-emerald-950/15 bg-white px-2.5 text-xs hover:bg-emerald-50/70'>
                                 <IconEye className='mr-1 h-3.5 w-3.5' />
                                 Ver
                               </Button>
@@ -437,14 +533,14 @@ export default function CalidadListadoPage() {
                                 <Link
                                   href={`/dashboard/produccion/calidad/actualizar/${encodeURIComponent(inspection.name)}`}
                                 >
-                                  <Button variant='outline' size='sm' className='h-8 px-2.5'>
+                                  <Button variant='outline' size='sm' className='h-7 border-emerald-950/15 bg-white px-2.5 text-xs hover:bg-emerald-50/70'>
                                     <IconEdit className='mr-1 h-3.5 w-3.5' />
                                     Editar
                                   </Button>
                                 </Link>
                                 <Button
                                   size='sm'
-                                  className='h-8 px-2.5'
+                                  className='h-7 bg-emerald-700 px-2.5 text-xs text-white hover:bg-emerald-800'
                                   onClick={() => setSubmitTarget(inspection)}
                                 >
                                   <IconCheck className='mr-1 h-3.5 w-3.5' />
@@ -460,7 +556,7 @@ export default function CalidadListadoPage() {
                                 <Button
                                   variant='outline'
                                   size='sm'
-                                  className='h-8 border-purple-500/40 px-2.5 text-purple-700 hover:bg-purple-50'
+                                  className='h-7 border-purple-500/40 px-2 text-xs text-purple-700 hover:bg-purple-50'
                                   title='Continuar a Paso 8: Lotes Producto Terminado'
                                 >
                                   <IconKey className='mr-1 h-3.5 w-3.5' />
@@ -471,9 +567,9 @@ export default function CalidadListadoPage() {
 
                             {canCancel && isSubmitted && (
                               <Button
-                                variant='destructive'
+                                variant='outline'
                                 size='sm'
-                                className='h-8 px-2.5'
+                                className='h-7 border-red-200 bg-white px-2.5 text-xs text-red-700 hover:bg-red-50'
                                 onClick={() => {
                                   setCancelTarget(inspection);
                                   setCancelPreset(QIPT_CANCEL_PRESET_REASONS[0]);
@@ -489,9 +585,9 @@ export default function CalidadListadoPage() {
 
                             {canDeleteDraft && isDraft && (
                               <Button
-                                variant='destructive'
+                                variant='outline'
                                 size='sm'
-                                className='h-8 px-2.5'
+                                className='h-7 border-red-200 bg-white px-2.5 text-xs text-red-700 hover:bg-red-50'
                                 onClick={() => setDeleteTarget(inspection)}
                               >
                                 <IconTrash className='mr-1 h-3.5 w-3.5' />
@@ -509,33 +605,14 @@ export default function CalidadListadoPage() {
           </div>
 
           {total > 0 && (
-            <div className='flex flex-col items-center justify-between gap-2 sm:flex-row'>
-              <div className='text-sm text-muted-foreground'>
-                Mostrando {(currentPage - 1) * pageSize + 1} a{' '}
-                {Math.min(currentPage * pageSize, total)} de {total} registros
-              </div>
-              <div className='flex items-center gap-2'>
-                <Button
-                  onClick={() => handlePageChange(currentPage - 1)}
-                  disabled={currentPage === 1 || loading}
-                  variant='outline'
-                  size='sm'
-                >
-                  <IconChevronLeft className='h-4 w-4' />
-                </Button>
-                <span className='text-sm'>
-                  Página {currentPage} de {totalPages}
-                </span>
-                <Button
-                  onClick={() => handlePageChange(currentPage + 1)}
-                  disabled={currentPage >= totalPages || loading}
-                  variant='outline'
-                  size='sm'
-                >
-                  <IconChevronRight className='h-4 w-4' />
-                </Button>
-              </div>
-            </div>
+            <TablePagination
+              page={currentPage}
+              totalPages={totalPages}
+              totalItems={total}
+              pageSize={pageSize}
+              onPageChange={handlePageChange}
+              loading={loading}
+            />
           )}
         </>
       )}
@@ -589,7 +666,7 @@ export default function CalidadListadoPage() {
                 <Label htmlFor='qipt-cancel-preset'>Motivo principal de anulación *</Label>
                 <select
                   id='qipt-cancel-preset'
-                  className='flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm'
+                  className='flex h-9 w-full rounded-md border border-input bg-white px-3 py-1 text-sm'
                   value={cancelPreset}
                   onChange={(e) => setCancelPreset(e.target.value)}
                 >
@@ -683,6 +760,7 @@ export default function CalidadListadoPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+      </div>
+    </PageContainer>
   );
 }

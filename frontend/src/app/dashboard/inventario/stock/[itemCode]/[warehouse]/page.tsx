@@ -26,7 +26,7 @@ function StockWidgets({ item_code, warehouse }: { item_code: string; warehouse: 
 
   return (
     <div className='grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4'>
-      <Card>
+      <Card className='rounded-xl border border-emerald-950/10 bg-white shadow-xs dark:bg-card'>
         <CardHeader className='flex flex-row items-center justify-between pb-2'>
           <CardTitle className='text-sm font-medium text-muted-foreground'>Stock Actual</CardTitle>
           <Package className='h-4 w-4 text-green-600' />
@@ -42,7 +42,7 @@ function StockWidgets({ item_code, warehouse }: { item_code: string; warehouse: 
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className='rounded-xl border border-emerald-950/10 bg-white shadow-xs dark:bg-card'>
         <CardHeader className='flex flex-row items-center justify-between pb-2'>
           <CardTitle className='text-sm font-medium text-muted-foreground'>Reservado</CardTitle>
           <Layers className='h-4 w-4 text-orange-500' />
@@ -58,7 +58,7 @@ function StockWidgets({ item_code, warehouse }: { item_code: string; warehouse: 
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className='rounded-xl border border-emerald-950/10 bg-white shadow-xs dark:bg-card'>
         <CardHeader className='flex flex-row items-center justify-between pb-2'>
           <CardTitle className='text-sm font-medium text-muted-foreground'>Proyectado</CardTitle>
           <TrendingUp className='h-4 w-4 text-blue-500' />
@@ -74,7 +74,7 @@ function StockWidgets({ item_code, warehouse }: { item_code: string; warehouse: 
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className='rounded-xl border border-emerald-950/10 bg-white shadow-xs dark:bg-card'>
         <CardHeader className='flex flex-row items-center justify-between pb-2'>
           <CardTitle className='text-sm font-medium text-muted-foreground'>Valor Inventario</CardTitle>
           <Warehouse className='h-4 w-4 text-purple-500' />
@@ -164,25 +164,25 @@ export default function StockDetail360Page({ params }: PageProps) {
   const warehouseName = decodeURIComponent(warehouse);
 
   return (
-    <div className='flex flex-col gap-6 p-6'>
-      {/* Header */}
-      <div className='flex items-start justify-between gap-4 flex-wrap'>
-        <div className='flex items-center gap-3'>
+    <div className='flex flex-col gap-5 p-6'>
+      {/* Cabecera ejecutiva blanca */}
+      <div className='flex flex-col gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3.5 shadow-xs dark:bg-card sm:flex-row sm:items-center sm:justify-between'>
+        <div className='flex flex-wrap items-center gap-3'>
           <Link href='/dashboard/inventario/stock'>
-            <Button variant='ghost' size='sm' className='gap-1.5'>
+            <Button variant='outline' size='sm' className='h-9 gap-1.5 whitespace-nowrap bg-white'>
               <ArrowLeft className='h-4 w-4' />
               Volver
             </Button>
           </Link>
-          <div>
-            <div className='flex items-center gap-2 flex-wrap'>
-              <h1 className='text-2xl font-bold tracking-tight'>{item_code}</h1>
-              <Badge variant='secondary' className='font-mono text-xs'>Vista 360°</Badge>
-            </div>
-            <p className='text-sm text-muted-foreground mt-0.5 flex items-center gap-1.5'>
+          <div className='flex flex-wrap items-center gap-2'>
+            <h1 className='text-base font-bold tracking-tight text-foreground sm:text-lg'>{item_code}</h1>
+            <Badge variant='outline' className='border-emerald-200 bg-emerald-50 font-mono text-xs text-emerald-800'>
+              Vista 360°
+            </Badge>
+            <span className='flex items-center gap-1 text-xs text-muted-foreground'>
               <Warehouse className='h-3.5 w-3.5' />
               {warehouseName}
-            </p>
+            </span>
           </div>
         </div>
       </div>
@@ -194,7 +194,7 @@ export default function StockDetail360Page({ params }: PageProps) {
       <StockWidgets item_code={item_code} warehouse={warehouseName} />
 
       {/* Gráfico de evolución */}
-      <Card>
+      <Card className='rounded-xl border border-emerald-950/10 bg-white shadow-xs dark:bg-card'>
         <CardHeader>
           <CardTitle className='text-base flex items-center gap-2'>
             <TrendingUp className='h-4 w-4 text-green-600' />

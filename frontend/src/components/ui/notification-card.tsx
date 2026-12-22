@@ -139,8 +139,8 @@ export const NotificationCard: FC<NotificationCardProps> = ({
         'group relative w-full rounded-xl border border-l-4 transition-all',
         sev.border,
         isUnread
-          ? 'border-border/70 bg-card shadow-xs'
-          : 'border-border/40 bg-muted/35 opacity-85',
+          ? 'border-emerald-950/10 bg-white shadow-xs'
+          : 'border-slate-200/70 bg-white/80 opacity-85',
         className
       )}
     >
@@ -180,16 +180,6 @@ export const NotificationCard: FC<NotificationCardProps> = ({
             >
               {title}
             </h3>
-
-            {/* Descripción */}
-            <p
-              className={cn(
-                'mb-0 text-[12.5px] leading-relaxed',
-                isUnread ? 'text-muted-foreground' : 'text-muted-foreground/75'
-              )}
-            >
-              {body}
-            </p>
           </div>
 
           {/* Botón marcar como leída */}

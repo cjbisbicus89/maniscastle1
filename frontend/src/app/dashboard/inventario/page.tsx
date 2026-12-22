@@ -9,6 +9,7 @@ import {
   IconChartBar,
   IconHistory,
   IconPlus,
+  IconShieldLock,
   IconShoppingCart,
   IconTruckDelivery,
 } from '@tabler/icons-react';
@@ -42,6 +43,14 @@ const process3Modules = [
     href: '/pedidos',
     icon: IconShoppingCart,
     color: 'text-orange-600',
+  },
+  {
+    step: 'Accesos B2B',
+    title: 'Módulos y PINs',
+    description: 'Crea módulos o vendedores del Portal de Pedidos, asigna su PIN numérico y activa o bloquea accesos.',
+    href: '/dashboard/inventario/modulos',
+    icon: IconShieldLock,
+    color: 'text-emerald-700',
   },
   {
     step: 'Flujo 4 Estados',
@@ -81,18 +90,23 @@ export default async function InventarioHubPage() {
     <PageContainer
       scrollable={true}
       pageTitle='Inventario, Alistamiento y Distribución (Proceso 3)'
-      pageDescription='Control centralizado de stock en tiempo real, pedidos de módulos, despachos trazables y lotes FEFO'
       pageHeaderAction={
         <div className='flex flex-wrap items-center gap-2'>
           <Link
             href='/dashboard/inventario/productos'
-            className={cn(buttonVariants({ variant: 'outline' }), 'text-xs md:text-sm')}
+            className={cn(buttonVariants({ variant: 'outline' }), 'bg-white text-xs md:text-sm')}
           >
             <IconBox className='mr-1.5 h-4 w-4' /> Productos
           </Link>
           <Link
+            href='/dashboard/inventario/modulos'
+            className={cn(buttonVariants({ variant: 'outline' }), 'bg-white text-xs md:text-sm')}
+          >
+            <IconShieldLock className='mr-1.5 h-4 w-4' /> Módulos y PINs
+          </Link>
+          <Link
             href='/pedidos'
-            className={cn(buttonVariants({ variant: 'outline' }), 'text-xs md:text-sm')}
+            className={cn(buttonVariants({ variant: 'outline' }), 'bg-white text-xs md:text-sm')}
           >
             <IconShoppingCart className='mr-1.5 h-4 w-4' /> Portal Pedidos
           </Link>
@@ -105,25 +119,26 @@ export default async function InventarioHubPage() {
         </div>
       }
     >
-      <div className='space-y-8'>
+      <div className='space-y-6'>
         {/* Máquina de Estados Proceso 3 */}
         <section className='space-y-3'>
           <div className='flex items-center justify-between'>
-            <h2 className='text-base font-semibold'>Máquina de Estados — Alistamiento y Distribución</h2>
-            <Badge variant='outline' className='text-xs'>
+            <h2 className='text-base font-semibold text-slate-900'>
+              Máquina de Estados — Alistamiento y Distribución
+            </h2>
+            <Badge variant='outline' className='border-emerald-950/10 bg-white text-xs text-slate-600'>
               ERPNext Stock Entry
             </Badge>
           </div>
-          <div className='grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4'>
+          <div className='grid grid-cols-2 gap-3 lg:grid-cols-4'>
             {workflowStages.map((stage) => (
               <div
                 key={stage.step}
-                className={cn('rounded-lg border p-3.5', stage.cls)}
+                className={cn('rounded-xl border px-4 py-3 shadow-xs', stage.cls)}
               >
-                <div className='flex items-center justify-between'>
-                  <span className='text-sm font-bold'>{stage.step}. {stage.name}</span>
-                </div>
-                <p className='mt-1 text-xs opacity-90'>{stage.detail}</p>
+                <span className='text-sm font-bold'>
+                  {stage.step}. {stage.name}
+                </span>
               </div>
             ))}
           </div>
@@ -131,33 +146,32 @@ export default async function InventarioHubPage() {
 
         {/* Módulos de Inventario */}
         <section className='space-y-3'>
-          <h2 className='text-base font-semibold'>Módulos Operativos</h2>
+          <h2 className='text-base font-semibold text-slate-900'>Módulos Operativos</h2>
           <div className='grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3'>
             {process3Modules.map((mod) => {
               const Icon = mod.icon;
               return (
                 <Card
                   key={mod.href}
-                  className='flex flex-col justify-between transition hover:border-emerald-500/40 hover:shadow-md'
+                  className='flex flex-col justify-between rounded-xl border border-emerald-950/10 bg-white shadow-xs transition hover:border-emerald-500/40 hover:shadow-md'
                 >
-                  <CardHeader className='space-y-2 pb-3'>
+                  <CardHeader className='space-y-2.5 pb-3'>
                     <div className='flex items-center justify-between'>
                       <Icon className={cn('h-5 w-5', mod.color)} />
                       <Badge variant='secondary' className='text-[11px]'>
                         {mod.step}
                       </Badge>
                     </div>
-                    <CardTitle className='text-base'>{mod.title}</CardTitle>
-                    <CardDescription className='text-xs leading-relaxed'>
-                      {mod.description}
-                    </CardDescription>
+                    <CardTitle className='text-base font-semibold text-slate-900'>
+                      {mod.title}
+                    </CardTitle>
                   </CardHeader>
                   <CardContent className='pt-0'>
                     <Link
                       href={mod.href}
                       className={cn(
                         buttonVariants({ variant: 'outline', size: 'sm' }),
-                        'w-full justify-between'
+                        'w-full justify-between border-slate-200 bg-white text-slate-700 hover:bg-emerald-50 hover:text-emerald-800'
                       )}
                     >
                       <span>Abrir módulo</span>

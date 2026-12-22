@@ -14,7 +14,7 @@ import '../styles/globals.css';
 import '../styles/logo-styles.css';
 
 const META_THEME_COLORS = {
-  light: '#ffffff',
+  light: '#047857',
   dark: '#09090b'
 };
 
@@ -24,9 +24,30 @@ export const metadata: Metadata = {
     template: BRANDING.metadata.titleTemplate,
   },
   description: BRANDING.description,
+  manifest: '/manifest.json',
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'default',
+    title: "Mani's Castle"
+  },
+  icons: {
+    icon: [
+      { url: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+      { url: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' }
+    ],
+    apple: [
+      { url: '/icons/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }
+    ]
+  },
+  formatDetection: {
+    telephone: false
+  }
 };
 
 export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
   themeColor: META_THEME_COLORS.light
 };
 
@@ -40,12 +61,9 @@ export default async function RootLayout({
 
   return (
     <html lang='es' suppressHydrationWarning data-theme={themeToApply}>
-      <head>
-        <meta name="theme-color" content={META_THEME_COLORS.light} />
-      </head>
       <body
         className={cn(
-          'bg-background overflow-x-hidden overscroll-none font-sans antialiased',
+          'bg-background w-full max-w-full overflow-x-clip font-sans antialiased',
           fontVariables
         )}
       >

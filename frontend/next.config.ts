@@ -10,8 +10,11 @@ const baseConfig: NextConfig = {
     optimizePackageImports: [
       'lucide-react',
       '@tabler/icons-react',
+      '@radix-ui/react-icons',
       'recharts',
-      'date-fns'
+      'date-fns',
+      'framer-motion',
+      'motion'
     ]
   },
   typescript: {
@@ -19,6 +22,7 @@ const baseConfig: NextConfig = {
   },
   allowedDevOrigins: ['127.0.0.1', 'localhost'],
   images: {
+    formats: ['image/avif', 'image/webp'],
     remotePatterns: [
       {
         protocol: 'https',

@@ -359,34 +359,107 @@ export class InventoryService {
   async getModules(sid?: string) {
     const erpSid = sid || await this.getERPNextSid();
 
-    try {
-      const params = {
-        fields: JSON.stringify(['name', 'customer_name', 'custom_pin']),
-        limit_page_length: 100
-      };
-      const result = await this.erpNextClient.getResource('Customer', undefined, params, erpSid);
-      const customers = Array.isArray(result) ? result : (result?.data || []);
+    const params = {
+      fields: JSON.stringify(['name', 'customer_name']),
+      filters: JSON.stringify([['disabled', '=', 0]]),
+      limit_page_length: 200,
+      order_by: 'customer_name asc',
+    };
+    const result = await this.erpNextClient.getResource('Customer', undefined, params, erpSid);
+    const customers = Array.isArray(result) ? result : (result?.data || []);
 
-      // Agregar el warehouse de destino (Sucursales - MC) a cada módulo
-      return customers.map(customer => ({
-        ...customer,
-        warehouse: 'Sucursales - MC' // Warehouse de destino para todas las sucursales
-      }));
-    } catch (error: any) {
-      if (error.message?.includes('custom_pin') || error.status === 417) {
-        const paramsSafe = {
-          fields: JSON.stringify(['name', 'customer_name']),
-          limit_page_length: 100
-        };
-        const result = await this.erpNextClient.getResource('Customer', undefined, paramsSafe, erpSid);
-        const customers = Array.isArray(result) ? result : (result?.data || []);
-        return customers.map(customer => ({
-          ...customer,
-          warehouse: 'Sucursales - MC'
-        }));
-      }
-      throw error;
+    // Agregar el warehouse de destino (Sucursales - MC) a cada módulo sin exponer custom_pin
+    return customers.map(customer => ({
+      name: customer.name,
+      customer_name: customer.customer_name || customer.name,
+      warehouse: 'Sucursales - MC'
+    }));
+  }
+
+  async getModulesAdmin(sid?: string) {
+    const erpSid = sid || await this.getERPNextSid();
+    const params = {
+      fields: JSON.stringify(['name', 'customer_name', 'customer_group', 'territory', 'disabled', 'custom_pin']),
+      limit_page_length: 200,
+      order_by: 'customer_name asc',
+    };
+    const result = await this.erpNextClient.getResource('Customer', undefined, params, erpSid);
+    const customers = Array.isArray(result) ? result : (result?.data || []);
+    return customers.map((c: any) => ({
+      name: c.name,
+      customer_name: c.customer_name || c.name,
+      customer_group: c.customer_group || 'Individual',
+      territory: c.territory || 'All Territories',
+      disabled: Boolean(c.disabled),
+      has_pin: Boolean(c.custom_pin && String(c.custom_pin).trim()),
+      warehouse: 'Sucursales - MC',
+    }));
+  }
+
+  async createModuleAdmin(
+    data: { customer_name: string; customer_group?: string; custom_pin: string },
+    sid?: string,
+  ) {
+    const name = String(data?.customer_name || '').trim();
+    const pin = String(data?.custom_pin || '').trim();
+    if (!name) {
+      throw new BadRequestException('El nombre del módulo es obligatorio');
     }
+    if (!/^\d{4,8}$/.test(pin)) {
+      throw new BadRequestException('El PIN debe tener entre 4 y 8 dígitos numéricos');
+    }
+    const erpSid = sid || await this.getERPNextSid();
+    const payload = {
+      customer_name: name,
+      customer_type: 'Individual',
+      customer_group: data?.customer_group?.trim() || 'Individual',
+      territory: 'All Territories',
+      custom_pin: pin,
+      disabled: 0,
+    };
+    const created = await this.erpNextClient.createResource('Customer', payload, erpSid);
+    const doc = created?.data || created;
+    return {
+      name: doc.name,
+      customer_name: doc.customer_name || name,
+      customer_group: doc.customer_group || payload.customer_group,
+      disabled: Boolean(doc.disabled),
+      has_pin: true,
+    };
+  }
+
+  async updateModuleAdmin(
+    name: string,
+    data: { customer_name?: string; customer_group?: string; custom_pin?: string; disabled?: number | boolean },
+    sid?: string,
+  ) {
+    const erpSid = sid || await this.getERPNextSid();
+    const payload: Record<string, any> = {};
+    if (data.customer_name !== undefined && data.customer_name.trim()) {
+      payload.customer_name = data.customer_name.trim();
+    }
+    if (data.customer_group !== undefined && data.customer_group.trim()) {
+      payload.customer_group = data.customer_group.trim();
+    }
+    if (data.disabled !== undefined) {
+      payload.disabled = data.disabled ? 1 : 0;
+    }
+    if (data.custom_pin !== undefined && String(data.custom_pin).trim() !== '') {
+      const pin = String(data.custom_pin).trim();
+      if (!/^\d{4,8}$/.test(pin)) {
+        throw new BadRequestException('El PIN debe tener entre 4 y 8 dígitos numéricos');
+      }
+      payload.custom_pin = pin;
+    }
+    const updated = await this.erpNextClient.updateResource('Customer', name, payload, erpSid);
+    const doc = updated?.data || updated;
+    return {
+      name: doc.name || name,
+      customer_name: doc.customer_name || name,
+      customer_group: doc.customer_group || 'Individual',
+      disabled: Boolean(doc.disabled),
+      has_pin: Boolean(doc.custom_pin || payload.custom_pin),
+    };
   }
 
   async debugCustomerByName(name: string) {
@@ -486,9 +559,12 @@ export class InventoryService {
       if (!customer) {
         throw new BadRequestException('Módulo no encontrado en el sistema');
       }
+      if (customer.disabled) {
+        throw new BadRequestException('Este módulo se encuentra deshabilitado en ERPNext');
+      }
 
-      const expectedPin = customer.custom_pin || '1234';
-      if (pin !== expectedPin) {
+      const expectedPin = String(customer.custom_pin || '1234').trim();
+      if (String(pin || '').trim() !== expectedPin) {
         throw new BadRequestException('PIN de acceso incorrecto para este módulo');
       }
 
@@ -516,9 +592,12 @@ export class InventoryService {
       if (!customer) {
         throw new BadRequestException('Módulo no encontrado en el sistema');
       }
+      if (customer.disabled) {
+        throw new BadRequestException('Este módulo se encuentra deshabilitado en ERPNext');
+      }
 
-      const expectedPin = customer.custom_pin || '1234';
-      if (pin !== expectedPin) {
+      const expectedPin = String(customer.custom_pin || '1234').trim();
+      if (String(pin || '').trim() !== expectedPin) {
         throw new BadRequestException('PIN de acceso incorrecto para este módulo');
       }
 

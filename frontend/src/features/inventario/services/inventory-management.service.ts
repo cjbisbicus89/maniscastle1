@@ -289,6 +289,37 @@ class InventoryManagementService {
     return this.apiRequest<any[]>('/inventory/modules');
   }
 
+  async getModulesAdmin(): Promise<ApiResponse<any[]>> {
+    const res = await this.apiRequest<any>('/inventory/modules-admin');
+    return { success: true, data: this.extractArray(res) };
+  }
+
+  async createModuleAdmin(data: {
+    customer_name: string;
+    customer_group?: string;
+    custom_pin: string;
+  }): Promise<ApiResponse<any>> {
+    return this.apiRequest<any>('/inventory/modules-admin', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async updateModuleAdmin(
+    name: string,
+    data: {
+      customer_name?: string;
+      customer_group?: string;
+      custom_pin?: string;
+      disabled?: number | boolean;
+    },
+  ): Promise<ApiResponse<any>> {
+    return this.apiRequest<any>(`/inventory/modules-admin/${encodeURIComponent(name)}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    });
+  }
+
   async getCatalog(): Promise<ApiResponse<any[]>> {
     return this.apiRequest<any[]>('/inventory/catalog');
   }
@@ -310,22 +341,52 @@ class InventoryManagementService {
   }
 
   async getCustomers(): Promise<ApiResponse<any[]>> {
-    const response = await this.apiRequest<any>('/api/resource/customer?limit_page_length=200');
+    const params = new URLSearchParams({
+      limit_page_length: '200',
+      fields: JSON.stringify(['name', 'customer_name']),
+      filters: JSON.stringify([['disabled', '=', 0]]),
+      order_by: 'customer_name asc',
+    });
+    const response = await this.apiRequest<any>(`/api/resource/Customer?${params.toString()}`);
     return { success: true, data: this.extractArray(response) };
   }
 
   async getSuppliers(): Promise<ApiResponse<any[]>> {
-    const response = await this.apiRequest<any>('/api/resource/supplier?limit_page_length=200');
+    const params = new URLSearchParams({
+      limit_page_length: '200',
+      fields: JSON.stringify(['name', 'supplier_name']),
+      filters: JSON.stringify([['disabled', '=', 0]]),
+      order_by: 'supplier_name asc',
+    });
+    const response = await this.apiRequest<any>(`/api/resource/Supplier?${params.toString()}`);
     return { success: true, data: this.extractArray(response) };
   }
 
   async getWarehouses(): Promise<ApiResponse<any[]>> {
-    const response = await this.apiRequest<any>('/api/resource/warehouse?limit_page_length=100');
+    const params = new URLSearchParams({
+      limit_page_length: '100',
+      fields: JSON.stringify(['name', 'warehouse_name', 'company']),
+      filters: JSON.stringify([
+        ['is_group', '=', 0],
+        ['disabled', '=', 0],
+      ]),
+      order_by: 'warehouse_name asc',
+    });
+    const response = await this.apiRequest<any>(`/api/resource/Warehouse?${params.toString()}`);
     return { success: true, data: this.extractArray(response) };
   }
 
   async getUsers(): Promise<ApiResponse<any[]>> {
-    const response = await this.apiRequest<any>('/api/resource/user?limit_page_length=100');
+    const params = new URLSearchParams({
+      limit_page_length: '100',
+      fields: JSON.stringify(['name', 'full_name']),
+      filters: JSON.stringify([
+        ['enabled', '=', 1],
+        ['name', '!=', 'Guest'],
+      ]),
+      order_by: 'full_name asc',
+    });
+    const response = await this.apiRequest<any>(`/api/resource/User?${params.toString()}`);
     return { success: true, data: this.extractArray(response) };
   }
 

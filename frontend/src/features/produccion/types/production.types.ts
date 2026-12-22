@@ -89,6 +89,7 @@ export interface BOMFilters {
 
 export interface WorkOrder {
   name: string;
+  company?: string;
   production_item: string;
   item_name: string;
   bom_no: string;
@@ -97,12 +98,13 @@ export interface WorkOrder {
   material_transferred_for_manufacturing: number;
   produced_qty: number;
   process_loss_qty: number;
-  status: 'Draft' | 'Not Started' | 'In Progress' | 'Completed' | 'Stopped' | 'Cancelled';
+  status: 'Draft' | 'Not Started' | 'In Progress' | 'In Process' | 'Completed' | 'Stopped' | 'Cancelled';
   docstatus: 0 | 1 | 2;
   planned_start_date: string;
   planned_end_date?: string;
   actual_start_date?: string;
   actual_end_date?: string;
+  source_warehouse?: string;
   wip_warehouse?: string;
   fg_warehouse?: string;
   operations?: WorkOrderOperation[];
@@ -138,7 +140,7 @@ export interface WorkOrderFormData {
   planned_start_date?: string;
   wip_warehouse?: string;
   fg_warehouse?: string;
-  status?: 'Draft' | 'Not Started' | 'In Progress' | 'Completed' | 'Stopped' | 'Cancelled';
+  status?: 'Draft' | 'Not Started' | 'In Progress' | 'In Process' | 'Completed' | 'Stopped' | 'Cancelled';
   operations: WorkOrderOperation[];
 }
 
@@ -217,7 +219,7 @@ export interface Workstation {
   workstation_name: string;
   workstation_type?: string;
   production_capacity: number;
-  status: 'Production' | 'Maintenance' | 'Stopped';
+  status: 'Production' | 'Maintenance' | 'Stopped' | 'Idle' | 'Off' | 'Problem';
   docstatus: 0 | 1 | 2;
   hour_rate_electricity?: number;
   hour_rate_labour?: number;

@@ -518,7 +518,6 @@ const DocShareManager: React.FC<DocShareManagerProps> = ({
       }
 
       // Simulación de llamada API
-      console.log('Creating share:', shareForm);
       
       // Resetear formulario
       setShareForm({
@@ -556,7 +555,6 @@ const DocShareManager: React.FC<DocShareManagerProps> = ({
   const handleDeleteShare = async (shareId: string) => {
     try {
       // Simulación de llamada API
-      console.log('Deleting share:', shareId);
       await loadShares();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to delete share');

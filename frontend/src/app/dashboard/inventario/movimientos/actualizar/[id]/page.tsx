@@ -105,48 +105,67 @@ export default function MovimientosActualizarPage() {
   if (loading && !formData.company) return <div className="p-6 text-center">{t('common:loading')}</div>;
 
   return (
-    <div className="p-6 max-w-4xl mx-auto">
-      <div className="mb-6">
-        <Link href="/dashboard/inventario/movimientos/listado">
-          <Button variant="ghost" size="sm"><IconArrowLeft className="mr-2 h-4 w-4" /> {t('common:back')}</Button>
-        </Link>
+    <div className="w-full space-y-4 p-6">
+      {/* Cabecera ejecutiva blanca */}
+      <div className="flex flex-col gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3.5 shadow-xs dark:bg-card sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-3">
+          <Link href="/dashboard/inventario/movimientos/listado">
+            <Button variant="outline" size="sm" className="h-9 gap-1.5 whitespace-nowrap bg-white">
+              <IconArrowLeft className="h-4 w-4" /> {t('common:back')}
+            </Button>
+          </Link>
+          <h1 className="text-base font-bold tracking-tight text-foreground sm:text-lg">
+            Actualizar Movimiento: {String(params.id || '')}
+          </h1>
+        </div>
       </div>
-      <Card>
-        <CardHeader><CardTitle>Actualizar Movimiento</CardTitle></CardHeader>
-        <CardContent>
+
+      <Card className="rounded-xl border border-emerald-950/10 bg-white shadow-xs dark:bg-card">
+        <CardContent className="p-5 sm:p-6">
           <form onSubmit={handleSubmit} className="space-y-6">
             {error && (
               <Alert variant="destructive">
                 <AlertDescription>{error}</AlertDescription>
               </Alert>
             )}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div><Label>Compañía</Label><Input value={formData.company} onChange={(e) => setFormData({ ...formData, company: e.target.value })} required /></div>
-              <div><Label>Fecha</Label><Input type="date" value={formData.posting_date} onChange={(e) => setFormData({ ...formData, posting_date: e.target.value })} required /></div>
-              <div><Label>Módulo</Label><Input value={formData.module_name || ''} onChange={(e) => setFormData({ ...formData, module_name: e.target.value })} /></div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+              <div>
+                <Label className="mb-1.5 block text-xs font-semibold">Compañía</Label>
+                <Input className="h-9 bg-white" value={formData.company} onChange={(e) => setFormData({ ...formData, company: e.target.value })} required />
+              </div>
+              <div>
+                <Label className="mb-1.5 block text-xs font-semibold">Fecha</Label>
+                <Input className="h-9 bg-white" type="date" value={formData.posting_date} onChange={(e) => setFormData({ ...formData, posting_date: e.target.value })} required />
+              </div>
+              <div>
+                <Label className="mb-1.5 block text-xs font-semibold">Módulo</Label>
+                <Input className="h-9 bg-white" value={formData.module_name || ''} onChange={(e) => setFormData({ ...formData, module_name: e.target.value })} />
+              </div>
             </div>
             <div>
-              <div className="flex justify-between items-center mb-4">
-                <h3 className="font-semibold">Items</h3>
-                <Button type="button" onClick={addItem} size="sm"><IconPlus className="mr-2 h-4 w-4" /> Agregar Item</Button>
+              <div className="flex justify-between items-center mb-3 border-b border-emerald-950/10 pb-2.5">
+                <h3 className="text-sm font-semibold">Items</h3>
+                <Button type="button" onClick={addItem} size="sm" className="h-8 gap-1.5 bg-emerald-700 px-3 text-xs text-white hover:bg-emerald-800">
+                  <IconPlus className="h-3.5 w-3.5" /> Agregar Item
+                </Button>
               </div>
-              <div className="space-y-4">
+              <div className="space-y-3">
                 {formData.items.map((item, index) => (
-                  <div key={index} className="border rounded p-4">
-                    <div className="flex justify-between items-center mb-4">
-                      <span className="font-medium">Item {index + 1}</span>
-                      <Button type="button" onClick={() => removeItem(index)} variant="ghost" size="sm"><IconTrash className="h-4 w-4" /></Button>
+                  <div key={index} className="rounded-xl border border-emerald-950/10 bg-slate-50/40 p-4">
+                    <div className="flex justify-between items-center mb-3">
+                      <span className="text-xs font-semibold uppercase tracking-wide text-emerald-700">Item {index + 1}</span>
+                      <Button type="button" onClick={() => removeItem(index)} variant="ghost" size="sm" className="h-7 px-2 text-destructive hover:bg-destructive/10"><IconTrash className="h-4 w-4" /></Button>
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
                       <div className="md:col-span-4">
-                        <Label>Código Item</Label>
+                        <Label className="mb-1.5 block text-xs font-semibold">Código Item</Label>
                         {loadingData ? (
-                          <Input disabled value="Cargando..." />
+                          <Input className="h-9 bg-white" disabled value="Cargando..." />
                         ) : (
                           <select
                             value={item.item_code}
                             onChange={(e) => updateItem(index, 'item_code', e.target.value)}
-                            className="w-full h-10 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            className="h-9 w-full rounded-md border border-input bg-white px-3 text-sm"
                             required
                           >
                             <option value="">Seleccionar item...</option>
@@ -158,42 +177,45 @@ export default function MovimientosActualizarPage() {
                           </select>
                         )}
                       </div>
-                      <div className="md:col-span-2"><Label>Cantidad</Label><NumberInput value={item.qty} onChange={(value) => updateItem(index, 'qty', value)} decimals={0} required /></div>
+                      <div className="md:col-span-2">
+                        <Label className="mb-1.5 block text-xs font-semibold">Cantidad</Label>
+                        <NumberInput className="h-9 bg-white" value={item.qty} onChange={(value) => updateItem(index, 'qty', value)} decimals={0} required />
+                      </div>
                       <div className="md:col-span-3">
-                        <Label>Almacén Origen</Label>
+                        <Label className="mb-1.5 block text-xs font-semibold">Almacén Origen</Label>
                         {loadingData ? (
-                          <Input disabled value="Cargando..." />
+                          <Input className="h-9 bg-white" disabled value="Cargando..." />
                         ) : (
                           <select
                             value={item.s_warehouse}
                             onChange={(e) => updateItem(index, 's_warehouse', e.target.value)}
-                            className="w-full h-10 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            className="h-9 w-full rounded-md border border-input bg-white px-3 text-sm"
                             required
                           >
                             <option value="">Seleccionar almacén origen...</option>
                             {warehouses.map((warehouse: any) => (
                               <option key={warehouse.name} value={warehouse.name}>
-                                {warehouse.name}
+                                {warehouse.warehouse_name || warehouse.name}
                               </option>
                             ))}
                           </select>
                         )}
                       </div>
                       <div className="md:col-span-3">
-                        <Label>Almacén Destino</Label>
+                        <Label className="mb-1.5 block text-xs font-semibold">Almacén Destino</Label>
                         {loadingData ? (
-                          <Input disabled value="Cargando..." />
+                          <Input className="h-9 bg-white" disabled value="Cargando..." />
                         ) : (
                           <select
                             value={item.t_warehouse}
                             onChange={(e) => updateItem(index, 't_warehouse', e.target.value)}
-                            className="w-full h-10 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            className="h-9 w-full rounded-md border border-input bg-white px-3 text-sm"
                             required
                           >
                             <option value="">Seleccionar almacén destino...</option>
                             {warehouses.map((warehouse: any) => (
                               <option key={warehouse.name} value={warehouse.name}>
-                                {warehouse.name}
+                                {warehouse.warehouse_name || warehouse.name}
                               </option>
                             ))}
                           </select>
@@ -204,9 +226,13 @@ export default function MovimientosActualizarPage() {
                 ))}
               </div>
             </div>
-            <div className="flex justify-end gap-4">
-              <Link href="/dashboard/inventario/movimientos/listado"><Button type="button" variant="outline">{t('common:cancel')}</Button></Link>
-              <Button type="submit" disabled={loading}>{loading ? t('common:loading') : 'Actualizar'}</Button>
+            <div className="flex justify-end gap-2.5 border-t border-emerald-950/10 pt-4">
+              <Link href="/dashboard/inventario/movimientos/listado">
+                <Button type="button" variant="outline" size="sm" className="h-9 bg-white px-4">{t('common:cancel')}</Button>
+              </Link>
+              <Button type="submit" size="sm" disabled={loading} className="h-9 bg-emerald-700 px-5 text-white hover:bg-emerald-800">
+                {loading ? t('common:loading') : 'Actualizar'}
+              </Button>
             </div>
           </form>
         </CardContent>

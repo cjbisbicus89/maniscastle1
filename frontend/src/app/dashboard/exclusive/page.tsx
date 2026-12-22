@@ -19,9 +19,6 @@ export default function ExclusivePage() {
             <BadgeCheck className='h-7 w-7 text-green-600' />
             Área Exclusiva
           </h1>
-          <p className='text-muted-foreground'>
-            Funcionalidades avanzadas del ERP Frutos Secos.
-          </p>
         </div>
         <Card>
           <CardHeader>

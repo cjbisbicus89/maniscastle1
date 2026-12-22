@@ -42,6 +42,7 @@ import PageContainer from '@/components/layout/page-container';
 import purchaseManagementService from '@/features/compras/services/purchase-management.service';
 import { PurchaseOrderFormData, PurchaseOrderItem } from '@/features/compras/types/purchase.types';
 import RelatedSelect from '@/features/compras/components/RelatedSelect';
+import UOMSelect from '@/components/produccion/uom-select';
 import { fetchClient } from '@/lib/api/fetch-client';
 
 export default function NuevaOrdenPage() {
@@ -258,30 +259,17 @@ export default function NuevaOrdenPage() {
         <div className="flex flex-col gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3 shadow-xs dark:bg-card lg:flex-row lg:items-center lg:justify-between">
           <div className="flex items-center gap-3">
             <Link href="/dashboard/compras/ordenes/listado">
-              <Button variant="outline" size="sm" className="h-9 gap-1.5">
+              <Button variant="outline" size="sm" className="h-9 gap-1.5 whitespace-nowrap">
                 <IconArrowLeft className="h-4 w-4" /> {t('common:back')}
               </Button>
             </Link>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-lg font-bold tracking-tight text-foreground">
-                  {t('purchase_order.new_title')}
-                </h1>
-                <Badge
-                  variant="outline"
-                  className="border-emerald-300 bg-emerald-50 text-[11px] font-medium text-emerald-800"
-                >
-                  Borrador
-                </Badge>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                {t('purchase_order.new_description')}
-              </p>
-            </div>
+            <h1 className="text-lg font-bold tracking-tight text-foreground">
+              {t('purchase_order.new_title')}
+            </h1>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="flex items-center gap-2.5 rounded-lg border border-emerald-200/80 bg-emerald-50/40 px-3 py-1.5 text-xs">
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <div className="flex items-center gap-2.5 rounded-lg border border-emerald-200/80 bg-emerald-50/40 px-3 py-1.5 text-xs whitespace-nowrap">
               <span className="text-muted-foreground">
                 Ítems: <strong className="text-foreground">{formData.items.length}</strong>
               </span>
@@ -292,7 +280,7 @@ export default function NuevaOrdenPage() {
               </span>
             </div>
             <Link href="/dashboard/compras/ordenes/listado">
-              <Button type="button" variant="outline" size="sm" className="h-9">
+              <Button type="button" variant="outline" size="sm" className="h-9 whitespace-nowrap">
                 {t('common:cancel')}
               </Button>
             </Link>
@@ -301,7 +289,7 @@ export default function NuevaOrdenPage() {
               form="new-purchase-order-form"
               size="sm"
               disabled={loading}
-              className="h-9 gap-1.5 bg-emerald-700 text-white hover:bg-emerald-800"
+              className="h-9 gap-1.5 whitespace-nowrap bg-emerald-700 text-white hover:bg-emerald-800"
             >
               <IconCheck className="h-4 w-4" />
               {loading ? t('common:loading') : t('purchase_order.create')}
@@ -357,7 +345,7 @@ export default function NuevaOrdenPage() {
                         entityType="supplier"
                         placeholder={t('purchase_order.select_supplier')}
                         required
-                        className="h-9 w-full bg-white text-xs dark:bg-background"
+                        className="h-9 w-full bg-white text-xs dark:bg-white"
                       />
                     </div>
 
@@ -373,7 +361,7 @@ export default function NuevaOrdenPage() {
                           value={formData.transaction_date}
                           onChange={(e) => setFormData({ ...formData, transaction_date: e.target.value })}
                           required
-                          className="h-9 bg-white pl-8 text-xs dark:bg-background"
+                          className="h-9 bg-white pl-8 text-xs dark:bg-white"
                         />
                       </div>
                     </div>
@@ -388,7 +376,7 @@ export default function NuevaOrdenPage() {
                           value={formData.currency}
                           onValueChange={(value) => setFormData({ ...formData, currency: value })}
                         >
-                          <SelectTrigger id="currency" className="h-9 w-full bg-white pl-8 text-xs dark:bg-background">
+                          <SelectTrigger id="currency" className="h-9 w-full bg-white pl-8 text-xs dark:bg-white">
                             <SelectValue placeholder="Moneda..." />
                           </SelectTrigger>
                           <SelectContent className="max-h-[300px] overflow-y-auto">
@@ -410,7 +398,7 @@ export default function NuevaOrdenPage() {
                           value={formData.incoterm || ''}
                           onValueChange={(value) => setFormData({ ...formData, incoterm: value })}
                         >
-                          <SelectTrigger id="incoterm" className="h-9 w-full bg-white pl-8 text-xs dark:bg-background">
+                          <SelectTrigger id="incoterm" className="h-9 w-full bg-white pl-8 text-xs dark:bg-white">
                             <SelectValue placeholder="Seleccionar Incoterm..." />
                           </SelectTrigger>
                           <SelectContent className="max-h-[300px] overflow-y-auto">
@@ -436,7 +424,7 @@ export default function NuevaOrdenPage() {
                           value={formData.shipping_address_name || ''}
                           onChange={(e) => setFormData({ ...formData, shipping_address_name: e.target.value })}
                           placeholder="Bodega o dirección..."
-                          className="h-9 bg-white pl-8 text-xs dark:bg-background"
+                          className="h-9 bg-white pl-8 text-xs dark:bg-white"
                         />
                       </div>
                     </div>
@@ -451,25 +439,21 @@ export default function NuevaOrdenPage() {
                         value={formData.terms || ''}
                         onChange={(e) => setFormData({ ...formData, terms: e.target.value })}
                         placeholder="Condiciones de pago..."
-                        className="h-9 bg-white text-xs dark:bg-background"
+                        className="h-9 bg-white text-xs dark:bg-white"
                       />
                     </div>
 
                     {/* Fila 2 */}
-                    <div className="space-y-1">
-                      <Label htmlFor="company" className="text-[11px] font-medium text-foreground">
-                        {t('purchase_order.company')}
-                      </Label>
-                      <div className="relative">
-                        <IconBuilding className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-emerald-700/75" />
-                        <Input
-                          id="company"
-                          type="text"
-                          value={formData.company || ''}
-                          onChange={(e) => setFormData({ ...formData, company: e.target.value })}
-                          className="h-9 border-emerald-200/80 bg-emerald-50/40 pl-8 text-xs font-medium text-emerald-950 dark:bg-emerald-950/20 dark:text-foreground"
-                        />
-                      </div>
+                    <div>
+                      <RelatedSelect
+                        label={t('purchase_order.company')}
+                        value={formData.company || 'manis castle'}
+                        onChange={(value) => setFormData({ ...formData, company: value })}
+                        entityType="company"
+                        placeholder="Seleccionar empresa..."
+                        required
+                        className="h-9 w-full bg-white text-xs dark:bg-white"
+                      />
                     </div>
 
                     <div className="space-y-1">
@@ -484,7 +468,7 @@ export default function NuevaOrdenPage() {
                           value={formData.schedule_date}
                           onChange={(e) => setFormData({ ...formData, schedule_date: e.target.value })}
                           required
-                          className="h-9 bg-white pl-8 text-xs dark:bg-background"
+                          className="h-9 bg-white pl-8 text-xs dark:bg-white"
                         />
                       </div>
                     </div>
@@ -501,7 +485,7 @@ export default function NuevaOrdenPage() {
                           value={formData.contact_email || ''}
                           onChange={(e) => setFormData({ ...formData, contact_email: e.target.value })}
                           placeholder="ejemplo@empresa.com"
-                          className="h-9 bg-white pl-8 text-xs dark:bg-background"
+                          className="h-9 bg-white pl-8 text-xs dark:bg-white"
                         />
                       </div>
                     </div>
@@ -518,7 +502,7 @@ export default function NuevaOrdenPage() {
                           value={formData.transporter || ''}
                           onChange={(e) => setFormData({ ...formData, transporter: e.target.value })}
                           placeholder="Nombre transportador..."
-                          className="h-9 bg-white pl-8 text-xs dark:bg-background"
+                          className="h-9 bg-white pl-8 text-xs dark:bg-white"
                         />
                       </div>
                     </div>
@@ -535,7 +519,7 @@ export default function NuevaOrdenPage() {
                           value={formData.billing_address_name || ''}
                           onChange={(e) => setFormData({ ...formData, billing_address_name: e.target.value })}
                           placeholder="Dirección facturación..."
-                          className="h-9 bg-white pl-8 text-xs dark:bg-background"
+                          className="h-9 bg-white pl-8 text-xs dark:bg-white"
                         />
                       </div>
                     </div>
@@ -550,7 +534,7 @@ export default function NuevaOrdenPage() {
                         value={formData.remarks || ''}
                         onChange={(e) => setFormData({ ...formData, remarks: e.target.value })}
                         placeholder="Observaciones adicionales..."
-                        className="h-9 bg-white text-xs dark:bg-background"
+                        className="h-9 bg-white text-xs dark:bg-white"
                       />
                     </div>
                   </div>
@@ -565,7 +549,6 @@ export default function NuevaOrdenPage() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <CardTitle className="text-base font-bold">Ítems de la Orden</CardTitle>
-                  <p className="text-xs text-muted-foreground">{t('purchase_order.items_description')}</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <Link href="/dashboard/inventario/productos" target="_blank">
@@ -623,7 +606,7 @@ export default function NuevaOrdenPage() {
                       </Button>
                     </div>
 
-                    {/* Fila 1: Código | Descripción | Almacén | UOM | UOM Stock */}
+                    {/* Fila 1: Código | Descripción | Almacén | Unidad (UOM) */}
                     <div className="mb-2.5 grid grid-cols-1 gap-2.5 md:grid-cols-12">
                       <div className="space-y-1 md:col-span-4">
                         <RelatedSelect
@@ -634,7 +617,7 @@ export default function NuevaOrdenPage() {
                           placeholder="Buscar ítem por código o nombre..."
                           required
                           useCombobox={true}
-                          className="h-9 w-full bg-white text-xs dark:bg-background"
+                          className="h-9 w-full bg-white text-xs dark:bg-white"
                         />
                       </div>
                       <div className="space-y-1 md:col-span-3">
@@ -647,7 +630,7 @@ export default function NuevaOrdenPage() {
                           value={item.description || ''}
                           onChange={(e) => updateItem(index, 'description', e.target.value)}
                           placeholder="Descripción del producto..."
-                          className="h-9 bg-white text-xs dark:bg-background"
+                          className="h-9 bg-white text-xs dark:bg-white"
                         />
                       </div>
                       <div className="space-y-1 md:col-span-3">
@@ -658,31 +641,23 @@ export default function NuevaOrdenPage() {
                           entityType="warehouse"
                           placeholder={t('purchase_order.select_warehouse')}
                           required
-                          className="h-9 w-full bg-white text-xs dark:bg-background"
+                          className="h-9 w-full bg-white text-xs dark:bg-white"
                         />
                       </div>
-                      <div className="space-y-1 md:col-span-1">
-                        <Label htmlFor={`uom-${index}`} className="text-[11px] font-medium">
-                          {t('purchase_order.uom')}
-                        </Label>
-                        <Input
-                          id={`uom-${index}`}
-                          type="text"
+                      <div className="md:col-span-2">
+                        <UOMSelect
+                          label="Unidad (UOM)"
                           value={item.uom || 'Kg'}
-                          onChange={(e) => updateItem(index, 'uom', e.target.value)}
-                          className="h-9 bg-white text-xs dark:bg-background"
-                        />
-                      </div>
-                      <div className="space-y-1 md:col-span-1">
-                        <Label htmlFor={`stock_uom-${index}`} className="text-[11px] font-medium">
-                          UOM Stock
-                        </Label>
-                        <Input
-                          id={`stock_uom-${index}`}
-                          type="text"
-                          value={item.stock_uom || 'Kg'}
-                          onChange={(e) => updateItem(index, 'stock_uom', e.target.value)}
-                          className="h-9 bg-white text-xs dark:bg-background"
+                          onChange={(value) => {
+                            const updatedItems = [...formData.items];
+                            updatedItems[index] = {
+                              ...updatedItems[index],
+                              uom: value,
+                              stock_uom: value,
+                            };
+                            setFormData({ ...formData, items: updatedItems });
+                          }}
+                          placeholder="Unidad..."
                         />
                       </div>
                     </div>
@@ -786,7 +761,7 @@ export default function NuevaOrdenPage() {
                             updateItem(index, 'margin_type', value === 'none' ? '' : value)
                           }
                         >
-                          <SelectTrigger id={`margin_type-${index}`} className="h-9 w-full bg-white text-xs dark:bg-background">
+                          <SelectTrigger id={`margin_type-${index}`} className="h-9 w-full bg-white text-xs dark:bg-white">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent className="max-h-[300px] overflow-y-auto">

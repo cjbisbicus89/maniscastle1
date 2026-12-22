@@ -60,50 +60,26 @@ El Proceso 3 digitaliza el flujo desde el pedido del módulo hasta la recepción
 
 ## � Estado Actual (2026-03-24 - Actualizado por Memory Agent)
 
-### ✅ CRÍTICAS RESUELTAS:
-- **Specs Creados:** `/specs/product-management.md` - Contratos y endpoints definidos
-- **Agentes Implementados:** Workflow, Decision, Integration agents creados y conectados
-- **Orchestrator Conectado:** Todos los agentes operacionalmente conectados
-- **Flujo Completo:** Specs → Orchestrator → Workflow/Decision/Integration → NestJS BFF → ERPNext/DB → Event Bus
-
-### 🏗️ Arquitectura Implementada:
-- **NestJS BFF:** Estructura completa con módulos products, inventory, health, nats
-- **Event Bus:** NATS configurado y conectado
-- **Base de Datos:** PostgreSQL conectada y sincronizada
-- **ERPNext:** API accesible y lista para integración
+### ✅ HITOS COMPLETADOS Y VERIFICADOS EN VIVO (2026-12-21):
+- **Diseño Corporativo Unificado (100%):** Todos los módulos (Panel Ejecutivo, Compras, Producción, Inventario, Ventas/POS, Facturación, Reportes, Usuarios/Auditoría, Menú RBAC, Notificaciones, Perfil y Login) con tarjetas blanco puro (`bg-white`), tarjetas KPI estandarizadas a un solo tamaño exacto (`min-h-[76px]`, `px-4 py-3`, `tabular-nums`, sin subtítulos ni íconos redundantes), filtros colapsables (`FilterToggleButton` con `Filtros ▾` + `✕ Limpiar`), paginado unificado (`TablePagination`), botones verdes **Buscar** (`Enter` + limpiar `X`), cero `window.confirm()`/`alert()` y cero `console.log` de depuración.
+- **Responsive 100% (Celular, Tablet y PC) + PWA Instalable:** Fix global de `Radix ScrollArea` (`display: block !important`) y `overflow-x: clip`, indicador automático de desplazamiento horizontal en tablas móviles (`Table`), `manifest.json` + íconos PWA de Mani's Castle (`180x180`, `192x192`, `512x512`), anti-zoom móvil (`16px` en `< 640px`), `touch-action: manipulation`, modales `max-h-[85dvh]` y pantalla de Login compacta ES/EN optimizada para teclado móvil.
+- **Rendimiento para Internet/Wi-Fi:** Compresión `gzip` nativa y `CORS maxAge: 86400` en NestJS BFF (`bff/src/main.ts`), deduplicación/caché de 30s en `dashboard.service.ts`, `prefetch={false}` en sidebar y `optimizePackageImports` + AVIF/WebP en `next.config.ts`.
+- **Idioma Global `ES ↔ EN` (100%):** `I18nProvider` + `es-en-dictionary.ts` + `auth.json` con traducción bidireccional completa (UI, Login/Recuperación, KPIs, tablas, paginación, categorías/grupos ERPNext, nombres de producto preservando SKUs y la marca `Mani's Castle`), 0 errores de consola y restauración limpia `EN → ES`.
+- **Datos Maestros ERPNext Saneados:** 8 proveedores activos (`PROV-001` a `PROV-008`) en Title Case, empresa `Mani's Castle` formateada visualmente, 3 estaciones de trabajo (`ESTACION-MIX-01`, `ESTACION-TOSTADO-01`, `ESTACION-EMPAQUE-01`), plantilla `Producción PT` con UTF-8 corregido, y productos de prueba (`TEST-001`, `manis`) deshabilitados.
+- **RBAC Dinámico Verificado:** 8 roles operativos (`ADMIN`, `AUDITOR`, `CALIDAD`, `COMPRAS`, `CONSULTA`, `INVENTARIO`, `PRODUCCION`, `VENTAS`) con **36/36 rutas activas** respondiendo sin errores `404`/`500` ni `403` indebidos.
+- **Pruebas E2E a través del NestJS BFF:** Flujo completo verificado (Auth JWT, creación/eliminación de OC borrador, 54 POs, 31 PRs, 39 QIs, 21 Lotes, 5 BOMs, 8 Work Orders, 33 Stock Entries, 8 Sales Invoices HTTP 200, 7 POS Invoices, 3 Payments).
+- **Saneamiento Técnico & Seguridad:** `frontend/src` y `bff` con **0 errores TypeScript (`tsc --noEmit`)**, bugs silenciosos corregidos (`AuditManagementPanel` CSV export, `UserForm` RBAC role pre-selection, `QrScannerDialogButton` callback, `Infinity%` en `InventoryMovementsArea`, parámetro `limit` en `ventas/sales-invoices`), exclusión de dominios de prueba en `lookupAvatarByEmail` (0 errores 404 en consola) y credenciales ERPNext vía variables de entorno.
 
 ### 📊 Estado Servicios Docker:
-- ✅ MariaDB (3306) - ERPNext DB
-- ✅ PostgreSQL (5432) - BFF DB  
-- ✅ Redis (6379) - Caching
-- ✅ NATS (4222) - Event Bus
-- ❌ NestJS BFF (3000) - está corriendo
-- ✅ ERPNext (8000) - API funcional
-- ✅ Frontend (3001) - Listo
-
-### 🤖 Agentes Operativos:
-- ✅ Orchestrator - Coordinando todos los agentes
-- ✅ Spec Enforcer - Convirtiendo RFC a SPEC.md
-- ✅ Workflow Agent - Coordinando flujo completo
-- ✅ Decision Agent - Auditando lógica de negocio (Merma/Calidad)
-- ✅ Integration Agent - Validando ERPNext y Sync-Check
-- ✅ Backend Specialist - Generando código NestJS
-- ✅ Memory Agent - Actualizando contexto (ACTIVO)
-- ✅ Security Agent - Protegiendo credenciales
-- ✅ Verifier - Validando calidad (Chaos Monkey)
-- ✅ Documenter - Generando documentación
-- ✅ Reactive Agent - Escuchando eventos NATS
-- ✅ Auto-Indexer - Indexando código y datos
-- ✅ Domain Architect - Diseñando arquitectura
-
-### 📋 Próximos Pasos:
-1. Completar estructura de módulos con `/tests`
-2. Implementar Reactive Agents para eventos NATS
-3. Desplegar frontend Next.js
-4. Configurar Security Agent para credenciales
+- ✅ MariaDB (`3306`) - ERPNext DB (Healthy)
+- ✅ PostgreSQL (`5432`) - BFF DB `erp_bff` (Healthy)
+- ✅ Redis (`6379`) - Caching (Running)
+- ✅ ERPNext (`8000`) - Sitio `erp.frutossecos.local` (Running)
+- ✅ NestJS BFF (`3000`) - API Gateway único (Running)
+- ✅ Frontend Next.js (`3001`) - Producción Docker (Running)
 
 ---
-*Última actualización: 2026-03-24 por Memory Agent*
+*Última actualización: 2026-12-21 por Memory Agent*
 
 ## 🎯 Objetivo Principal
 Sistema ERP completo para gestión de frutos secos con arquitectura de 13 agentes
@@ -551,4 +527,7 @@ Error al crear batches: "El producto seleccionado no puede contener lotes"
 - **Corrección de impresión tras modal de firmas y Selector/Creador de Lotes (`globals.css`, `PrintWithSignaturesButton.tsx`, `RelatedSelect.tsx`, `related-data.service.ts`):** Ocultos portales Radix Dialog y `data-scroll-locked` en `@media print` con espera de `380ms` + `requestAnimationFrame` para eliminar hojas en blanco; `RelatedSelect` para `entityType="batch"` ahora busca lotes por producto con `URLSearchParams`, evita recargas infinitas y permite **Crear y asignar un nuevo lote** inline (con vencimiento opcional) actualizando la etiqueta QR en vivo.
 - **Selector global de idioma ES / EN y Rediseño de Listado de Inspecciones de Calidad (`language-switcher.tsx`, `header.tsx`, `i18n-provider.tsx`, `translation-utils.ts`, `calidad/listado/page.tsx`):** Agregado selector `ES | EN` en la barra superior persistido en `localStorage` (`erp_language`); corregidas traducciones bilingües de tipos y estados de calidad; listado de Calidad unificado con cabecera blanca, 4 KPIs ejecutivos, Exportar CSV, estado claro `Borrador (Pendiente)` para `docstatus = 0` y botones compactos.
 - **Inteligencia FEFO, Antigüedad y Perecibilidad en Lotes MP (`compras/lotes/listado/page.tsx`):** Eliminadas las etiquetas decorativas de permisos en los 8 encabezados de Compras; Listado de Lotes MP actualizado con ordenamiento completo en inventario (**Prioridad FEFO**, **Más antiguos a más recientes (FIFO)**, **Más recientes**, **Se dañan más rápido primero** y **Perduran más primero**), columna/filtro de **Durabilidad** (`Se daña rápido ≤60d`, `Duración media 61-180d`, `Perdura más >180d`), 4 KPIs con alerta operativa FEFO y filas compactas con botones alineados en 1 sola línea.
-- **Cierre integral del módulo de Compras (`compras/ordenes/listado/page.tsx`, `compras/proveedores/page.tsx`, `compras/reportes/page.tsx`):** Unificado el diseño corporativo blanco (cabeceras ejecutivas, KPIs, tablas limpias y exportación CSV) en Órdenes de Compra, Proveedores y Reportes de Compras (con rutas canónicas `/api/resource/Purchase Order`, `Purchase Receipt`, `Quality Inspection`, `Supplier`). Módulo de Compras 100% operativo y consistente.
+- **Cierre integral del módulo de Compras (`compras/ordenes/listado/page.tsx`, `compras/proveedores/page.tsx`, `compras/reportes/page.tsx`):** Unificado el diseño corporativo blanco (cabeceras ejecutivas, KPIs, tablas limpias y exportación CSV) en Órdenes de Compra, Proveedores y Reportes de Compras (con rutas canónicas `/api/resource/Purchase Order`, `Purchase Receipt`, `Quality Inspection`, `Supplier`, barras de participación por proveedor e impresión 1 hoja con firmas). Módulo de Compras 100% operativo y consistente.
+- **Unificación Corporativa Integral del Módulo de Producción (8 submódulos, 16 pantallas principales):**
+  - **8 Listados unificados** (`recetas`, `estaciones`, `ordenes`, `salidas`, `tarjetas`, `fabricacion`, `calidad`, `lotes-pt`): cabeceras ejecutivas blancas (sin badges decorativos de permisos), **Exportar CSV** en todos, barra blanca de búsqueda y filtros, tablas blancas limpias, 4 KPIs en Órdenes de Fabricación y **Lector QR (`+ / -`)** en Lotes PT.
+  - **7 Detalles rediseñados al estándar corporativo `7/5` blanco** (`ordenes`, `estaciones`, `salidas`, `tarjetas`, `fabricacion`, `calidad`, `lotes-pt`) + limpieza de `recetas/detalle`: eliminados todos los `window.confirm()` / `window.location.href` nativos y reemplazados por modales Shadcn y navegación segura con `encodeURIComponent`, rutas *Atrás* corregidas a `/listado`, barras visuales de avance productivo, **Imprimir en 1 sola hoja con Firma Manual / Electrónica** en los 6 documentos operativos de planta, y **Etiqueta QR Personalizada + Cuarentena / Reactivación** en **Detalle de Lote PT**.

@@ -77,3 +77,4 @@ coverage/
 bff/test-*.js
 bff/*.txt
 bff/*.log
+backups/

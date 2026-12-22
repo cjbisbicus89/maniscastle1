@@ -394,6 +394,8 @@
     "cancel_batch": "Cancelar Lote",
     "delete_batch": "Eliminar Lote",
     "activate_batch": "Activar Lote",
-    "deactivate_batch": "Desactivar Lote"
+    "deactivate_batch": "Desactivar Lote",
+    "not_found": "Lote no encontrado",
+    "create": "Crear Lote"
   }
 }

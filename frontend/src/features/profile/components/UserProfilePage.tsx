@@ -1,11 +1,9 @@
 'use client';
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Separator } from '@/components/ui/separator';
 import { fetchClient } from '@/lib/api/fetch-client';
 import { sessionManager } from '@/lib/auth/session-manager';
 import { useDynamicMenu } from '@/hooks/use-dynamic-menu';
@@ -22,6 +20,9 @@ import {
   Clock,
   CheckCircle2,
   User as UserIcon,
+  Globe,
+  Monitor,
+  KeyRound,
 } from 'lucide-react';
 
 interface RecentActivityItem {
@@ -137,115 +138,125 @@ export default function UserProfilePage() {
 
   if (loading) {
     return (
-      <div className='container mx-auto max-w-6xl py-6'>
-        <Card>
-          <CardHeader>
-            <CardTitle>Mi Perfil</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className='flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground'>
-              <RefreshCw className='h-4 w-4 animate-spin text-emerald-600' />
-              <span>Cargando información real del perfil...</span>
-            </div>
-          </CardContent>
-        </Card>
+      <div className='w-full space-y-5 p-4 md:p-6'>
+        <div className='flex items-center gap-3 rounded-xl border border-emerald-950/10 bg-white px-5 py-4 shadow-xs'>
+          <div className='flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-emerald-500/20 bg-emerald-50 text-emerald-700'>
+            <UserIcon className='h-4 w-4' />
+          </div>
+          <h1 className='text-lg font-bold tracking-tight text-slate-900'>
+            Mi Perfil de Usuario
+          </h1>
+        </div>
+        <div className='rounded-xl border border-emerald-950/10 bg-white p-12 shadow-xs'>
+          <div className='flex items-center justify-center gap-2 text-sm text-slate-500'>
+            <RefreshCw className='h-4 w-4 animate-spin text-emerald-600' />
+            <span>Cargando información del perfil...</span>
+          </div>
+        </div>
       </div>
     );
   }
 
   if (error || !user) {
     return (
-      <div className='container mx-auto max-w-6xl py-6'>
-        <Card>
-          <CardHeader>
-            <CardTitle>Mi Perfil</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className='py-10 text-center'>
-              <p className='mb-4 text-sm text-red-600'>
-                {error || 'No se pudo cargar la información del usuario'}
-              </p>
-              <Button onClick={loadUserProfile} variant='outline' size='sm' className='gap-1.5'>
-                <RefreshCw className='h-3.5 w-3.5' />
-                Reintentar
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
+      <div className='w-full space-y-5 p-4 md:p-6'>
+        <div className='flex items-center gap-3 rounded-xl border border-emerald-950/10 bg-white px-5 py-4 shadow-xs'>
+          <div className='flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-emerald-500/20 bg-emerald-50 text-emerald-700'>
+            <UserIcon className='h-4 w-4' />
+          </div>
+          <h1 className='text-lg font-bold tracking-tight text-slate-900'>
+            Mi Perfil de Usuario
+          </h1>
+        </div>
+        <div className='rounded-xl border border-emerald-950/10 bg-white p-10 text-center shadow-xs'>
+          <p className='mb-4 text-sm text-red-600'>
+            {error || 'No se pudo cargar la información del usuario'}
+          </p>
+          <Button
+            onClick={loadUserProfile}
+            variant='outline'
+            size='sm'
+            className='h-9 gap-1.5 bg-white text-slate-700 hover:bg-slate-50'
+          >
+            <RefreshCw className='h-3.5 w-3.5' />
+            Reintentar
+          </Button>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className='container mx-auto max-w-6xl space-y-6 py-6'>
-      {/* Tarjeta Principal de Perfil */}
-      <Card>
-        <CardHeader>
-          <div className='flex flex-col justify-between gap-3 sm:flex-row sm:items-center'>
-            <div>
-              <CardTitle className='text-xl'>Mi Perfil de Usuario</CardTitle>
-              <CardDescription>
-                Información de tu cuenta, rol activo y actividad reciente en {BRANDING.name}.
-              </CardDescription>
-            </div>
-            <div className='flex items-center gap-2'>
-              <Button
-                variant='outline'
-                size='sm'
-                onClick={loadUserProfile}
-                disabled={loading}
-                className='gap-1.5'
-              >
-                <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-                Actualizar
-              </Button>
-              <Button
-                onClick={handleLogout}
-                variant='destructive'
-                size='sm'
-                className='gap-1.5'
-              >
-                <LogOut className='h-3.5 w-3.5' />
-                Cerrar Sesión
-              </Button>
-            </div>
+    <div className='w-full space-y-5 p-4 md:p-6'>
+      {/* Cinta Superior Ejecutiva */}
+      <div className='flex flex-col gap-3 rounded-xl border border-emerald-950/10 bg-white px-5 py-4 shadow-xs sm:flex-row sm:items-center sm:justify-between'>
+        <div className='flex items-center gap-3'>
+          <div className='flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-emerald-500/20 bg-emerald-50 text-emerald-700'>
+            <UserIcon className='h-4 w-4' />
           </div>
-        </CardHeader>
+          <h1 className='text-lg font-bold tracking-tight text-slate-900'>
+            Mi Perfil de Usuario
+          </h1>
+        </div>
+        <div className='flex items-center gap-2'>
+          <Button
+            variant='outline'
+            size='sm'
+            onClick={loadUserProfile}
+            disabled={loading}
+            className='h-9 gap-1.5 border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+            Actualizar
+          </Button>
+          <Button
+            onClick={handleLogout}
+            variant='outline'
+            size='sm'
+            className='h-9 gap-1.5 border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 hover:text-rose-800'
+          >
+            <LogOut className='h-3.5 w-3.5' />
+            Cerrar Sesión
+          </Button>
+        </div>
+      </div>
 
-        <CardContent className='space-y-6'>
-          {/* Cabecera con Avatar y Roles Reales */}
+      {/* Tarjeta Principal de Identidad y Detalles */}
+      <div className='rounded-xl border border-emerald-950/10 bg-white shadow-xs'>
+        {/* Cabecera con Avatar y Roles */}
+        <div className='flex flex-col gap-4 border-b border-slate-100 p-5 sm:flex-row sm:items-center sm:justify-between'>
           <div className='flex flex-col gap-4 sm:flex-row sm:items-center'>
-            <Avatar className='h-20 w-20 shrink-0 border-2 border-emerald-200 ring-2 ring-emerald-500/20'>
+            <Avatar className='h-16 w-16 shrink-0 border-2 border-emerald-200 ring-2 ring-emerald-500/15'>
               {user.image ? <AvatarImage src={user.image} alt={user.fullName} /> : null}
-              <AvatarFallback className='bg-emerald-50 text-xl font-bold text-emerald-700'>
+              <AvatarFallback className='bg-emerald-50 text-lg font-bold text-emerald-700'>
                 {initials}
               </AvatarFallback>
             </Avatar>
 
-            <div className='min-w-0 flex-1 space-y-1.5'>
+            <div className='min-w-0 space-y-1'>
               <div className='flex flex-wrap items-center gap-2'>
-                <h2 className='text-2xl font-bold tracking-tight text-foreground'>
+                <h2 className='text-xl font-bold tracking-tight text-slate-900'>
                   {user.fullName}
                 </h2>
                 <Badge
                   variant='outline'
                   className={
                     user.enabled
-                      ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
-                      : 'border-slate-300 bg-slate-100 text-slate-600'
+                      ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                      : 'border-slate-200 bg-slate-100 text-slate-600'
                   }
                 >
                   <CheckCircle2 className='mr-1 h-3 w-3' />
                   {user.enabled ? 'Activo' : 'Inactivo'}
                 </Badge>
               </div>
-              <p className='text-sm text-muted-foreground'>{user.email}</p>
+              <p className='text-sm text-slate-500'>{user.email}</p>
 
               <div className='flex flex-wrap items-center gap-1.5 pt-1'>
                 {activeRole && (
                   <Badge
                     variant='outline'
-                    className='border-emerald-400 bg-emerald-50 text-xs font-semibold text-emerald-800'
+                    className='border-emerald-300 bg-emerald-50/80 text-xs font-semibold text-emerald-800'
                   >
                     Rol activo: {activeRole.name}
                   </Badge>
@@ -253,7 +264,11 @@ export default function UserProfilePage() {
                 {assignedRoles
                   .filter((r) => r.id !== activeRole?.id)
                   .map((role) => (
-                    <Badge key={role.id} variant='outline' className='text-xs'>
+                    <Badge
+                      key={role.id}
+                      variant='outline'
+                      className='border-slate-200 bg-slate-50 text-xs text-slate-600'
+                    >
                       {role.name}
                     </Badge>
                   ))}
@@ -261,214 +276,256 @@ export default function UserProfilePage() {
             </div>
           </div>
 
-          <Separator />
+          <div className='flex items-center gap-2 self-start rounded-full border border-emerald-200/80 bg-emerald-50/70 px-3 py-1.5 text-xs font-medium text-emerald-700 sm:self-center'>
+            <span className='h-2 w-2 rounded-full bg-emerald-500' />
+            Sesión conectada
+          </div>
+        </div>
 
-          {/* Detalles reales de cuenta y conexión */}
-          <div className='grid gap-6 md:grid-cols-2'>
-            <div className='space-y-3'>
-              <h3 className='flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground'>
-                <UserIcon className='h-4 w-4 text-emerald-600' />
+        {/* Detalles de Cuenta y Sesión */}
+        <div className='grid gap-5 p-5 md:grid-cols-2'>
+          {/* Información de Cuenta */}
+          <div className='rounded-xl border border-slate-200/80 bg-slate-50/40 p-4'>
+            <div className='mb-3 flex items-center gap-2'>
+              <div className='flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700'>
+                <UserIcon className='h-3.5 w-3.5' />
+              </div>
+              <h3 className='text-xs font-semibold uppercase tracking-wider text-slate-600'>
                 Información de Cuenta
               </h3>
-              <div className='space-y-2.5 rounded-xl border bg-muted/15 p-4 text-sm'>
-                <div className='flex items-center justify-between gap-2'>
-                  <span className='flex items-center gap-1.5 text-xs text-muted-foreground'>
-                    <Mail className='h-3.5 w-3.5' /> Correo electrónico
-                  </span>
-                  <span className='font-mono text-xs font-medium'>{user.email}</span>
-                </div>
-                <div className='flex items-center justify-between gap-2'>
-                  <span className='text-xs text-muted-foreground'>Usuario</span>
-                  <span className='font-mono text-xs font-medium'>@{user.username || user.email}</span>
-                </div>
-                <div className='flex items-center justify-between gap-2'>
-                  <span className='flex items-center gap-1.5 text-xs text-muted-foreground'>
-                    <Phone className='h-3.5 w-3.5' /> Teléfono / Celular
-                  </span>
-                  <span className='text-xs font-medium'>
-                    {user.mobileNo || user.phone || 'No registrado'}
-                  </span>
-                </div>
-                <div className='flex items-center justify-between gap-2'>
-                  <span className='flex items-center gap-1.5 text-xs text-muted-foreground'>
-                    <MapPin className='h-3.5 w-3.5' /> Ubicación / Sede
-                  </span>
-                  <span className='text-xs font-medium'>{user.location || 'No registrada'}</span>
-                </div>
-              </div>
             </div>
-
-            <div className='space-y-3'>
-              <h3 className='flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground'>
-                <Clock className='h-4 w-4 text-emerald-600' />
-                Sesión y Entorno
-              </h3>
-              <div className='space-y-2.5 rounded-xl border bg-muted/15 p-4 text-sm'>
-                <div className='flex items-center justify-between gap-2'>
-                  <span className='text-xs text-muted-foreground'>Estado de conexión</span>
-                  <span className='inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700'>
-                    <span className='h-2 w-2 rounded-full bg-emerald-500' />
-                    Conectado
-                  </span>
-                </div>
-                <div className='flex items-center justify-between gap-2'>
-                  <span className='text-xs text-muted-foreground'>Último inicio de sesión</span>
-                  <span className='text-xs font-medium'>{formatDateTime(user.lastLogin)}</span>
-                </div>
-                <div className='flex items-center justify-between gap-2'>
-                  <span className='text-xs text-muted-foreground'>Última actividad</span>
-                  <span className='text-xs font-medium'>{formatDateTime(user.lastActive)}</span>
-                </div>
-                <div className='flex items-center justify-between gap-2'>
-                  <span className='text-xs text-muted-foreground'>Zona horaria / Idioma</span>
-                  <span className='text-xs font-medium'>
-                    {user.timeZone || 'America/Bogota'} ({(user.language || 'es').toUpperCase()})
-                  </span>
-                </div>
+            <div className='divide-y divide-slate-200/70 text-xs'>
+              <div className='flex items-center justify-between gap-2 py-2.5'>
+                <span className='flex items-center gap-1.5 text-slate-500'>
+                  <Mail className='h-3.5 w-3.5 text-slate-400' />
+                  Correo electrónico
+                </span>
+                <span className='font-mono font-medium text-slate-900'>{user.email}</span>
+              </div>
+              <div className='flex items-center justify-between gap-2 py-2.5'>
+                <span className='flex items-center gap-1.5 text-slate-500'>
+                  <UserIcon className='h-3.5 w-3.5 text-slate-400' />
+                  Usuario
+                </span>
+                <span className='font-mono font-medium text-slate-900'>
+                  @{user.username || user.email}
+                </span>
+              </div>
+              <div className='flex items-center justify-between gap-2 py-2.5'>
+                <span className='flex items-center gap-1.5 text-slate-500'>
+                  <Phone className='h-3.5 w-3.5 text-slate-400' />
+                  Teléfono / Celular
+                </span>
+                <span className='font-medium text-slate-700'>
+                  {user.mobileNo || user.phone || 'No registrado'}
+                </span>
+              </div>
+              <div className='flex items-center justify-between gap-2 pt-2.5'>
+                <span className='flex items-center gap-1.5 text-slate-500'>
+                  <MapPin className='h-3.5 w-3.5 text-slate-400' />
+                  Ubicación / Sede
+                </span>
+                <span className='font-medium text-slate-700'>
+                  {user.location || 'No registrada'}
+                </span>
               </div>
             </div>
           </div>
-        </CardContent>
-      </Card>
 
-      {/* Tarjetas Reales: Permisos RBAC, Actividad y Seguridad */}
-      <div className='grid gap-4 lg:grid-cols-3'>
-        {/* Permisos RBAC reales */}
-        <Card>
-          <CardHeader className='pb-3'>
-            <CardTitle className='flex items-center gap-2 text-base'>
-              <Shield className='h-4 w-4 text-emerald-600' />
-              Permisos de tu Rol Activo
-            </CardTitle>
-            <CardDescription className='text-xs'>
-              Módulos habilitados para {activeRole?.name || 'tu usuario'}.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {modulePermissionsSummary.length === 0 ? (
-              <p className='text-xs text-muted-foreground'>Sin módulos asignados.</p>
-            ) : (
-              <div className='space-y-2'>
-                {modulePermissionsSummary.map((mod) => (
-                  <div
-                    key={mod.code}
-                    className='flex items-center justify-between rounded-lg border bg-muted/15 px-3 py-1.5 text-xs'
-                  >
-                    <span className='font-medium'>{mod.title}</span>
-                    <Badge
-                      variant='outline'
-                      className={
-                        mod.level === 'Completo'
-                          ? 'border-emerald-300 bg-emerald-50 text-emerald-800 text-[10px]'
-                          : mod.level === 'Operativo'
-                            ? 'border-amber-300 bg-amber-50 text-amber-800 text-[10px]'
-                            : 'border-sky-300 bg-sky-50 text-sky-800 text-[10px]'
-                      }
-                    >
-                      {mod.level}
-                    </Badge>
-                  </div>
-                ))}
+          {/* Sesión y Entorno */}
+          <div className='rounded-xl border border-slate-200/80 bg-slate-50/40 p-4'>
+            <div className='mb-3 flex items-center gap-2'>
+              <div className='flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700'>
+                <Clock className='h-3.5 w-3.5' />
               </div>
-            )}
-          </CardContent>
-        </Card>
+              <h3 className='text-xs font-semibold uppercase tracking-wider text-slate-600'>
+                Sesión y Entorno
+              </h3>
+            </div>
+            <div className='divide-y divide-slate-200/70 text-xs'>
+              <div className='flex items-center justify-between gap-2 py-2.5'>
+                <span className='flex items-center gap-1.5 text-slate-500'>
+                  <Monitor className='h-3.5 w-3.5 text-slate-400' />
+                  Estado de conexión
+                </span>
+                <span className='inline-flex items-center gap-1.5 font-semibold text-emerald-700'>
+                  <span className='h-2 w-2 rounded-full bg-emerald-500' />
+                  Conectado
+                </span>
+              </div>
+              <div className='flex items-center justify-between gap-2 py-2.5'>
+                <span className='text-slate-500'>Último inicio de sesión</span>
+                <span className='font-medium text-slate-900'>
+                  {formatDateTime(user.lastLogin)}
+                </span>
+              </div>
+              <div className='flex items-center justify-between gap-2 py-2.5'>
+                <span className='text-slate-500'>Última actividad</span>
+                <span className='font-medium text-slate-900'>
+                  {formatDateTime(user.lastActive)}
+                </span>
+              </div>
+              <div className='flex items-center justify-between gap-2 pt-2.5'>
+                <span className='flex items-center gap-1.5 text-slate-500'>
+                  <Globe className='h-3.5 w-3.5 text-slate-400' />
+                  Zona horaria / Idioma
+                </span>
+                <span className='font-medium text-slate-900'>
+                  {user.timeZone || 'America/Bogota'} ({(user.language || 'es').toUpperCase()})
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
 
-        {/* Actividad real */}
-        <Card>
-          <CardHeader className='pb-3'>
-            <CardTitle className='flex items-center gap-2 text-base'>
-              <Activity className='h-4 w-4 text-emerald-600' />
-              Actividad Registrada
-            </CardTitle>
-            <CardDescription className='text-xs'>
-              Operaciones reales registradas en el sistema.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className='space-y-3'>
-            <div className='grid grid-cols-2 gap-2.5'>
-              <div className='rounded-lg border bg-muted/15 p-3'>
-                <p className='text-[11px] text-muted-foreground'>Ingresos hoy</p>
-                <p className='mt-0.5 text-xl font-bold'>
-                  {user.activityStats?.todayLogins ?? 0}
+      {/* Tarjetas Inferiores: Permisos RBAC, Actividad y Seguridad */}
+      <div className='grid gap-5 lg:grid-cols-3'>
+        {/* Permisos RBAC */}
+        <div className='rounded-xl border border-emerald-950/10 bg-white p-5 shadow-xs'>
+          <div className='mb-4 flex items-center justify-between gap-2'>
+            <div className='flex items-center gap-2.5'>
+              <div className='flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700'>
+                <Shield className='h-4 w-4' />
+              </div>
+              <h3 className='text-sm font-bold text-slate-900'>
+                Permisos de tu Rol Activo
+              </h3>
+            </div>
+            <Badge
+              variant='outline'
+              className='border-slate-200 bg-slate-50 text-[11px] font-medium text-slate-600'
+            >
+              {modulePermissionsSummary.length} módulos
+            </Badge>
+          </div>
+
+          {modulePermissionsSummary.length === 0 ? (
+            <p className='text-xs text-slate-500'>Sin módulos asignados.</p>
+          ) : (
+            <div className='divide-y divide-slate-100 rounded-lg border border-slate-200/80'>
+              {modulePermissionsSummary.map((mod) => (
+                <div
+                  key={mod.code}
+                  className='flex items-center justify-between px-3 py-2 text-xs transition-colors hover:bg-slate-50/70'
+                >
+                  <span className='font-medium text-slate-800'>{mod.title}</span>
+                  <Badge
+                    variant='outline'
+                    className={
+                      mod.level === 'Completo'
+                        ? 'border-emerald-200 bg-emerald-50 text-[10px] font-semibold text-emerald-700'
+                        : mod.level === 'Operativo'
+                          ? 'border-amber-200 bg-amber-50 text-[10px] font-semibold text-amber-700'
+                          : 'border-sky-200 bg-sky-50 text-[10px] font-semibold text-sky-700'
+                    }
+                  >
+                    {mod.level}
+                  </Badge>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Actividad Registrada */}
+        <div className='rounded-xl border border-emerald-950/10 bg-white p-5 shadow-xs'>
+          <div className='mb-4 flex items-center gap-2.5'>
+            <div className='flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700'>
+              <Activity className='h-4 w-4' />
+            </div>
+            <h3 className='text-sm font-bold text-slate-900'>Actividad Registrada</h3>
+          </div>
+
+          <div className='space-y-4'>
+            <div className='grid grid-cols-2 gap-3'>
+              <div className='rounded-xl border border-slate-200/80 bg-slate-50/50 p-3.5'>
+                <p className='text-[11px] font-medium text-slate-500'>Ingresos hoy</p>
+                <p className='mt-1 text-2xl font-bold tracking-tight text-slate-900'>
+                  {(user.activityStats?.todayLogins ?? 0).toLocaleString('es-CO')}
                 </p>
               </div>
-              <div className='rounded-lg border bg-muted/15 p-3'>
-                <p className='text-[11px] text-muted-foreground'>Eventos totales</p>
-                <p className='mt-0.5 text-xl font-bold'>
-                  {user.activityStats?.totalOperations ?? 0}
+              <div className='rounded-xl border border-slate-200/80 bg-slate-50/50 p-3.5'>
+                <p className='text-[11px] font-medium text-slate-500'>Eventos totales</p>
+                <p className='mt-1 text-2xl font-bold tracking-tight text-emerald-700'>
+                  {(user.activityStats?.totalOperations ?? 0).toLocaleString('es-CO')}
                 </p>
               </div>
             </div>
 
             {user.activityStats?.recent && user.activityStats.recent.length > 0 ? (
-              <div className='space-y-1.5'>
-                <p className='text-[11px] font-medium text-muted-foreground'>Últimos eventos</p>
-                {user.activityStats.recent.slice(0, 3).map((ev) => (
-                  <div
-                    key={ev.name}
-                    className='rounded-md border bg-background px-2.5 py-1.5 text-[11px]'
-                  >
-                    <p className='truncate font-medium text-foreground'>
-                      {ev.operation || ev.subject}
-                    </p>
-                    <p className='text-[10px] text-muted-foreground'>
-                      {formatDateTime(ev.creation)}
-                    </p>
-                  </div>
-                ))}
+              <div className='space-y-2'>
+                <p className='text-[11px] font-semibold uppercase tracking-wider text-slate-500'>
+                  Últimos eventos
+                </p>
+                <div className='divide-y divide-slate-100 rounded-lg border border-slate-200/80'>
+                  {user.activityStats.recent.slice(0, 4).map((ev) => (
+                    <div
+                      key={ev.name}
+                      className='flex items-center justify-between gap-2 px-3 py-2 text-xs'
+                    >
+                      <span className='truncate font-medium text-slate-800'>
+                        {ev.operation || ev.subject}
+                      </span>
+                      <span className='shrink-0 text-[11px] text-slate-400'>
+                        {formatDateTime(ev.creation)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
               </div>
             ) : (
-              <p className='text-xs text-muted-foreground'>
+              <p className='text-xs text-slate-500'>
                 Sin eventos recientes registrados para esta cuenta.
               </p>
             )}
-          </CardContent>
-        </Card>
+          </div>
+        </div>
 
-        {/* Seguridad real */}
-        <Card>
-          <CardHeader className='pb-3'>
-            <CardTitle className='flex items-center gap-2 text-base'>
-              <Lock className='h-4 w-4 text-emerald-600' />
-              Seguridad de Acceso
-            </CardTitle>
-            <CardDescription className='text-xs'>
-              Configuración actual de protección de la cuenta.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className='space-y-2.5 text-xs'>
-              <div className='flex items-center justify-between rounded-lg border bg-muted/15 px-3 py-2'>
-                <span className='text-muted-foreground'>Autenticación 2FA</span>
-                <Badge
-                  variant='outline'
-                  className={
-                    user.twoFactorAuth
-                      ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
-                      : 'border-slate-300 bg-slate-50 text-slate-600'
-                  }
-                >
-                  {user.twoFactorAuth ? 'Activado' : 'Desactivado'}
-                </Badge>
-              </div>
-              <div className='flex items-center justify-between rounded-lg border bg-muted/15 px-3 py-2'>
-                <span className='text-muted-foreground'>Sesiones simultáneas permitidas</span>
-                <span className='font-semibold'>{user.simultaneousSessions}</span>
-              </div>
-              <div className='flex items-center justify-between rounded-lg border bg-muted/15 px-3 py-2'>
-                <span className='text-muted-foreground'>Última IP registrada</span>
-                <span className='font-mono text-[11px] font-medium'>
-                  {user.lastIp || 'Local / Interna'}
-                </span>
-              </div>
-              <div className='flex items-center justify-between rounded-lg border bg-muted/15 px-3 py-2'>
-                <span className='text-muted-foreground'>Sistema</span>
-                <span className='font-medium'>{BRANDING.name}</span>
-              </div>
+        {/* Seguridad de Acceso */}
+        <div className='rounded-xl border border-emerald-950/10 bg-white p-5 shadow-xs'>
+          <div className='mb-4 flex items-center gap-2.5'>
+            <div className='flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700'>
+              <Lock className='h-4 w-4' />
             </div>
-          </CardContent>
-        </Card>
+            <h3 className='text-sm font-bold text-slate-900'>Seguridad de Acceso</h3>
+          </div>
+
+          <div className='divide-y divide-slate-100 rounded-lg border border-slate-200/80 text-xs'>
+            <div className='flex items-center justify-between gap-2 px-3 py-2.5'>
+              <span className='flex items-center gap-1.5 text-slate-500'>
+                <KeyRound className='h-3.5 w-3.5 text-slate-400' />
+                Autenticación 2FA
+              </span>
+              <Badge
+                variant='outline'
+                className={
+                  user.twoFactorAuth
+                    ? 'border-emerald-200 bg-emerald-50 text-[10px] font-semibold text-emerald-700'
+                    : 'border-slate-200 bg-slate-50 text-[10px] font-medium text-slate-600'
+                }
+              >
+                {user.twoFactorAuth ? 'Activado' : 'Desactivado'}
+              </Badge>
+            </div>
+            <div className='flex items-center justify-between gap-2 px-3 py-2.5'>
+              <span className='text-slate-500'>Sesiones simultáneas</span>
+              <span className='font-semibold text-slate-900'>
+                {user.simultaneousSessions}
+              </span>
+            </div>
+            <div className='flex items-center justify-between gap-2 px-3 py-2.5'>
+              <span className='text-slate-500'>Última IP registrada</span>
+              <span className='font-mono text-[11px] font-medium text-slate-800'>
+                {user.lastIp || 'Local / Interna'}
+              </span>
+            </div>
+            <div className='flex items-center justify-between gap-2 px-3 py-2.5'>
+              <span className='text-slate-500'>Sistema</span>
+              <span className='font-semibold text-emerald-800'>{BRANDING.name}</span>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   );

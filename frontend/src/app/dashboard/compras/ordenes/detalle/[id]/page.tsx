@@ -235,9 +235,6 @@ export default function DetalleOrdenPage() {
                   {translateStatus(order.status)}
                 </Badge>
               </div>
-              <p className="text-xs text-muted-foreground">
-                {order.supplier_name || order.supplier}
-              </p>
             </div>
           </div>
 
@@ -551,228 +548,235 @@ export default function DetalleOrdenPage() {
           </Alert>
         )}
 
-        {/* Dos Cards ejecutivas compactas lado a lado */}
-        <div className="grid grid-cols-1 items-stretch gap-4 xl:grid-cols-12 print:grid-cols-2 print:gap-6">
-
-          {/* Card izquierda — Información de la Orden */}
-          <Card className="print-no-break flex flex-col rounded-xl border-emerald-950/10 bg-white shadow-xs dark:bg-card xl:col-span-7">
-            <CardHeader className="px-4 py-3 print:pb-2">
-              <CardTitle className="flex items-center gap-2 text-sm font-semibold text-foreground">
+        {/* Cinta única ejecutiva: Información de la Orden + Resumen Financiero */}
+        <div className="print-no-break rounded-xl border border-emerald-950/10 bg-white shadow-xs dark:bg-card">
+          <div className="grid grid-cols-1 divide-y divide-emerald-950/10 xl:grid-cols-12 xl:divide-x xl:divide-y-0">
+            {/* Izquierda (8 cols): Datos del Proveedor, Fechas y Logística */}
+            <div className="p-4 xl:col-span-8">
+              <div className="mb-3 flex items-center gap-2 border-b border-emerald-950/10 pb-2">
                 <span className="flex h-6 w-6 items-center justify-center rounded-md bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70">
                   <IconBriefcase className="h-3.5 w-3.5" />
                 </span>
-                {t('purchase_order.information')}
-              </CardTitle>
-            </CardHeader>
-            <Separator />
-            <CardContent className="flex-1 space-y-3.5 p-4">
-              <div className="grid grid-cols-2 gap-x-5 gap-y-3 sm:grid-cols-3">
-                <div className="col-span-2 sm:col-span-2">
-                  <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                <span className="text-xs font-bold uppercase tracking-wide text-foreground">
+                  {t('purchase_order.information')}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-x-5 gap-y-2.5 sm:grid-cols-4">
+                <div className="col-span-2">
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
                     {t('purchase_order.supplier')}
                   </p>
-                  <p className="text-sm font-semibold text-foreground">
+                  <p className="text-sm font-bold text-foreground">
                     {order.supplier_name || order.supplier}
                   </p>
                 </div>
                 <div>
-                  <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                    {t('purchase_order.currency')}
-                  </p>
-                  <p className="text-sm font-semibold text-foreground">{order.currency}</p>
-                </div>
-                <div>
-                  <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
                     {t('purchase_order.date')}
                   </p>
-                  <p className="text-sm font-medium text-foreground">{order.transaction_date}</p>
+                  <p className="text-xs font-semibold text-foreground">{order.transaction_date}</p>
                 </div>
                 <div>
-                  <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
                     {t('purchase_order.delivery_date')}
                   </p>
-                  <p className="text-sm font-medium text-foreground">{order.schedule_date}</p>
+                  <p className="text-xs font-semibold text-foreground">{order.schedule_date}</p>
+                </div>
+
+                <div>
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    {t('purchase_order.currency')}
+                  </p>
+                  <p className="text-xs font-semibold text-foreground">{order.currency}</p>
                 </div>
                 {order.company && (
                   <div>
-                    <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
                       {t('purchase_order.company')}
                     </p>
-                    <p className="text-sm font-medium text-foreground">{order.company}</p>
-                  </div>
-                )}
-                {order.contact_email && (
-                  <div className="col-span-2">
-                    <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                      {t('purchase_order.contact_email')}
-                    </p>
-                    <p className="truncate text-sm font-medium text-foreground">{order.contact_email}</p>
+                    <p className="text-xs font-semibold text-foreground">{order.company}</p>
                   </div>
                 )}
                 {order.incoterm && (
                   <div>
-                    <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
                       {t('purchase_order.incoterm')}
                     </p>
-                    <p className="text-sm font-semibold text-foreground">{order.incoterm}</p>
+                    <p className="text-xs font-semibold text-foreground">{order.incoterm}</p>
+                  </div>
+                )}
+                {order.buying_price_list && (
+                  <div>
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                      Lista de Precios
+                    </p>
+                    <p className="text-xs font-semibold text-foreground">{order.buying_price_list}</p>
+                  </div>
+                )}
+
+                {order.contact_email && (
+                  <div className="col-span-2">
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                      {t('purchase_order.contact_email')}
+                    </p>
+                    <p className="truncate text-xs font-medium text-foreground">{order.contact_email}</p>
                   </div>
                 )}
                 {order.transporter && (
                   <div>
-                    <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
                       {t('purchase_order.transporter')}
                     </p>
-                    <p className="text-sm font-medium text-foreground">{order.transporter}</p>
+                    <p className="text-xs font-medium text-foreground">{order.transporter}</p>
                   </div>
                 )}
                 {order.transporter_contact_no && (
                   <div>
-                    <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
                       {t('purchase_order.transporter_phone')}
                     </p>
-                    <p className="text-sm font-medium text-foreground">{order.transporter_contact_no}</p>
+                    <p className="text-xs font-medium text-foreground">{order.transporter_contact_no}</p>
                   </div>
                 )}
                 {order.shipping_address_name && (
-                  <div>
-                    <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                  <div className="col-span-2">
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
                       {t('purchase_order.shipping_address')}
                     </p>
-                    <p className="text-sm font-medium text-foreground">{order.shipping_address_name}</p>
+                    <p className="text-xs font-medium text-foreground">{order.shipping_address_name}</p>
                   </div>
                 )}
                 {order.billing_address_name && (
-                  <div>
-                    <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                  <div className="col-span-2">
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
                       {t('purchase_order.billing_address')}
                     </p>
-                    <p className="text-sm font-medium text-foreground">{order.billing_address_name}</p>
+                    <p className="text-xs font-medium text-foreground">{order.billing_address_name}</p>
                   </div>
                 )}
               </div>
 
               {(order.terms || order.remarks || order.customer_notes) && (
-                <div className="space-y-2 border-t pt-3">
+                <div className="mt-3 grid grid-cols-1 gap-2 border-t border-emerald-950/10 pt-2.5 sm:grid-cols-2">
                   {order.terms && (
-                    <div>
-                      <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                    <div className={order.remarks || order.customer_notes ? '' : 'sm:col-span-2'}>
+                      <p className="mb-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
                         Términos y Logística
                       </p>
-                      <div className="whitespace-pre-line rounded-lg border bg-muted/35 px-3 py-2 text-xs leading-relaxed text-foreground">
+                      <div className="whitespace-pre-line rounded-md border bg-muted/30 px-2.5 py-1.5 text-xs leading-snug text-foreground">
                         {order.terms}
                       </div>
                     </div>
                   )}
-                  {order.remarks && (
-                    <div>
-                      <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                        {t('purchase_order.remarks')}
-                      </p>
-                      <div className="whitespace-pre-line rounded-lg border bg-muted/35 px-3 py-2 text-xs text-foreground">
-                        {order.remarks}
-                      </div>
-                    </div>
-                  )}
-                  {order.customer_notes && (
-                    <div>
-                      <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                        {t('purchase_order.customer_notes')}
-                      </p>
-                      <div className="whitespace-pre-line rounded-lg border bg-muted/35 px-3 py-2 text-xs text-foreground">
-                        {order.customer_notes}
-                      </div>
+                  {(order.remarks || order.customer_notes) && (
+                    <div className="space-y-1.5">
+                      {order.remarks && (
+                        <div>
+                          <p className="mb-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                            {t('purchase_order.remarks')}
+                          </p>
+                          <div className="whitespace-pre-line rounded-md border bg-muted/30 px-2.5 py-1.5 text-xs text-foreground">
+                            {order.remarks}
+                          </div>
+                        </div>
+                      )}
+                      {order.customer_notes && (
+                        <div>
+                          <p className="mb-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                            {t('purchase_order.customer_notes')}
+                          </p>
+                          <div className="whitespace-pre-line rounded-md border bg-muted/30 px-2.5 py-1.5 text-xs text-foreground">
+                            {order.customer_notes}
+                          </div>
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
               )}
-            </CardContent>
-          </Card>
+            </div>
 
-          {/* Card derecha — Resumen Financiero y Avance */}
-          <Card className="print-no-break flex flex-col rounded-xl border-emerald-950/10 bg-white shadow-xs dark:bg-card xl:col-span-5">
-            <CardHeader className="px-4 py-3 print:pb-2">
-              <CardTitle className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                <span className="flex h-6 w-6 items-center justify-center rounded-md bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70">
-                  <IconCoin className="h-3.5 w-3.5" />
-                </span>
-                {t('purchase_order.financial_info')}
-              </CardTitle>
-            </CardHeader>
-            <Separator />
-            <CardContent className="flex flex-1 flex-col justify-between space-y-3.5 p-4">
-              {/* Total destacado + Cantidad */}
-              <div className="flex items-center justify-between gap-3 rounded-lg border border-emerald-200/80 bg-emerald-50/50 px-4 py-3">
-                <div>
-                  <p className="text-[11px] font-medium uppercase tracking-wide text-emerald-800/80">
-                    {t('purchase_order.grand_total')}
-                  </p>
-                  <p className="text-2xl font-bold tracking-tight text-emerald-950">
-                    {order.currency} {formatNumber(order.grand_total)}
-                  </p>
+            {/* Derecha (4 cols): Resumen Financiero y Avance */}
+            <div className="flex flex-col justify-between gap-3 p-4 xl:col-span-4">
+              <div className="space-y-2.5">
+                <div className="flex items-center gap-2 border-b border-emerald-950/10 pb-2">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-md bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70">
+                    <IconCoin className="h-3.5 w-3.5" />
+                  </span>
+                  <span className="text-xs font-bold uppercase tracking-wide text-foreground">
+                    {t('purchase_order.financial_info')}
+                  </span>
                 </div>
-                {order.total_qty !== undefined && (
-                  <div className="text-right">
-                    <p className="text-[11px] font-medium uppercase tracking-wide text-emerald-800/80">
-                      Cantidad Total
+
+                {/* Total destacado + Cantidad */}
+                <div className="flex items-center justify-between gap-3 rounded-lg border border-emerald-200/80 bg-emerald-50/50 px-3.5 py-2.5">
+                  <div>
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-emerald-800/80">
+                      {t('purchase_order.grand_total')}
                     </p>
-                    <p className="text-lg font-bold text-emerald-900">
-                      {formatNumber(order.total_qty)}
+                    <p className="text-xl font-bold tracking-tight text-emerald-950">
+                      {order.currency} {formatNumber(order.grand_total)}
                     </p>
+                  </div>
+                  {order.total_qty !== undefined && (
+                    <div className="text-right">
+                      <p className="text-[10px] font-semibold uppercase tracking-wide text-emerald-800/80">
+                        Cant. Total
+                      </p>
+                      <p className="text-base font-bold text-emerald-900">
+                        {formatNumber(order.total_qty)}
+                      </p>
+                    </div>
+                  )}
+                </div>
+
+                {/* Desglose compacto */}
+                <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
+                  <div>
+                    <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Subtotal Neto</p>
+                    <p className="font-semibold text-foreground">{formatNumber(order.net_total ?? order.grand_total)}</p>
+                  </div>
+                  {Number(order.total_taxes_and_charges) > 0 && (
+                    <div>
+                      <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Impuestos</p>
+                      <p className="font-semibold text-foreground">{formatNumber(order.total_taxes_and_charges)}</p>
+                    </div>
+                  )}
+                  {Number(order.discount_amount) > 0 && (
+                    <div>
+                      <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Descuento</p>
+                      <p className="font-semibold text-emerald-700">-{formatNumber(order.discount_amount)}</p>
+                    </div>
+                  )}
+                  {Number(order.advance_paid) > 0 && (
+                    <div>
+                      <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Anticipo</p>
+                      <p className="font-semibold text-foreground">{formatNumber(order.advance_paid)}</p>
+                    </div>
+                  )}
+                  {Number(order.total_net_weight) > 0 && (
+                    <div>
+                      <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Peso Neto</p>
+                      <p className="font-semibold text-foreground">{formatNumber(order.total_net_weight)} kg</p>
+                    </div>
+                  )}
+                </div>
+
+                {order.in_words && (
+                  <div className="rounded-md border bg-muted/30 px-2.5 py-1.5">
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                      Valor en Letras
+                    </p>
+                    <p className="text-[11px] font-medium italic text-foreground">{order.in_words}</p>
                   </div>
                 )}
               </div>
-
-              {/* Desglose compacto (sin repetir 4 veces el mismo total) */}
-              <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-sm">
-                <div>
-                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Subtotal Neto</p>
-                  <p className="font-semibold">{formatNumber(order.net_total ?? order.grand_total)}</p>
-                </div>
-                {Number(order.total_taxes_and_charges) > 0 && (
-                  <div>
-                    <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Impuestos</p>
-                    <p className="font-semibold">{formatNumber(order.total_taxes_and_charges)}</p>
-                  </div>
-                )}
-                {Number(order.discount_amount) > 0 && (
-                  <div>
-                    <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Descuento</p>
-                    <p className="font-semibold text-emerald-700">-{formatNumber(order.discount_amount)}</p>
-                  </div>
-                )}
-                {Number(order.advance_paid) > 0 && (
-                  <div>
-                    <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Anticipo Pagado</p>
-                    <p className="font-semibold">{formatNumber(order.advance_paid)}</p>
-                  </div>
-                )}
-                {Number(order.total_net_weight) > 0 && (
-                  <div>
-                    <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Peso Neto</p>
-                    <p className="font-semibold">{formatNumber(order.total_net_weight)} kg</p>
-                  </div>
-                )}
-                {order.buying_price_list && (
-                  <div>
-                    <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Lista de Precios</p>
-                    <p className="font-medium">{order.buying_price_list}</p>
-                  </div>
-                )}
-              </div>
-
-              {order.in_words && (
-                <div className="rounded-lg border bg-muted/35 px-3 py-2">
-                  <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
-                    Valor en Letras
-                  </p>
-                  <p className="text-xs font-medium italic text-foreground">{order.in_words}</p>
-                </div>
-              )}
 
               {/* Barras compactas de cumplimiento (% Recibido y % Facturado) */}
-              <div className="grid grid-cols-2 gap-3 border-t pt-3">
+              <div className="grid grid-cols-2 gap-3 border-t border-emerald-950/10 pt-2.5">
                 <div className="space-y-1">
-                  <div className="flex items-center justify-between text-xs">
+                  <div className="flex items-center justify-between text-[11px]">
                     <span className="text-muted-foreground">Recibido</span>
                     <span className="font-semibold text-foreground">{formatNumber(perReceived)}%</span>
                   </div>
@@ -784,7 +788,7 @@ export default function DetalleOrdenPage() {
                   </div>
                 </div>
                 <div className="space-y-1">
-                  <div className="flex items-center justify-between text-xs">
+                  <div className="flex items-center justify-between text-[11px]">
                     <span className="text-muted-foreground">Facturado</span>
                     <span className="font-semibold text-foreground">{formatNumber(perBilled)}%</span>
                   </div>
@@ -796,9 +800,8 @@ export default function DetalleOrdenPage() {
                   </div>
                 </div>
               </div>
-            </CardContent>
-          </Card>
-
+            </div>
+          </div>
         </div>
 
         {/* Franja compacta de Trazabilidad (reemplaza las 2 tarjetas grandes vacías) */}
@@ -1023,7 +1026,7 @@ export default function DetalleOrdenPage() {
             <div className="space-y-1.5">
               <Label className="text-xs">Motivo de anulación</Label>
               <select
-                className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm"
+                className="flex h-9 w-full rounded-md border border-input bg-white px-3 py-1 text-sm"
                 value={cancelPreset}
                 onChange={(e) => setCancelPreset(e.target.value)}
               >

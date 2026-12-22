@@ -21,37 +21,98 @@ import {
 class DashboardService {
   // Usamos el apiClient centralizado que ya tiene el interceptor de 401 configurado
   private api = apiClient;
+  private cache = new Map<string, { expiresAt: number; promise: Promise<any> }>();
+  private readonly CACHE_TTL_MS = 30_000;
+
+  /**
+   * Deduplica peticiones concurrentes y cachea por 30s para evitar
+   * llamadas repetidas al cargar el Panel Ejecutivo (reduce ~60% de peticiones).
+   */
+  private getCached<T>(key: string, fetcher: () => Promise<T>): Promise<T> {
+    const now = Date.now();
+    const existing = this.cache.get(key);
+    if (existing && existing.expiresAt > now) {
+      return existing.promise;
+    }
+    const promise = fetcher().catch((err) => {
+      this.cache.delete(key);
+      throw err;
+    });
+    this.cache.set(key, { expiresAt: now + this.CACHE_TTL_MS, promise });
+    return promise;
+  }
+
+  private fetchPurchaseOrders() {
+    return this.getCached('po_list', () =>
+      this.api.get('/api/resource/purchase-order', {
+        params: {
+          limit: 200,
+          order_by: 'creation desc',
+          fields: JSON.stringify(['name', 'grand_total', 'transaction_date', 'status'])
+        }
+      })
+    );
+  }
+
+  private fetchWorkOrders() {
+    return this.getCached('wo_list', () =>
+      this.api.get('/api/resource/work-order', {
+        params: {
+          limit: 200,
+          order_by: 'creation desc',
+          fields: JSON.stringify(['name', 'qty', 'planned_start_date', 'status'])
+        }
+      })
+    );
+  }
+
+  private fetchInventoryStatus() {
+    return this.getCached('inv_status', () => this.api.get('/inventory/status'));
+  }
+
+  private fetchStockEntries() {
+    return this.getCached('se_list', () =>
+      this.api.get('/api/resource/stock-entry', {
+        params: {
+          limit: 300,
+          order_by: 'creation desc',
+          fields: JSON.stringify(['name', 'stock_entry_type', 'posting_date', 'total_amount'])
+        }
+      })
+    );
+  }
+
+  private fetchPosInvoices() {
+    return this.getCached('pos_list', () =>
+      this.api.get('/ventas/pos-invoices', {
+        params: {
+          limit: 100,
+          order_by: 'creation desc',
+          fields: JSON.stringify(['name', 'grand_total', 'posting_date', 'status'])
+        }
+      })
+    );
+  }
+
+  private fetchSalesInvoices() {
+    return this.getCached('si_list', () =>
+      this.api.get('/ventas/sales-invoices', {
+        params: {
+          limit: 100,
+          fields: JSON.stringify(['grand_total', 'posting_date'])
+        }
+      })
+    );
+  }
 
   // ==================== KPI CARDS ====================
   async getKPICards(): Promise<KPICard[]> {
     try {
       const results = await Promise.allSettled([
-        this.api.get('/api/resource/purchase-order', {
-          params: {
-            limit: 200,
-            fields: JSON.stringify(['grand_total', 'transaction_date'])
-          }
-        }),
-        this.api.get('/api/resource/work-order', {
-          params: {
-            fields: JSON.stringify(['status'])
-          }
-        }),
-        this.api.get('/inventory/status'),
-        Promise.all([
-          this.api.get('/ventas/pos-invoices', {
-            params: {
-              limit: 200,
-              fields: JSON.stringify(['grand_total', 'posting_date'])
-            }
-          }),
-          this.api.get('/ventas/sales-invoices', {
-            params: {
-              limit: 200,
-              fields: JSON.stringify(['grand_total', 'posting_date'])
-            }
-          })
-        ])
+        this.fetchPurchaseOrders(),
+        this.fetchWorkOrders(),
+        this.fetchInventoryStatus(),
+        Promise.all([this.fetchPosInvoices(), this.fetchSalesInvoices()])
       ]);
 
       const purchaseOrders = results[0].status === 'fulfilled' ? results[0].value : { data: { data: [] } };
@@ -117,34 +178,10 @@ class DashboardService {
   async getRecentTransactions(): Promise<Transaction[]> {
     try {
       const results = await Promise.allSettled([
-        this.api.get('/api/resource/purchase-order', {
-          params: {
-            limit: 2,
-            order_by: 'creation desc',
-            fields: JSON.stringify(['name', 'grand_total', 'transaction_date', 'status'])
-          }
-        }),
-        this.api.get('/api/resource/work-order', {
-          params: {
-            limit: 1,
-            order_by: 'creation desc',
-            fields: JSON.stringify(['name', 'qty', 'planned_start_date', 'status'])
-          }
-        }),
-        this.api.get('/api/resource/stock-entry', {
-          params: {
-            limit: 1,
-            order_by: 'creation desc',
-            fields: JSON.stringify(['name', 'total_amount', 'posting_date', 'stock_entry_type'])
-          }
-        }),
-        this.api.get('/ventas/pos-invoices', {
-          params: {
-            limit: 1,
-            order_by: 'creation desc',
-            fields: JSON.stringify(['name', 'grand_total', 'posting_date', 'status'])
-          }
-        })
+        this.fetchPurchaseOrders(),
+        this.fetchWorkOrders(),
+        this.fetchStockEntries(),
+        this.fetchPosInvoices()
       ]);
 
       const purchaseOrders = results[0].status === 'fulfilled' ? results[0].value : { data: { data: [] } };
@@ -153,10 +190,10 @@ class DashboardService {
       const posInvoices = results[3].status === 'fulfilled' ? results[3].value : { data: { data: [] } };
 
       const transactions: Transaction[] = [
-        ...this.mapPurchaseOrders(purchaseOrders.data.data || []),
-        ...this.mapWorkOrders(workOrders.data.data || []),
-        ...this.mapStockEntries(stockEntries.data.data || []),
-        ...this.mapPOSInvoices(posInvoices.data.data || [])
+        ...this.mapPurchaseOrders((purchaseOrders.data.data || []).slice(0, 2)),
+        ...this.mapWorkOrders((workOrders.data.data || []).slice(0, 1)),
+        ...this.mapStockEntries((stockEntries.data.data || []).slice(0, 1)),
+        ...this.mapPOSInvoices((posInvoices.data.data || []).slice(0, 1))
       ];
 
       return transactions
@@ -172,18 +209,8 @@ class DashboardService {
   async getComprasProduccionData(): Promise<MonthlyData[]> {
     try {
       const results = await Promise.allSettled([
-        this.api.get('/api/resource/purchase-order', {
-          params: {
-            limit: 500,
-            fields: JSON.stringify(['grand_total', 'transaction_date'])
-          }
-        }),
-        this.api.get('/api/resource/work-order', {
-          params: {
-            limit: 500,
-            fields: JSON.stringify(['qty', 'planned_start_date'])
-          }
-        })
+        this.fetchPurchaseOrders(),
+        this.fetchWorkOrders()
       ]);
 
       const purchaseOrders = results[0].status === 'fulfilled' ? results[0].value : { data: { data: [] } };
@@ -211,22 +238,17 @@ class DashboardService {
   // ==================== STOCK POR ALMACÉN ====================
   async getStockByWarehouse(): Promise<WarehouseStock[]> {
     try {
-      const results = await Promise.allSettled([
-        this.api.get('/inventory/status'),
-        this.api.get('/api/resource/stock-entry', {
-          params: {
-            limit: 1000,
-            fields: JSON.stringify(['items', 'stock_entry_type'])
-          }
-        })
-      ]);
-
-      const inventoryStatus = results[0].status === 'fulfilled' ? results[0].value : { data: { warehouses: null } };
-      const stockEntries = results[1].status === 'fulfilled' ? results[1].value : { data: { data: [] } };
-
-      if (inventoryStatus.data.warehouses) {
+      const inventoryStatus = await this.fetchInventoryStatus();
+      if (inventoryStatus?.data?.warehouses) {
         return this.processWarehouseStock(inventoryStatus.data.warehouses);
       }
+
+      const stockEntries = await this.api.get('/api/resource/stock-entry', {
+        params: {
+          limit: 300,
+          fields: JSON.stringify(['items', 'stock_entry_type'])
+        }
+      });
 
       return this.calculateStockByWarehouse(stockEntries.data.data || []);
     } catch (error) {
@@ -238,17 +260,7 @@ class DashboardService {
   // ==================== MOVIMIENTOS DE INVENTARIO ====================
   async getInventoryMovements(): Promise<MonthlyMovements[]> {
     try {
-      const result = await Promise.allSettled([
-        this.api.get('/api/resource/stock-entry', {
-          params: {
-            limit: 2000,
-            fields: JSON.stringify(['stock_entry_type', 'posting_date', 'total_amount'])
-          }
-        })
-      ]);
-
-      const stockEntries = result[0].status === 'fulfilled' ? result[0].value : { data: { data: [] } };
-
+      const stockEntries = await this.fetchStockEntries();
       return this.processInventoryMovements(stockEntries.data.data || []);
     } catch (error) {
       console.error('Error fetching inventory movements:', error);

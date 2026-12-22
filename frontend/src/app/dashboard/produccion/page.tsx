@@ -109,12 +109,11 @@ export default function ProduccionHubPage() {
     <PageContainer
       scrollable={true}
       pageTitle='Producción y Transformación (Proceso 2)'
-      pageDescription='Flujo completo de planta: recetas BOM, estaciones, órdenes de fabricación, consumo MP, control de merma, calidad PT y lotes terminados'
       pageHeaderAction={
         <div className='flex flex-wrap items-center gap-2'>
           <Link
             href='/dashboard/produccion/recetas/nueva'
-            className={cn(buttonVariants({ variant: 'outline' }), 'text-xs md:text-sm')}
+            className={cn(buttonVariants({ variant: 'outline' }), 'bg-white text-xs md:text-sm')}
           >
             <IconFileText className='mr-1.5 h-4 w-4' /> Nueva Receta (BOM)
           </Link>
@@ -127,12 +126,12 @@ export default function ProduccionHubPage() {
         </div>
       }
     >
-      <div className='space-y-8'>
+      <div className='space-y-6'>
         {/* Flujo Principal del Proceso 2 */}
         <section className='space-y-3'>
           <div className='flex items-center justify-between'>
-            <h2 className='text-base font-semibold'>Flujo Operativo de Planta</h2>
-            <Badge variant='outline' className='text-xs'>
+            <h2 className='text-base font-semibold text-slate-900'>Flujo Operativo de Planta</h2>
+            <Badge variant='outline' className='border-emerald-950/10 bg-white text-xs text-slate-600'>
               8 Pasos Trazables
             </Badge>
           </div>
@@ -142,26 +141,25 @@ export default function ProduccionHubPage() {
               return (
                 <Card
                   key={item.href}
-                  className='flex flex-col justify-between transition hover:border-emerald-500/40 hover:shadow-md'
+                  className='flex flex-col justify-between rounded-xl border border-emerald-950/10 bg-white shadow-xs transition hover:border-emerald-500/40 hover:shadow-md'
                 >
-                  <CardHeader className='space-y-2 pb-3'>
+                  <CardHeader className='space-y-2.5 pb-3'>
                     <div className='flex items-center justify-between'>
                       <Icon className={cn('h-5 w-5', item.color)} />
                       <Badge variant='secondary' className='text-[11px]'>
                         {item.step}
                       </Badge>
                     </div>
-                    <CardTitle className='text-base'>{item.title}</CardTitle>
-                    <CardDescription className='text-xs leading-relaxed'>
-                      {item.description}
-                    </CardDescription>
+                    <CardTitle className='text-base font-semibold text-slate-900'>
+                      {item.title}
+                    </CardTitle>
                   </CardHeader>
                   <CardContent className='pt-0'>
                     <Link
                       href={item.href}
                       className={cn(
                         buttonVariants({ variant: 'outline', size: 'sm' }),
-                        'w-full justify-between'
+                        'w-full justify-between border-slate-200 bg-white text-slate-700 hover:bg-emerald-50 hover:text-emerald-800'
                       )}
                     >
                       <span>Abrir módulo</span>
@@ -176,23 +174,28 @@ export default function ProduccionHubPage() {
 
         {/* Enlaces de soporte de inventario y FEFO */}
         <section className='space-y-3'>
-          <h2 className='text-base font-semibold'>Soporte de Materia Prima e Inventario</h2>
+          <h2 className='text-base font-semibold text-slate-900'>
+            Soporte de Materia Prima e Inventario
+          </h2>
           <div className='grid grid-cols-1 gap-4 md:grid-cols-2'>
             {inventorySupportLinks.map((item) => {
               const Icon = item.icon;
               return (
-                <Card key={item.href} className='transition hover:shadow-sm'>
-                  <CardHeader className='flex flex-row items-center justify-between gap-4 pb-3'>
-                    <div className='space-y-1'>
-                      <CardTitle className='flex items-center gap-2 text-sm font-semibold'>
-                        <Icon className='h-4 w-4 text-emerald-600' />
-                        {item.title}
-                      </CardTitle>
-                      <CardDescription className='text-xs'>{item.description}</CardDescription>
-                    </div>
+                <Card
+                  key={item.href}
+                  className='rounded-xl border border-emerald-950/10 bg-white shadow-xs transition hover:border-emerald-500/40 hover:shadow-sm'
+                >
+                  <CardHeader className='flex flex-row items-center justify-between gap-4 py-4'>
+                    <CardTitle className='flex items-center gap-2 text-sm font-semibold text-slate-900'>
+                      <Icon className='h-4 w-4 text-emerald-600' />
+                      {item.title}
+                    </CardTitle>
                     <Link
                       href={item.href}
-                      className={cn(buttonVariants({ variant: 'outline', size: 'sm' }))}
+                      className={cn(
+                        buttonVariants({ variant: 'outline', size: 'sm' }),
+                        'border-slate-200 bg-white text-xs text-slate-700 hover:bg-emerald-50 hover:text-emerald-800'
+                      )}
                     >
                       Consultar
                     </Link>

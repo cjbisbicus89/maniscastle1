@@ -207,16 +207,40 @@ export default function LotesPtDetallePage() {
   const isDisabled = Boolean(batch.disabled);
 
   return (
-    <div className='mx-auto max-w-4xl space-y-5 p-6'>
-      <div className='flex flex-wrap items-center justify-between gap-2'>
-        <Link href='/dashboard/inventario/lotes-pt/listado'>
-          <Button variant='ghost' size='sm'>
-            <IconArrowLeft className='mr-2 h-4 w-4' /> Volver a Lotes PT
-          </Button>
-        </Link>
+    <div className='w-full space-y-4 p-6'>
+      {/* Cabecera ejecutiva blanca */}
+      <div className='flex flex-col gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3.5 shadow-xs dark:bg-card sm:flex-row sm:items-center sm:justify-between'>
+        <div className='flex flex-wrap items-center gap-3'>
+          <Link href='/dashboard/inventario/lotes-pt/listado'>
+            <Button variant='outline' size='sm' className='h-9 gap-1.5 whitespace-nowrap bg-white'>
+              <IconArrowLeft className='h-4 w-4' /> Volver
+            </Button>
+          </Link>
+          <span className='flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70'>
+            <IconBox className='h-4 w-4' />
+          </span>
+          <div className='flex flex-wrap items-center gap-2'>
+            <h1 className='font-mono text-base font-bold tracking-tight text-foreground sm:text-lg'>
+              {batch.name}
+            </h1>
+            <Badge variant='outline' className={fefo.cls}>
+              {fefo.label}
+            </Badge>
+            <Badge
+              variant='outline'
+              className={
+                isDisabled
+                  ? 'border-amber-300 bg-amber-100 text-amber-900'
+                  : 'border-emerald-300 bg-emerald-100 text-emerald-800'
+              }
+            >
+              {isDisabled ? 'En Cuarentena' : 'Activo'}
+            </Badge>
+          </div>
+        </div>
         <Link href='/dashboard/inventario/historial'>
-          <Button variant='outline' size='sm'>
-            <IconHistory className='mr-1.5 h-4 w-4' /> Historial de Movimientos
+          <Button variant='outline' size='sm' className='h-9 gap-1.5 whitespace-nowrap bg-white'>
+            <IconHistory className='h-4 w-4' /> Historial de Movimientos
           </Button>
         </Link>
       </div>
@@ -230,38 +254,16 @@ export default function LotesPtDetallePage() {
         </Alert>
       )}
 
-      <Card>
-        <CardHeader>
-          <div className='flex flex-col justify-between gap-3 sm:flex-row sm:items-start'>
-            <div>
-              <div className='flex items-center gap-2'>
-                <IconBox className='h-5 w-5 text-purple-600' />
-                <CardTitle className='font-mono'>{batch.name}</CardTitle>
-              </div>
-              <p className='mt-1 text-sm text-muted-foreground'>
-                {batch.item_name || batch.item} ({batch.item})
-              </p>
-            </div>
-            <div className='flex flex-wrap gap-2'>
-              <Badge variant='outline' className={fefo.cls}>
-                {fefo.label}
-              </Badge>
-              <Badge
-                variant='outline'
-                className={
-                  isDisabled
-                    ? 'border-amber-300 bg-amber-100 text-amber-900'
-                    : 'border-emerald-300 bg-emerald-100 text-emerald-800'
-                }
-              >
-                {isDisabled ? 'En Cuarentena' : 'Activo'}
-              </Badge>
-            </div>
-          </div>
+      <Card className='rounded-xl border border-emerald-950/10 bg-white shadow-xs dark:bg-card'>
+        <CardHeader className='border-b border-emerald-950/10 pb-3.5'>
+          <CardTitle className='text-base font-semibold'>
+            {batch.item_name || batch.item}{' '}
+            <span className='font-mono text-xs font-normal text-muted-foreground'>({batch.item})</span>
+          </CardTitle>
         </CardHeader>
 
-        <CardContent className='space-y-6'>
-          <div className='grid grid-cols-1 gap-4 rounded-lg border bg-muted/20 p-4 sm:grid-cols-3'>
+        <CardContent className='space-y-6 pt-5'>
+          <div className='grid grid-cols-1 gap-4 rounded-xl border border-emerald-950/10 bg-slate-50/50 p-4 sm:grid-cols-3'>
             <div>
               <p className='text-xs text-muted-foreground'>Stock Disponible del Lote</p>
               <p className='mt-1 font-mono text-2xl font-bold text-emerald-700'>

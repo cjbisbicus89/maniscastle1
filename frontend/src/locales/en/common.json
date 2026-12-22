@@ -61,5 +61,9 @@
     "To_Receive_and_Bill": "To Receive and Bill",
     "Received": "Received",
     "Return": "Return"
-  }
+  },
+  "confirm_action": "Confirm Action",
+  "company": "Company",
+  "currency": "Currency",
+  "no_items": "No items registered"
 }

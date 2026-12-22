@@ -445,7 +445,7 @@ function renderSubTree(
                   : accent.hoverBg
               }`}
             >
-              <Link href={subItem.url}>
+              <Link href={subItem.url} prefetch={false}>
                 <span className='flex shrink-0 items-center'>
                   <SubIcon
                     className={`h-3.5 w-3.5 ${
@@ -574,6 +574,28 @@ export default function AppSidebar() {
     [switchableRoles]
   );
 
+  const handleSwitchRole = React.useCallback(
+    async (roleId: string, roleCode?: string) => {
+      await switchActiveRole(roleId);
+      const code = String(roleCode || '').toUpperCase();
+      const landingByRole: Record<string, string> = {
+        ADMIN: '/dashboard/overview',
+        COMPRAS: '/dashboard/compras',
+        PRODUCCION: '/dashboard/produccion',
+        INVENTARIO: '/dashboard/inventario',
+        VENTAS: '/dashboard/ventas/pos',
+        CALIDAD: '/dashboard/compras/calidad/listado',
+        CONSULTA: '/dashboard/overview',
+        AUDITOR: '/dashboard/overview',
+      };
+      const target = landingByRole[code] || '/dashboard/overview';
+      if (pathname !== target) {
+        router.push(target);
+      }
+    },
+    [switchActiveRole, pathname, router]
+  );
+
   // Usa el menú dinámico en árbol desde PostgreSQL vía BFF; fallback solo si hay fallo de red
   const itemsToRender: SidebarTreeItem[] = React.useMemo(() => {
     if (!isMenuError && (dynamicMenu.length > 0 || !isMenuLoading)) {
@@ -664,7 +686,7 @@ export default function AppSidebar() {
                           : accent.hoverBg
                       }`}
                     >
-                      <Link href={item.url}>
+                      <Link href={item.url} prefetch={false}>
                         <Icon className={`shrink-0 ${accent.icon}`} />
                         <span className='truncate'>{item.title}</span>
                         {active && (
@@ -692,10 +714,10 @@ export default function AppSidebar() {
                 <DropdownMenuTrigger asChild>
                   <button
                     type='button'
-                    className={`flex w-full items-center justify-between rounded-md border px-2.5 py-1.5 text-left text-xs transition ${
+                    className={`flex w-full items-center justify-between rounded-lg border px-2.5 py-2 text-left text-xs transition ${
                       isSimulatingRole
-                        ? 'border-amber-400/70 bg-amber-50/80 text-amber-950 hover:bg-amber-100/80 dark:bg-amber-950/30 dark:text-amber-200'
-                        : 'border-sidebar-border bg-sidebar-accent/40 hover:bg-sidebar-accent'
+                        ? 'border-amber-300 bg-amber-50 text-amber-950 hover:bg-amber-100/80 dark:bg-amber-950/30 dark:text-amber-200'
+                        : 'border-emerald-950/15 bg-white text-foreground shadow-2xs hover:bg-emerald-50/60 dark:bg-card'
                     }`}
                     title={
                       isSimulatingRole
@@ -707,7 +729,7 @@ export default function AppSidebar() {
                       {isSimulatingRole ? (
                         <IconEye className='h-3.5 w-3.5 shrink-0 text-amber-600' />
                       ) : (
-                        <IconShield className='h-3.5 w-3.5 shrink-0 text-emerald-600' />
+                        <IconShield className='h-3.5 w-3.5 shrink-0 text-emerald-700' />
                       )}
                       <span className='truncate'>
                         {isSimulatingRole ? 'Vista: ' : 'Rol: '}
@@ -717,42 +739,58 @@ export default function AppSidebar() {
                     <IconChevronsDown className='h-3.5 w-3.5 shrink-0 opacity-60' />
                   </button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent side='top' align='start' sideOffset={6} className='w-60'>
-                  <DropdownMenuLabel className='text-xs font-medium text-muted-foreground'>
+                <DropdownMenuContent
+                  side='top'
+                  align='start'
+                  sideOffset={8}
+                  className='w-64 rounded-xl border border-emerald-950/10 bg-white p-1.5 shadow-lg dark:bg-card'
+                >
+                  <DropdownMenuLabel className='px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground'>
                     {isAdmin ? 'Cambiar vista de rol' : 'Mis roles asignados'}
                   </DropdownMenuLabel>
-                  <DropdownMenuSeparator />
+                  <DropdownMenuSeparator className='my-1 bg-emerald-950/10' />
                   {isSimulatingRole && adminRoleOption && (
                     <>
                       <DropdownMenuItem
-                        onClick={() => switchActiveRole(adminRoleOption.id)}
-                        className='flex items-center gap-2 text-xs font-semibold text-amber-800 dark:text-amber-300'
+                        onClick={() => handleSwitchRole(adminRoleOption.id, adminRoleOption.code)}
+                        className='mb-1 flex cursor-pointer items-center gap-2 rounded-lg bg-amber-50/80 px-2.5 py-2 text-xs font-semibold text-amber-900 focus:bg-amber-100/80 dark:bg-amber-950/40 dark:text-amber-200'
                       >
-                        <IconShield className='h-3.5 w-3.5' />
+                        <IconShield className='h-3.5 w-3.5 text-amber-700' />
                         <span>Restaurar rol Administrador</span>
                       </DropdownMenuItem>
-                      <DropdownMenuSeparator />
+                      <DropdownMenuSeparator className='my-1 bg-emerald-950/10' />
                     </>
                   )}
-                  {switchableRoles.map((role) => {
-                    const selected = activeRole?.id === role.id;
-                    return (
-                      <DropdownMenuItem
-                        key={role.id}
-                        onClick={() => switchActiveRole(role.id)}
-                        className='flex items-center justify-between'
-                      >
-                        <span className='truncate'>{role.name}</span>
-                        {selected && <IconCheck className='h-4 w-4 text-emerald-600' />}
-                      </DropdownMenuItem>
-                    );
-                  })}
+                  <div className='space-y-0.5'>
+                    {switchableRoles.map((role) => {
+                      const selected = activeRole?.id === role.id;
+                      return (
+                        <DropdownMenuItem
+                          key={role.id}
+                          onClick={() => handleSwitchRole(role.id, role.code)}
+                          className={`flex cursor-pointer items-center justify-between rounded-lg px-2.5 py-1.5 text-xs ${
+                            selected
+                              ? 'bg-emerald-50 font-semibold text-emerald-900 focus:bg-emerald-100/80'
+                              : 'text-foreground focus:bg-slate-50'
+                          }`}
+                        >
+                          <span className='truncate'>{role.name}</span>
+                          {selected && <IconCheck className='h-3.5 w-3.5 text-emerald-700' />}
+                        </DropdownMenuItem>
+                      );
+                    })}
+                  </div>
                   {isAdmin && (
                     <>
-                      <DropdownMenuSeparator />
+                      <DropdownMenuSeparator className='my-1 bg-emerald-950/10' />
                       <DropdownMenuItem
-                        onClick={() => router.push('/dashboard/menu-management')}
-                        className='flex items-center gap-2 text-xs font-medium text-emerald-700'
+                        onClick={async () => {
+                          if (isSimulatingRole && adminRoleOption) {
+                            await switchActiveRole(adminRoleOption.id);
+                          }
+                          router.push('/dashboard/menu-management');
+                        }}
+                        className='flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-emerald-700 focus:bg-emerald-50'
                       >
                         <IconSettings className='h-3.5 w-3.5' />
                         <span>Gestionar roles y menú</span>

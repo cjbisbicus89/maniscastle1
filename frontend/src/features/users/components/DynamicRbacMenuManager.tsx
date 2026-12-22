@@ -228,6 +228,12 @@ export function DynamicRbacMenuManager() {
   const [editingUserRecord, setEditingUserRecord] = useState<User | null>(null);
   const [loadingUserForEdit, setLoadingUserForEdit] = useState<string | null>(null);
   const [deleteUserTarget, setDeleteUserTarget] = useState<ErpUserRoleRow | null>(null);
+  const [pendingConfirmAction, setPendingConfirmAction] = useState<{
+    title: string;
+    description: string;
+    onConfirm: () => Promise<void>;
+  } | null>(null);
+  const [confirmingAction, setConfirmingAction] = useState(false);
   const [deleteUserConfirmEmail, setDeleteUserConfirmEmail] = useState('');
   const [deletingUser, setDeletingUser] = useState(false);
 
@@ -507,18 +513,23 @@ export function DynamicRbacMenuManager() {
     });
   };
 
-  const handleDeleteRole = async (role: RbacRoleItem) => {
+  const handleDeleteRole = (role: RbacRoleItem) => {
     if (role.isSystem) return;
-    if (!window.confirm(`¿Eliminar el rol "${role.name}"? Esta acción quitará sus permisos.`)) return;
-    try {
-      await rbacMenuApi.deleteRole(role.id);
-      if (selectedRoleId === role.id) setSelectedRoleId('');
-      showMessage('success', `Rol "${role.name}" eliminado`);
-      await loadAll();
-      notifyRbacMenuUpdated();
-    } catch (error: any) {
-      showMessage('error', error?.message || 'No se pudo eliminar el rol');
-    }
+    setPendingConfirmAction({
+      title: 'Eliminar Rol',
+      description: `¿Eliminar el rol "${role.name}"? Esta acción quitará sus permisos asignados.`,
+      onConfirm: async () => {
+        try {
+          await rbacMenuApi.deleteRole(role.id);
+          if (selectedRoleId === role.id) setSelectedRoleId('');
+          showMessage('success', `Rol "${role.name}" eliminado`);
+          await loadAll();
+          notifyRbacMenuUpdated();
+        } catch (error: any) {
+          showMessage('error', error?.message || 'No se pudo eliminar el rol');
+        }
+      },
+    });
   };
 
   // ============================================================================
@@ -691,16 +702,21 @@ export function DynamicRbacMenuManager() {
     }
   };
 
-  const handleDeleteMenuItem = async (item: RbacMenuFlatItem) => {
-    if (!window.confirm(`¿Eliminar "${item.title}" y sus submenús del árbol?`)) return;
-    try {
-      await rbacMenuApi.deleteMenuItem(item.id);
-      showMessage('success', `Ítem "${item.title}" eliminado del árbol`);
-      await loadAll();
-      notifyRbacMenuUpdated();
-    } catch (error: any) {
-      showMessage('error', error?.message || 'No se pudo eliminar el ítem');
-    }
+  const handleDeleteMenuItem = (item: RbacMenuFlatItem) => {
+    setPendingConfirmAction({
+      title: 'Eliminar Opción de Menú',
+      description: `¿Eliminar "${item.title}" y sus submenús del árbol de navegación?`,
+      onConfirm: async () => {
+        try {
+          await rbacMenuApi.deleteMenuItem(item.id);
+          showMessage('success', `Ítem "${item.title}" eliminado del árbol`);
+          await loadAll();
+          notifyRbacMenuUpdated();
+        } catch (error: any) {
+          showMessage('error', error?.message || 'No se pudo eliminar el ítem');
+        }
+      },
+    });
   };
 
   // ============================================================================
@@ -1294,29 +1310,26 @@ export function DynamicRbacMenuManager() {
 
   return (
     <div className='space-y-6 p-4 md:p-6'>
-      {/* Cabecera */}
-      <div className='flex flex-col justify-between gap-4 md:flex-row md:items-center'>
-        <div>
-          <h1 className='text-2xl font-bold tracking-tight'>
+      {/* Cabecera ejecutiva blanca */}
+      <div className='flex flex-col justify-between gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3.5 shadow-xs dark:bg-card sm:flex-row sm:items-center'>
+        <div className='flex min-w-0 items-center gap-2.5'>
+          <span className='flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70'>
+            <IconShield className='h-4 w-4' />
+          </span>
+          <h1 className='truncate text-lg font-bold tracking-tight text-foreground sm:text-xl'>
             Menú Dinámico, Roles y Permisos (Vista en Árbol)
           </h1>
-          <p className='text-sm text-muted-foreground'>
-            Administra roles, matriz de permisos y estructura de navegación del sistema.
-          </p>
         </div>
 
         <div className='flex flex-wrap items-center gap-2'>
-          {activeRole && (
-            <Badge
-              variant='outline'
-              className='gap-1.5 border-emerald-500/40 bg-emerald-500/10 px-3 py-1 text-emerald-700'
-            >
-              <IconShield className='h-3.5 w-3.5' />
-              Rol activo en menú: <strong>{activeRole.name}</strong>
-            </Badge>
-          )}
-          <Button variant='outline' size='sm' onClick={loadAll} disabled={loading}>
-            <IconRefresh className='mr-1.5 h-4 w-4' />
+          <Button
+            variant='outline'
+            size='sm'
+            onClick={loadAll}
+            disabled={loading}
+            className='h-9 gap-1.5 whitespace-nowrap border-emerald-950/15 bg-white px-3 text-xs font-medium hover:bg-emerald-50/70'
+          >
+            <IconRefresh className='h-4 w-4' />
             Recargar
           </Button>
         </div>
@@ -1346,39 +1359,45 @@ export function DynamicRbacMenuManager() {
       )}
 
       {/* Métricas rápidas */}
-      <div className='grid grid-cols-1 gap-4 sm:grid-cols-3'>
-        <Card>
-          <CardHeader className='pb-2'>
-            <CardDescription>Roles Configurados</CardDescription>
-            <CardTitle className='text-2xl'>{roles.length}</CardTitle>
-          </CardHeader>
-        </Card>
-        <Card>
-          <CardHeader className='pb-2'>
-            <CardDescription>Opciones de Menú</CardDescription>
-            <CardTitle className='text-2xl'>{menuItems.length}</CardTitle>
-          </CardHeader>
-        </Card>
-        <Card>
-          <CardHeader className='pb-2'>
-            <CardDescription>Usuarios Gestionados</CardDescription>
-            <CardTitle className='text-2xl'>{usersData.length}</CardTitle>
-          </CardHeader>
-        </Card>
+      <div className='grid grid-cols-1 gap-3 sm:grid-cols-3'>
+        <div className='flex min-h-[76px] flex-col justify-center rounded-xl border border-emerald-950/10 bg-white px-4 py-3 shadow-xs dark:bg-card'>
+          <p className='truncate text-[11px] font-semibold uppercase tracking-wide text-muted-foreground'>
+            Roles Configurados
+          </p>
+          <p className='mt-1 truncate text-2xl font-bold leading-none tabular-nums text-foreground'>
+            {roles.length}
+          </p>
+        </div>
+        <div className='flex min-h-[76px] flex-col justify-center rounded-xl border border-emerald-200/80 bg-white px-4 py-3 shadow-xs dark:bg-card'>
+          <p className='truncate text-[11px] font-semibold uppercase tracking-wide text-emerald-700'>
+            Opciones de Menú
+          </p>
+          <p className='mt-1 truncate text-2xl font-bold leading-none tabular-nums text-emerald-700'>
+            {menuItems.length}
+          </p>
+        </div>
+        <div className='flex min-h-[76px] flex-col justify-center rounded-xl border border-emerald-950/10 bg-white px-4 py-3 shadow-xs dark:bg-card'>
+          <p className='truncate text-[11px] font-semibold uppercase tracking-wide text-muted-foreground'>
+            Usuarios Gestionados
+          </p>
+          <p className='mt-1 truncate text-2xl font-bold leading-none tabular-nums text-foreground'>
+            {usersData.length}
+          </p>
+        </div>
       </div>
 
       <Tabs defaultValue='permissions' className='space-y-4'>
-        <TabsList className='grid w-full grid-cols-2 md:w-auto md:grid-cols-4'>
-          <TabsTrigger value='permissions' className='gap-1.5'>
+        <TabsList className='grid h-auto w-full grid-cols-2 gap-1 rounded-xl border border-emerald-950/10 bg-white p-1 shadow-xs md:w-auto md:grid-cols-4'>
+          <TabsTrigger value='permissions' className='gap-1.5 rounded-lg text-xs'>
             <IconKey className='h-4 w-4' /> Matriz de Permisos
           </TabsTrigger>
-          <TabsTrigger value='menu' className='gap-1.5'>
+          <TabsTrigger value='menu' className='gap-1.5 rounded-lg text-xs'>
             <IconLayoutList className='h-4 w-4' /> Estructura del Menú
           </TabsTrigger>
-          <TabsTrigger value='roles' className='gap-1.5'>
+          <TabsTrigger value='roles' className='gap-1.5 rounded-lg text-xs'>
             <IconShield className='h-4 w-4' /> Roles
           </TabsTrigger>
-          <TabsTrigger value='users' className='gap-1.5'>
+          <TabsTrigger value='users' className='gap-1.5 rounded-lg text-xs'>
             <IconUsers className='h-4 w-4' /> Usuarios y Cambio de Rol
           </TabsTrigger>
         </TabsList>
@@ -1387,18 +1406,15 @@ export function DynamicRbacMenuManager() {
         {/* TAB 1: ÁRBOL DE PERMISOS POR ROL                                    */}
         {/* ================================================================== */}
         <TabsContent value='permissions'>
-          <Card>
+          <Card className='rounded-xl border border-emerald-950/10 bg-white shadow-xs'>
             <CardHeader className='space-y-4'>
               <div className='flex flex-col justify-between gap-4 md:flex-row md:items-center'>
                 <div>
                   <CardTitle className='text-lg'>Permisos por Rol</CardTitle>
-                  <CardDescription>
-                    Activar o desactivar un módulo principal aplica el cambio automáticamente a todos sus submenús.
-                  </CardDescription>
                 </div>
                 <div className='flex flex-wrap items-center gap-2'>
                   <select
-                    className='flex h-9 min-w-[220px] rounded-md border border-input bg-background px-3 py-1 text-sm font-medium'
+                    className='flex h-9 w-full rounded-md border border-input bg-white px-3 py-1 text-sm font-medium sm:w-auto sm:min-w-[220px]'
                     value={selectedRoleId}
                     onChange={(e) => setSelectedRoleId(e.target.value)}
                   >
@@ -1437,7 +1453,7 @@ export function DynamicRbacMenuManager() {
                           if (e.key === 'Escape') setPermSearch('');
                         }}
                         placeholder='Buscar módulo o submenú...'
-                        className='h-8 bg-background pl-8 pr-8 text-xs'
+                        className='h-9 border-slate-200 bg-white pl-8 pr-8 text-xs'
                       />
                       {permSearch && (
                         <button
@@ -1445,7 +1461,7 @@ export function DynamicRbacMenuManager() {
                           onClick={() => setPermSearch('')}
                           aria-label='Limpiar búsqueda'
                           title='Limpiar búsqueda'
-                          className='absolute right-2 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground'
+                          className='absolute right-2 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700'
                         >
                           <IconX className='h-3.5 w-3.5' />
                         </button>
@@ -1454,9 +1470,9 @@ export function DynamicRbacMenuManager() {
                     <Button
                       type='submit'
                       size='sm'
-                      variant='outline'
-                      className='h-8 px-2.5 text-xs'
+                      className='h-9 gap-1.5 bg-emerald-700 px-3 text-xs font-semibold text-white hover:bg-emerald-800'
                     >
+                      <IconSearch className='h-3.5 w-3.5' />
                       Buscar
                     </Button>
                   </form>
@@ -1625,7 +1641,7 @@ export function DynamicRbacMenuManager() {
                     required
                   />
                 </div>
-                <div className='grid grid-cols-3 gap-3'>
+                <div className='grid grid-cols-1 gap-3 sm:grid-cols-3'>
                   <div className='col-span-2 space-y-1'>
                     <Label htmlFor='menu-icon'>Ícono</Label>
                     <div className='flex items-center gap-2'>
@@ -1889,7 +1905,7 @@ export function DynamicRbacMenuManager() {
         {/* TAB 4: USUARIOS Y CAMBIO DE ROL                                     */}
         {/* ================================================================== */}
         <TabsContent value='users' className='space-y-6'>
-          <Card>
+          <Card className='rounded-xl border border-emerald-950/10 bg-white shadow-xs'>
             <CardHeader>
               <CardTitle className='text-lg'>Vincular o Cambiar Rol de un Usuario</CardTitle>
               <CardDescription>
@@ -1905,7 +1921,7 @@ export function DynamicRbacMenuManager() {
                   className='flex-1'
                 />
                 <select
-                  className='flex h-9 min-w-[200px] rounded-md border border-input bg-background px-3 py-1 text-sm'
+                  className='flex h-9 w-full rounded-md border border-input bg-white px-3 py-1 text-sm sm:w-auto sm:min-w-[200px]'
                   value={newUserRoleId}
                   onChange={(e) => setNewUserRoleId(e.target.value)}
                 >
@@ -1922,7 +1938,7 @@ export function DynamicRbacMenuManager() {
             </CardContent>
           </Card>
 
-          <Card>
+          <Card className='rounded-xl border border-emerald-950/10 bg-white shadow-xs'>
             <CardHeader className='flex flex-col justify-between gap-3 sm:flex-row sm:items-center'>
               <div>
                 <CardTitle className='text-lg'>Usuarios Registrados y Roles Asignados</CardTitle>
@@ -1932,14 +1948,33 @@ export function DynamicRbacMenuManager() {
               </div>
               <div className='flex flex-wrap items-center gap-2'>
                 <div className='relative w-full sm:w-64'>
-                  <IconSearch className='absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground' />
+                  <IconSearch className='pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400' />
                   <Input
                     placeholder='Buscar usuario o rol...'
                     value={userSearchQuery}
                     onChange={(e) => setUserSearchQuery(e.target.value)}
-                    className='pl-8'
+                    className='h-9 border-slate-200 bg-white pl-8 pr-8 text-xs'
                   />
+                  {userSearchQuery && (
+                    <button
+                      type='button'
+                      onClick={() => setUserSearchQuery('')}
+                      aria-label='Limpiar búsqueda'
+                      className='absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700'
+                    >
+                      <IconX className='h-3.5 w-3.5' />
+                    </button>
+                  )}
                 </div>
+                <Button
+                  type='button'
+                  size='sm'
+                  onClick={() => loadAll()}
+                  className='h-9 gap-1.5 bg-emerald-700 px-3 text-xs font-semibold text-white hover:bg-emerald-800'
+                >
+                  <IconSearch className='h-3.5 w-3.5' />
+                  Buscar
+                </Button>
                 <Button
                   type='button'
                   size='sm'
@@ -2121,6 +2156,47 @@ export function DynamicRbacMenuManager() {
             >
               <IconTrash className='mr-1.5 h-4 w-4' />
               {deletingUser ? 'Eliminando...' : 'Confirmar Eliminación'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal corporativo de confirmación para eliminar roles o ítems del menú */}
+      <Dialog
+        open={Boolean(pendingConfirmAction)}
+        onOpenChange={(open) => !open && !confirmingAction && setPendingConfirmAction(null)}
+      >
+        <DialogContent className='sm:max-w-md'>
+          <DialogHeader>
+            <DialogTitle className='text-red-700'>
+              {pendingConfirmAction?.title || 'Confirmar acción'}
+            </DialogTitle>
+            <DialogDescription>{pendingConfirmAction?.description}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter className='gap-2 sm:gap-0'>
+            <Button
+              variant='outline'
+              onClick={() => setPendingConfirmAction(null)}
+              disabled={confirmingAction}
+            >
+              Cancelar
+            </Button>
+            <Button
+              variant='destructive'
+              disabled={confirmingAction}
+              onClick={async () => {
+                if (!pendingConfirmAction) return;
+                setConfirmingAction(true);
+                try {
+                  await pendingConfirmAction.onConfirm();
+                  setPendingConfirmAction(null);
+                } finally {
+                  setConfirmingAction(false);
+                }
+              }}
+            >
+              <IconTrash className='mr-1.5 h-4 w-4' />
+              {confirmingAction ? 'Eliminando...' : 'Confirmar Eliminación'}
             </Button>
           </DialogFooter>
         </DialogContent>

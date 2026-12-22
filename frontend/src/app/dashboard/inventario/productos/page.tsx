@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import PageContainer from '@/components/layout/page-container';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { FilterToggleButton } from '@/components/ui/filter-toggle-button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
@@ -24,6 +25,11 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover';
+import {
   Table,
   TableBody,
   TableCell,
@@ -35,6 +41,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
   IconBox,
   IconCheck,
+  IconChevronDown,
   IconEdit,
   IconPackage,
   IconPackageImport,
@@ -42,11 +49,56 @@ import {
   IconRefresh,
   IconSearch,
   IconAlertTriangle,
+  IconX,
 } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import inventoryManagementService from '@/features/inventario/services/inventory-management.service';
 import { useDynamicMenu } from '@/hooks/use-dynamic-menu';
+
+const UOM_LABELS_ES: Record<string, string> = {
+  Kg: 'Kg — Kilogramo',
+  'Nos.': 'Nos. — Unidad',
+  Nos: 'Nos — Unidad',
+  Unit: 'Unit — Unidad',
+  Gram: 'Gram — Gramo',
+  Pound: 'Pound — Libra',
+  Ounce: 'Ounce — Onza',
+  Box: 'Box — Caja',
+  Litre: 'Litre — Litro',
+  Millilitre: 'Millilitre — Mililitro',
+  Milligram: 'Milligram — Miligramo',
+  Quintal: 'Quintal — Quintal',
+  Set: 'Set — Paquete / Set',
+  Pair: 'Pair — Par',
+};
+
+const UOM_PRIORITY = [
+  'Kg',
+  'Nos.',
+  'Nos',
+  'Gram',
+  'Pound',
+  'Box',
+  'Ounce',
+  'Litre',
+  'Millilitre',
+  'Quintal',
+  'Milligram',
+  'Set',
+  'Pair',
+];
+
+const COMMON_PRODUCT_NAMES = [
+  'Maní Salado x 250g',
+  'Maní Dulce x 500g',
+  'Almendra Dulce x 1 Kg',
+  'Arándanos Deshidratados x 1 Kg',
+  'Uvas Pasas x 1 Kg',
+  'Mixtura Frutos Secos x 500g',
+  'Plátano Dulce x 500g',
+  'Cereal Achocolatado x 500g',
+];
 
 interface CatalogItem {
   name: string;
@@ -105,12 +157,72 @@ export default function CatalogoProductosPage() {
   const [groupFilter, setGroupFilter] = useState('ALL');
   const [stockFilter, setStockFilter] = useState<'ALL' | 'IN_STOCK' | 'OUT_OF_STOCK'>('ALL');
   const [includeDisabled, setIncludeDisabled] = useState(false);
+  const [showFilters, setShowFilters] = useState(false);
 
   // Modal Crear / Editar Producto
   const [formOpen, setFormOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<CatalogItem | null>(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [savingForm, setSavingForm] = useState(false);
+  const [skuMenuOpen, setSkuMenuOpen] = useState(false);
+  const [skuSearch, setSkuSearch] = useState('');
+  const [nameMenuOpen, setNameMenuOpen] = useState(false);
+  const [nameSearch, setNameSearch] = useState('');
+
+  const orderedUoms = useMemo(() => {
+    const visible = meta.uoms.filter((u) => u !== 'Nanohertz' || u === form.stock_uom);
+    return [...visible].sort((a, b) => {
+      const ia = UOM_PRIORITY.indexOf(a);
+      const ib = UOM_PRIORITY.indexOf(b);
+      if (ia !== -1 && ib !== -1) return ia - ib;
+      if (ia !== -1) return -1;
+      if (ib !== -1) return 1;
+      return a.localeCompare(b);
+    });
+  }, [meta.uoms, form.stock_uom]);
+
+  const suggestedSkus = useMemo(() => {
+    const existingSet = new Set(items.map((it) => (it.item_code || '').toUpperCase()));
+    const nextForPrefix = (prefix: string) => {
+      let n = 1;
+      while (existingSet.has(`${prefix}-${String(n).padStart(3, '0')}`)) {
+        n += 1;
+      }
+      return `${prefix}-${String(n).padStart(3, '0')}`;
+    };
+    return [
+      { code: nextForPrefix('PT-MANI'), label: 'Producto Terminado (Maní)' },
+      { code: nextForPrefix('MP'), label: 'Materia Prima' },
+      { code: nextForPrefix('ALM'), label: 'Almendras' },
+      { code: nextForPrefix('ARA'), label: 'Arándanos' },
+      { code: nextForPrefix('CRL'), label: 'Cereales' },
+      { code: nextForPrefix('EMP'), label: 'Empaque' },
+    ];
+  }, [items]);
+
+  const filteredSkuItems = useMemo(() => {
+    const q = skuSearch.trim().toLowerCase();
+    if (!q) return items.slice(0, 25);
+    return items
+      .filter(
+        (it) =>
+          (it.item_code || '').toLowerCase().includes(q) ||
+          (it.item_name || '').toLowerCase().includes(q),
+      )
+      .slice(0, 25);
+  }, [items, skuSearch]);
+
+  const filteredNameItems = useMemo(() => {
+    const q = nameSearch.trim().toLowerCase();
+    if (!q) return items.slice(0, 25);
+    return items
+      .filter(
+        (it) =>
+          (it.item_name || '').toLowerCase().includes(q) ||
+          (it.item_code || '').toLowerCase().includes(q),
+      )
+      .slice(0, 25);
+  }, [items, nameSearch]);
 
   // Modal Ingresar Stock
   const [stockModalItem, setStockModalItem] = useState<CatalogItem | null>(null);
@@ -139,7 +251,7 @@ export default function CatalogoProductosPage() {
 
       if (metaRes.data) {
         setMeta({
-          item_groups: metaRes.data.item_groups || [],
+          item_groups: (metaRes.data.item_groups || []).filter((g: any) => !g.is_group),
           uoms: metaRes.data.uoms || [],
           warehouses: metaRes.data.warehouses || [],
         });
@@ -156,18 +268,36 @@ export default function CatalogoProductosPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [includeDisabled]);
 
+  const normalizeText = (value: unknown) =>
+    String(value ?? '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .trim();
+
+  const handleSearchSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (items.length === 0) {
+      await loadAll();
+    }
+  };
+
+  const handleClearFilters = () => {
+    setSearch('');
+    setGroupFilter('ALL');
+    setStockFilter('ALL');
+  };
+
   const filteredItems = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = normalizeText(search);
     return items.filter((it) => {
       if (groupFilter !== 'ALL' && it.item_group !== groupFilter) return false;
       if (stockFilter === 'IN_STOCK' && Number(it.total_stock || 0) <= 0) return false;
       if (stockFilter === 'OUT_OF_STOCK' && Number(it.total_stock || 0) > 0) return false;
       if (!q) return true;
-      return (
-        it.item_code?.toLowerCase().includes(q) ||
-        it.item_name?.toLowerCase().includes(q) ||
-        it.item_group?.toLowerCase().includes(q)
-      );
+      return [it.item_code, it.item_name, it.item_group, it.stock_uom, it.description]
+        .filter(Boolean)
+        .some((v) => normalizeText(v).includes(q));
     });
   }, [items, search, groupFilter, stockFilter]);
 
@@ -354,129 +484,160 @@ export default function CatalogoProductosPage() {
   };
 
   return (
-    <PageContainer
-      scrollable={true}
-      pageTitle='Catálogo de Productos'
-      pageDescription='Administra los productos maestros en ERPNext (SKU, categoría, precio, lotes FEFO y stock inicial) sincronizados con Compras, Producción, Inventario y Ventas.'
-      pageHeaderAction={
-        <div className='flex flex-wrap items-center gap-2'>
-          <Button variant='outline' size='sm' onClick={loadAll} disabled={loading}>
-            <IconRefresh className='mr-1.5 h-4 w-4' />
-            Actualizar
-          </Button>
-          {canCreate && (
+    <PageContainer scrollable={true}>
+      <div className='w-full min-w-0 space-y-5'>
+        {/* Cabecera ejecutiva blanca */}
+        <div className='flex flex-col justify-between gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3.5 shadow-xs dark:bg-card sm:flex-row sm:items-center'>
+          <div className='flex min-w-0 items-center gap-2.5'>
+            <span className='flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70'>
+              <IconPackage className='h-4 w-4' />
+            </span>
+            <h1 className='truncate text-lg font-bold tracking-tight text-foreground sm:text-xl'>
+              Catálogo de Productos
+            </h1>
+          </div>
+
+          <div className='flex flex-wrap items-center gap-2'>
             <Button
+              variant='outline'
               size='sm'
-              onClick={openCreateModal}
-              className='bg-emerald-600 hover:bg-emerald-700'
+              onClick={loadAll}
+              disabled={loading}
+              className='h-9 shrink-0 gap-1.5 whitespace-nowrap border-emerald-950/15 bg-white px-3.5 text-xs font-medium hover:bg-emerald-50/70'
             >
-              <IconPlus className='mr-1.5 h-4 w-4' />
-              Nuevo Producto
+              <IconRefresh className='h-4 w-4' />
+              Actualizar
             </Button>
-          )}
-        </div>
-      }
-    >
-      <div className='space-y-6'>
-        {/* KPIs */}
-        <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4'>
-          <Card>
-            <CardHeader className='flex flex-row items-center justify-between pb-2'>
-              <CardTitle className='text-xs font-medium text-muted-foreground'>
-                Productos en Catálogo
-              </CardTitle>
-              <IconPackage className='h-4 w-4 text-blue-600' />
-            </CardHeader>
-            <CardContent>
-              <div className='text-2xl font-bold'>{stats.total}</div>
-              <p className='text-xs text-muted-foreground'>{stats.active} activos en ERPNext</p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className='flex flex-row items-center justify-between pb-2'>
-              <CardTitle className='text-xs font-medium text-muted-foreground'>
-                Con Existencias
-              </CardTitle>
-              <IconCheck className='h-4 w-4 text-emerald-600' />
-            </CardHeader>
-            <CardContent>
-              <div className='text-2xl font-bold text-emerald-700'>{stats.inStock}</div>
-              <p className='text-xs text-muted-foreground'>Listos para venta / despacho</p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className='flex flex-row items-center justify-between pb-2'>
-              <CardTitle className='text-xs font-medium text-muted-foreground'>
-                Sin Stock (0)
-              </CardTitle>
-              <IconAlertTriangle className='h-4 w-4 text-amber-600' />
-            </CardHeader>
-            <CardContent>
-              <div className='text-2xl font-bold text-amber-700'>{stats.outOfStock}</div>
-              <p className='text-xs text-muted-foreground'>Requieren ingreso o compra</p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className='flex flex-row items-center justify-between pb-2'>
-              <CardTitle className='text-xs font-medium text-muted-foreground'>
-                Categorías ERPNext
-              </CardTitle>
-              <IconBox className='h-4 w-4 text-indigo-600' />
-            </CardHeader>
-            <CardContent>
-              <div className='text-2xl font-bold'>{meta.item_groups.length}</div>
-              <p className='text-xs text-muted-foreground'>
-                {meta.warehouses.length} bodega(s) operativas
-              </p>
-            </CardContent>
-          </Card>
+            {canCreate && (
+              <Button
+                size='sm'
+                onClick={openCreateModal}
+                className='h-9 shrink-0 gap-1.5 whitespace-nowrap bg-emerald-700 px-4 text-xs font-semibold text-white shadow-xs hover:bg-emerald-800'
+              >
+                <IconPlus className='h-4 w-4' />
+                Nuevo Producto
+              </Button>
+            )}
+          </div>
         </div>
 
-        {/* Filtros */}
-        <div className='flex flex-wrap items-center gap-3 rounded-lg border bg-muted/20 p-3'>
-          <div className='relative min-w-[230px] flex-1'>
-            <IconSearch className='absolute left-3 top-2.5 h-4 w-4 text-muted-foreground' />
-            <Input
-              placeholder='Buscar por código SKU, nombre o categoría...'
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className='bg-background pl-9'
+                {/* KPIs compactos */}
+        <div className='grid grid-cols-2 gap-3 lg:grid-cols-4'>
+          <div className='flex min-h-[76px] flex-col justify-center rounded-xl border border-emerald-950/10 bg-white px-4 py-3 shadow-xs dark:bg-card'>
+            <p className='truncate text-[11px] font-semibold uppercase tracking-wide text-muted-foreground'>Productos en Catálogo</p>
+            <p className='mt-1 truncate text-2xl font-bold leading-none tabular-nums text-foreground'>{stats.total}</p>
+          </div>
+          <div className='flex min-h-[76px] flex-col justify-center rounded-xl border border-emerald-200/80 bg-white px-4 py-3 shadow-xs dark:bg-card'>
+            <p className='truncate text-[11px] font-semibold uppercase tracking-wide text-emerald-700'>Con Existencias</p>
+            <p className='mt-1 truncate text-2xl font-bold leading-none tabular-nums text-emerald-700'>{stats.inStock}</p>
+          </div>
+          <div className='flex min-h-[76px] flex-col justify-center rounded-xl border border-amber-200/80 bg-white px-4 py-3 shadow-xs dark:bg-card'>
+            <p className='truncate text-[11px] font-semibold uppercase tracking-wide text-amber-700'>Sin Stock (0)</p>
+            <p className='mt-1 truncate text-2xl font-bold leading-none tabular-nums text-amber-700'>{stats.outOfStock}</p>
+          </div>
+          <div className='flex min-h-[76px] flex-col justify-center rounded-xl border border-emerald-950/10 bg-white px-4 py-3 shadow-xs dark:bg-card'>
+            <p className='truncate text-[11px] font-semibold uppercase tracking-wide text-muted-foreground'>Categorías ERPNext</p>
+            <p className='mt-1 truncate text-2xl font-bold leading-none tabular-nums text-foreground'>{meta.item_groups.length}</p>
+          </div>
+        </div>
+
+        {/* Filtros desplegables */}
+        <form
+          onSubmit={handleSearchSubmit}
+          className='flex flex-col gap-2.5 rounded-xl border border-emerald-950/10 bg-white p-3 shadow-xs dark:bg-card'
+        >
+          <div className='flex flex-wrap items-center justify-between gap-2'>
+            <div className='flex w-full items-center gap-2 sm:w-auto sm:flex-1'>
+              <div className='relative min-w-0 flex-1 sm:max-w-sm'>
+                <IconSearch className='pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground' />
+                <Input
+                  type='search'
+                  placeholder='Buscar por código SKU, nombre o categoría...'
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className='h-9 bg-white pl-9 pr-8 text-xs'
+                />
+                {search && (
+                  <button
+                    type='button'
+                    onClick={() => setSearch('')}
+                    title='Limpiar búsqueda'
+                    className='absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground'
+                  >
+                    <IconX className='h-3.5 w-3.5' />
+                  </button>
+                )}
+              </div>
+
+              <Button
+                type='submit'
+                size='sm'
+                className='h-9 shrink-0 gap-1.5 bg-emerald-700 px-3.5 text-xs text-white hover:bg-emerald-800'
+                disabled={loading}
+              >
+                <IconSearch className='h-3.5 w-3.5' />
+                Buscar
+              </Button>
+            </div>
+
+            <FilterToggleButton
+              open={showFilters}
+              onToggle={() => setShowFilters((v) => !v)}
+              hasSearch={Boolean(search.trim())}
+              activeCount={
+                (groupFilter !== 'ALL' ? 1 : 0) +
+                (stockFilter !== 'ALL' ? 1 : 0) +
+                (includeDisabled ? 1 : 0)
+              }
+              onClear={() => {
+                handleClearFilters();
+                setIncludeDisabled(false);
+              }}
             />
           </div>
 
-          <Select value={groupFilter} onValueChange={setGroupFilter}>
-            <SelectTrigger className='w-[200px] bg-background'>
-              <SelectValue placeholder='Categoría' />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value='ALL'>Todas las categorías</SelectItem>
-              {meta.item_groups.map((g) => (
-                <SelectItem key={g.name} value={g.name}>
-                  {g.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          {showFilters && (
+            <div className='grid grid-cols-1 gap-2.5 border-t border-emerald-950/10 pt-2.5 sm:grid-cols-2 lg:grid-cols-3'>
+              <div className='flex flex-col gap-1'>
+                <span className='text-[11px] font-medium text-muted-foreground'>Categoría</span>
+                <Select value={groupFilter} onValueChange={setGroupFilter}>
+                  <SelectTrigger className='h-9 w-full bg-white text-xs'>
+                    <SelectValue placeholder='Categoría' />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value='ALL'>Todas las categorías</SelectItem>
+                    {meta.item_groups.map((g) => (
+                      <SelectItem key={g.name} value={g.name}>
+                        {g.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
 
-          <Select value={stockFilter} onValueChange={(v) => setStockFilter(v as any)}>
-            <SelectTrigger className='w-[175px] bg-background'>
-              <SelectValue placeholder='Disponibilidad' />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value='ALL'>Todo el stock</SelectItem>
-              <SelectItem value='IN_STOCK'>Solo con stock</SelectItem>
-              <SelectItem value='OUT_OF_STOCK'>Sin stock (0)</SelectItem>
-            </SelectContent>
-          </Select>
+              <div className='flex flex-col gap-1'>
+                <span className='text-[11px] font-medium text-muted-foreground'>Disponibilidad</span>
+                <Select value={stockFilter} onValueChange={(v) => setStockFilter(v as any)}>
+                  <SelectTrigger className='h-9 w-full bg-white text-xs'>
+                    <SelectValue placeholder='Disponibilidad' />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value='ALL'>Todo el stock</SelectItem>
+                    <SelectItem value='IN_STOCK'>Solo con stock</SelectItem>
+                    <SelectItem value='OUT_OF_STOCK'>Sin stock (0)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
 
-          <label className='flex cursor-pointer items-center gap-2 text-xs text-muted-foreground'>
-            <Switch checked={includeDisabled} onCheckedChange={setIncludeDisabled} />
-            <span>Mostrar inactivos</span>
-          </label>
-        </div>
+              <div className='flex items-end pb-1.5'>
+                <label className='flex cursor-pointer items-center gap-2 text-xs text-muted-foreground'>
+                  <Switch checked={includeDisabled} onCheckedChange={setIncludeDisabled} />
+                  <span>Mostrar inactivos</span>
+                </label>
+              </div>
+            </div>
+          )}
+        </form>
 
         {error && (
           <Alert variant='destructive'>
@@ -509,7 +670,14 @@ export default function CatalogoProductosPage() {
               ) : filteredItems.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={8} className='h-24 text-center text-sm text-muted-foreground'>
-                    No se encontraron productos con los filtros aplicados.
+                    <div className='flex flex-col items-center justify-center gap-2'>
+                      <span>No se encontraron productos con los filtros aplicados.</span>
+                      {(search.trim() || groupFilter !== 'ALL' || stockFilter !== 'ALL') && (
+                        <Button type='button' variant='outline' size='sm' onClick={handleClearFilters}>
+                          Ver todos los productos
+                        </Button>
+                      )}
+                    </div>
                   </TableCell>
                 </TableRow>
               ) : (
@@ -644,23 +812,182 @@ export default function CatalogoProductosPage() {
             <div className='grid grid-cols-1 gap-4 sm:grid-cols-2'>
               <div className='space-y-1.5'>
                 <Label>Código SKU *</Label>
-                <Input
-                  value={form.item_code}
-                  disabled={Boolean(editingItem)}
-                  onChange={(e) => setForm((f) => ({ ...f, item_code: e.target.value }))}
-                  placeholder='Ej. PT-MANI-250G'
-                  required
-                />
+                <div className='flex items-center gap-1.5'>
+                  <Input
+                    value={form.item_code}
+                    disabled={Boolean(editingItem)}
+                    onChange={(e) => setForm((f) => ({ ...f, item_code: e.target.value }))}
+                    placeholder='Ej. PT-MANI-250G'
+                    className='flex-1 bg-white font-mono text-sm'
+                    required
+                  />
+                  {!editingItem && (
+                    <Popover open={skuMenuOpen} onOpenChange={setSkuMenuOpen}>
+                      <PopoverTrigger asChild>
+                        <Button
+                          type='button'
+                          variant='outline'
+                          size='sm'
+                          className='h-9 shrink-0 gap-1 bg-white px-2.5 text-xs'
+                          title='Abrir lista desplegable de códigos SKU'
+                        >
+                          <IconChevronDown className='h-3.5 w-3.5 text-muted-foreground' />
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent align='end' className='w-72 p-2'>
+                        <div className='space-y-2'>
+                          <Input
+                            placeholder='Buscar SKU o producto...'
+                            value={skuSearch}
+                            onChange={(e) => setSkuSearch(e.target.value)}
+                            className='h-8 text-xs'
+                          />
+                          <div>
+                            <div className='px-1.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-emerald-700'>
+                              Códigos SKU sugeridos (libres)
+                            </div>
+                            <div className='space-y-0.5'>
+                              {suggestedSkus.map((s) => (
+                                <button
+                                  key={s.code}
+                                  type='button'
+                                  onClick={() => {
+                                    setForm((f) => ({ ...f, item_code: s.code }));
+                                    setSkuMenuOpen(false);
+                                  }}
+                                  className='flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left text-xs hover:bg-emerald-50 hover:text-emerald-900'
+                                >
+                                  <span className='font-mono font-semibold'>{s.code}</span>
+                                  <span className='text-[10px] text-muted-foreground'>{s.label}</span>
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                          <div className='border-t pt-1.5'>
+                            <div className='px-1.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground'>
+                              SKUs registrados en ERPNext ({items.length})
+                            </div>
+                            <div className='max-h-40 space-y-0.5 overflow-y-auto'>
+                              {filteredSkuItems.map((it) => (
+                                <button
+                                  key={it.item_code}
+                                  type='button'
+                                  onClick={() => {
+                                    setForm((f) => ({
+                                      ...f,
+                                      item_code: `${it.item_code}-NUEVO`,
+                                      item_group: it.item_group || f.item_group,
+                                      stock_uom:
+                                        it.stock_uom && it.stock_uom !== 'Nanohertz'
+                                          ? it.stock_uom
+                                          : f.stock_uom,
+                                    }));
+                                    setSkuMenuOpen(false);
+                                  }}
+                                  className='flex w-full flex-col rounded-md px-2 py-1 text-left hover:bg-muted'
+                                >
+                                  <span className='font-mono text-xs font-medium'>{it.item_code}</span>
+                                  <span className='truncate text-[10px] text-muted-foreground'>
+                                    {it.item_name}
+                                  </span>
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        </div>
+                      </PopoverContent>
+                    </Popover>
+                  )}
+                </div>
               </div>
 
               <div className='space-y-1.5'>
                 <Label>Nombre del Producto *</Label>
-                <Input
-                  value={form.item_name}
-                  onChange={(e) => setForm((f) => ({ ...f, item_name: e.target.value }))}
-                  placeholder='Ej. Maní Salado 250g'
-                  required
-                />
+                <div className='flex items-center gap-1.5'>
+                  <Input
+                    value={form.item_name}
+                    onChange={(e) => setForm((f) => ({ ...f, item_name: e.target.value }))}
+                    placeholder='Ej. Maní Salado 250g'
+                    className='flex-1 bg-white text-sm'
+                    required
+                  />
+                  <Popover open={nameMenuOpen} onOpenChange={setNameMenuOpen}>
+                    <PopoverTrigger asChild>
+                      <Button
+                        type='button'
+                        variant='outline'
+                        size='sm'
+                        className='h-9 shrink-0 gap-1 bg-white px-2.5 text-xs'
+                        title='Abrir lista desplegable de nombres de productos'
+                      >
+                        <IconChevronDown className='h-3.5 w-3.5 text-muted-foreground' />
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent align='end' className='w-72 p-2'>
+                      <div className='space-y-2'>
+                        <Input
+                          placeholder='Buscar nombre de producto...'
+                          value={nameSearch}
+                          onChange={(e) => setNameSearch(e.target.value)}
+                          className='h-8 text-xs'
+                        />
+                        <div>
+                          <div className='px-1.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-emerald-700'>
+                            Presentaciones sugeridas
+                          </div>
+                          <div className='max-h-32 space-y-0.5 overflow-y-auto'>
+                            {COMMON_PRODUCT_NAMES.filter(
+                              (n) => !nameSearch.trim() || n.toLowerCase().includes(nameSearch.trim().toLowerCase()),
+                            ).map((name) => (
+                              <button
+                                key={name}
+                                type='button'
+                                onClick={() => {
+                                  setForm((f) => ({ ...f, item_name: name }));
+                                  setNameMenuOpen(false);
+                                }}
+                                className='flex w-full items-center rounded-md px-2 py-1.5 text-left text-xs hover:bg-emerald-50 hover:text-emerald-900'
+                              >
+                                {name}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                        <div className='border-t pt-1.5'>
+                          <div className='px-1.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground'>
+                            Catálogo actual ERPNext ({items.length})
+                          </div>
+                          <div className='max-h-36 space-y-0.5 overflow-y-auto'>
+                            {filteredNameItems.map((it) => (
+                              <button
+                                key={it.item_code}
+                                type='button'
+                                onClick={() => {
+                                  setForm((f) => ({
+                                    ...f,
+                                    item_name: it.item_name,
+                                    item_group: it.item_group || f.item_group,
+                                    stock_uom:
+                                      it.stock_uom && it.stock_uom !== 'Nanohertz'
+                                        ? it.stock_uom
+                                        : f.stock_uom,
+                                  }));
+                                  setNameMenuOpen(false);
+                                }}
+                                className='flex w-full flex-col rounded-md px-2 py-1 text-left hover:bg-muted'
+                              >
+                                <span className='truncate text-xs font-medium'>{it.item_name}</span>
+                                <span className='font-mono text-[10px] text-muted-foreground'>
+                                  {it.item_code} · {it.item_group}
+                                </span>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    </PopoverContent>
+                  </Popover>
+                </div>
               </div>
             </div>
 
@@ -671,7 +998,7 @@ export default function CatalogoProductosPage() {
                   value={form.item_group}
                   onValueChange={(v) => setForm((f) => ({ ...f, item_group: v }))}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger className='h-9 w-full bg-white'>
                     <SelectValue placeholder='Seleccionar categoría' />
                   </SelectTrigger>
                   <SelectContent>
@@ -691,13 +1018,13 @@ export default function CatalogoProductosPage() {
                   disabled={Boolean(editingItem)}
                   onValueChange={(v) => setForm((f) => ({ ...f, stock_uom: v }))}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger className='h-9 w-full bg-white'>
                     <SelectValue placeholder='Seleccionar UOM' />
                   </SelectTrigger>
-                  <SelectContent>
-                    {meta.uoms.map((u) => (
+                  <SelectContent className='max-h-[260px] overflow-y-auto'>
+                    {orderedUoms.map((u) => (
                       <SelectItem key={u} value={u}>
-                        {u}
+                        {UOM_LABELS_ES[u] || u}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -803,7 +1130,7 @@ export default function CatalogoProductosPage() {
                           value={form.opening_stock}
                           onChange={(e) => setForm((f) => ({ ...f, opening_stock: e.target.value }))}
                           placeholder='0'
-                          className='bg-background'
+                          className='bg-white'
                         />
                       </div>
 
@@ -813,7 +1140,7 @@ export default function CatalogoProductosPage() {
                           value={form.opening_warehouse}
                           onValueChange={(v) => setForm((f) => ({ ...f, opening_warehouse: v }))}
                         >
-                          <SelectTrigger className='bg-background'>
+                          <SelectTrigger className='bg-white'>
                             <SelectValue placeholder='Seleccionar bodega' />
                           </SelectTrigger>
                           <SelectContent>
@@ -835,7 +1162,7 @@ export default function CatalogoProductosPage() {
                             onChange={(e) =>
                               setForm((f) => ({ ...f, opening_batch_expiry: e.target.value }))
                             }
-                            className='bg-background'
+                            className='bg-white'
                           />
                         </div>
                       )}

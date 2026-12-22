@@ -52,10 +52,18 @@ const DottedBackgroundPattern = ({ config }: { config: ChartConfig }) => {
 };
 
 export function InventoryMovementsArea({ data }: InventoryMovementsAreaProps) {
-  const trend = data.length > 1 ? ((data[data.length - 1].entradas - data[data.length - 2].entradas) / data[data.length - 2].entradas) * 100 : 0;
+  const prevEntradas = data.length > 1 ? Number(data[data.length - 2].entradas || 0) : 0;
+  const lastEntradas = data.length > 1 ? Number(data[data.length - 1].entradas || 0) : 0;
+  const rawTrend =
+    data.length > 1 && prevEntradas > 0
+      ? ((lastEntradas - prevEntradas) / prevEntradas) * 100
+      : lastEntradas > 0
+        ? 100
+        : 0;
+  const trend = Number.isFinite(rawTrend) ? rawTrend : 0;
 
   return (
-    <Card>
+    <Card className='rounded-xl border border-emerald-950/10 bg-white shadow-xs dark:bg-card'>
       <CardHeader>
         <CardTitle>
           Movimientos de Inventario

@@ -10,8 +10,45 @@
   * {
     @apply border-border outline-ring/50;
   }
+  html,
+  body {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: clip;
+    overflow-y: auto;
+  }
+  [data-slot='sidebar-wrapper'],
+  [data-slot='infobar-wrapper'],
+  [data-slot='sidebar-inset'] {
+    min-width: 0;
+    max-width: 100%;
+  }
+  /* Radix ScrollArea inyecta un wrapper interno con display:table que desborda en móviles */
+  [data-radix-scroll-area-viewport] > div {
+    display: block !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
+  /* Garantiza adaptación limpia en celulares y tablets sin alterar la vista de escritorio */
+  @media (max-width: 767px) {
+    input:not([type='checkbox']):not([type='radio']),
+    select,
+    textarea {
+      min-width: 0;
+      max-width: 100%;
+    }
+    [data-slot='popover-content'],
+    [data-slot='select-content'],
+    [data-slot='dropdown-menu-content'] {
+      max-width: calc(100vw - 1rem);
+    }
+  }
   body {
     @apply bg-background text-foreground;
+  }
+  [data-slot='table-container'] {
+    -webkit-overflow-scrolling: touch;
   }
 
   /* Global scrollbar styling to match ScrollArea */
@@ -185,4 +222,29 @@
 ::view-transition-new(root) {
   /* Apply the reveal animation */
   animation: reveal 0.4s ease-in-out forwards;
+}
+
+/* Mobile & Tablet touch optimizations (desktop untouched) */
+button,
+a,
+input,
+select,
+textarea,
+[role='button'] {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: rgba(4, 120, 87, 0.12);
+}
+
+@media (max-width: 639px) {
+  /* Prevent automatic iOS/Android zoom when focusing search bars & form fields */
+  input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+
+  /* Safe-area bottom spacing for standalone PWA mode on phones with gesture bars */
+  body {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
 }

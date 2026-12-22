@@ -31,7 +31,8 @@
     "confirm_delete": "¿Está seguro de que desea eliminar esta receta?",
     "section_audit": "Información de Auditoría",
     "status": "Estado",
-    "docstatus": "Estado del Documento"
+    "docstatus": "Estado del Documento",
+    "qty": "Cantidad"
   },
   "work_order": {
     "new_title": "Nueva Orden de Trabajo",
@@ -47,5 +48,6 @@
     "operation": "Operación",
     "workstation": "Estación de Trabajo",
     "time_in_mins": "Tiempo (minutos)"
-  }
+  },
+  "no_items": "Sin ítems registrados"
 }

@@ -1,29 +1,63 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { useParams } from 'next/navigation';
-import { useTranslation } from 'react-i18next';
+import { useEffect, useMemo, useState } from 'react';
+import { useParams, useRouter } from 'next/navigation';
+import Link from 'next/link';
+import PageContainer from '@/components/layout/page-container';
+import CorporatePrintDocument from '@/components/print/CorporatePrintDocument';
+import PrintWithSignaturesButton, {
+  usePrintSignatures,
+} from '@/components/print/PrintWithSignaturesButton';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { IconArrowLeft, IconTrash, IconClockCheck } from '@tabler/icons-react';
-import Link from 'next/link';
+import { Badge } from '@/components/ui/badge';
+import { Separator } from '@/components/ui/separator';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import {
+  IconArrowLeft,
+  IconClockCheck,
+  IconLayoutKanban,
+  IconTrash,
+} from '@tabler/icons-react';
+import { formatNumber } from '@/lib/utils';
+import { useStatusTranslation } from '@/lib/utils/translation-utils';
 import productionManagementService from '@/features/produccion/services/production-management.service';
 import { JobCard } from '@/features/produccion/types/production.types';
 
 export default function DetalleTarjetaPage() {
-  const { t } = useTranslation(['production', 'common']);
+  const { translateStatus } = useStatusTranslation();
   const params = useParams();
+  const router = useRouter();
+  const cardId = decodeURIComponent(String(params.id || ''));
+
   const [card, setCard] = useState<JobCard | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [actionLoading, setActionLoading] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+
+  const signatureLabels = useMemo<[string, string, string]>(
+    () => ['Operario Estación', 'Supervisor Planta', 'Control Calidad'],
+    [],
+  );
+  const { slots: signatureSlots, setSlots: setSignatureSlots } = usePrintSignatures(
+    cardId,
+    signatureLabels,
+  );
 
   const loadCard = async () => {
     try {
       setLoading(true);
       setError(null);
-      const response = await productionManagementService.getJobCard(params.id as string);
+      const response = await productionManagementService.getJobCard(cardId);
       if (response.success && response.data) {
         setCard(response.data);
       }
@@ -36,94 +70,221 @@ export default function DetalleTarjetaPage() {
 
   useEffect(() => {
     loadCard();
-  }, [params.id]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cardId]);
 
   const handleDelete = async () => {
-    if (!confirm('¿Está seguro de eliminar esta tarjeta?')) return;
     try {
-      setActionLoading('delete');
-      await productionManagementService.deleteJobCard(params.id as string);
-      window.location.href = '/dashboard/produccion/tarjetas';
+      setDeleting(true);
+      await productionManagementService.deleteJobCard(cardId);
+      router.push('/dashboard/produccion/tarjetas/listado');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error al eliminar tarjeta');
+      setDeleteOpen(false);
     } finally {
-      setActionLoading(null);
+      setDeleting(false);
     }
   };
 
-  if (loading) return <div className="p-6">{t('common:loading')}</div>;
+  if (loading) {
+    return (
+      <PageContainer>
+        <div className='h-48 animate-pulse rounded-xl bg-muted' />
+      </PageContainer>
+    );
+  }
 
-  if (error) return <div className="p-6"><Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert></div>;
+  if (!card) {
+    return (
+      <PageContainer>
+        <Alert variant='destructive'>
+          <AlertDescription>{error || 'Tarjeta de trabajo no encontrada.'}</AlertDescription>
+        </Alert>
+      </PageContainer>
+    );
+  }
 
-  if (!card) return <div className="p-6">Tarjeta no encontrada</div>;
+  const targetQty = Number(card.for_quantity || 0);
+  const completedQty = Number(card.total_completed_qty || 0);
+  const pct = targetQty > 0 ? Math.min(100, Math.round((completedQty / targetQty) * 100)) : 0;
 
   return (
-    <div className="p-6 max-w-4xl mx-auto">
-      <div className="mb-6">
-        <Link href="/dashboard/produccion/tarjetas">
-          <Button variant="ghost" size="sm">
-            <IconArrowLeft className="mr-2 h-4 w-4" /> Volver
-          </Button>
-        </Link>
-      </div>
+    <PageContainer scrollable>
+      <div className='w-full space-y-4 print:m-0 print:p-0'>
+        <CorporatePrintDocument
+          companyName="MANI'S CASTLE"
+          subtitle='ERP Frutos Secos · Tarjeta de Trabajo en Estación (Job Card)'
+          documentTitle='TARJETA DE TRABAJO'
+          documentCode={card.name}
+          statusLabel={translateStatus(card.status || '')}
+          leftBoxTitle='DATOS DE LA OPERACIÓN'
+          leftFields={[
+            { label: 'Orden de Fabricación', value: card.work_order || '—', strong: true },
+            { label: 'Operación', value: card.operation || '—', strong: true },
+            { label: 'Estación de Trabajo', value: card.workstation || '—' },
+          ]}
+          rightBoxTitle='AVANCE DE LABOR'
+          rightFields={[
+            { label: 'Cant. Programada', value: formatNumber(targetQty) },
+            { label: 'Cant. Completada', value: formatNumber(completedQty) },
+            { label: 'Avance', value: `${pct}%` },
+          ]}
+          columns={[
+            { key: 'wo', label: 'Orden', mono: true, bold: true },
+            { key: 'op', label: 'Operación', bold: true },
+            { key: 'ws', label: 'Estación' },
+            { key: 'target', label: 'Programado', align: 'right' },
+            { key: 'done', label: 'Completado', align: 'right', bold: true },
+          ]}
+          rows={[
+            {
+              wo: card.work_order || '—',
+              op: card.operation || '—',
+              ws: card.workstation || '—',
+              target: formatNumber(targetQty),
+              done: formatNumber(completedQty),
+            },
+          ]}
+          signatures={signatureLabels}
+          signatureSlots={signatureSlots}
+        />
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Tarjeta de Trabajo: {card.name}</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-6">
-          {error && (
-            <Alert variant="destructive">
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          )}
-
-          <div className="grid grid-cols-2 gap-4">
+        <div className='flex flex-col gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3 shadow-xs dark:bg-card sm:flex-row sm:items-center sm:justify-between print:hidden'>
+          <div className='flex flex-wrap items-center gap-3'>
+            <Link href='/dashboard/produccion/tarjetas/listado'>
+              <Button variant='outline' size='sm' className='h-9 gap-1.5'>
+                <IconArrowLeft className='h-4 w-4' /> Atrás
+              </Button>
+            </Link>
             <div>
-              <p className="text-sm text-muted-foreground">Orden de Trabajo</p>
-              <p className="font-semibold">{card.work_order || '-'}</p>
-            </div>
-            <div>
-              <p className="text-sm text-muted-foreground">Operación</p>
-              <p className="font-semibold">{card.operation || '-'}</p>
-            </div>
-            <div>
-              <p className="text-sm text-muted-foreground">Estación</p>
-              <p className="font-semibold">{card.workstation || '-'}</p>
-            </div>
-            <div>
-              <p className="text-sm text-muted-foreground">Estado</p>
-              <p className="font-semibold">{card.status || '-'}</p>
-            </div>
-            <div>
-              <p className="text-sm text-muted-foreground">Cantidad Programada</p>
-              <p className="font-semibold">{card.for_quantity}</p>
-            </div>
-            <div>
-              <p className="text-sm text-muted-foreground">Cantidad Completada</p>
-              <p className="font-semibold">{card.total_completed_qty || 0}</p>
+              <div className='flex flex-wrap items-center gap-2'>
+                <h1 className='text-lg font-bold tracking-tight text-foreground'>{card.name}</h1>
+                <Badge variant='outline' className='border-emerald-300 bg-emerald-50 text-emerald-800'>
+                  {translateStatus(card.status || '')}
+                </Badge>
+              </div>
             </div>
           </div>
 
-          <div className="flex gap-4">
+          <div className='flex flex-wrap items-center gap-2'>
+            <PrintWithSignaturesButton
+              documentCode={card.name}
+              signatureLabels={signatureLabels}
+              slots={signatureSlots}
+              onChangeSlots={setSignatureSlots}
+              buttonLabel='Imprimir'
+            />
             {card.docstatus === 0 && (
               <>
-                <Link href={`/dashboard/produccion/tarjetas/actualizar/${card.name}`}>
-                  <Button className="bg-orange-600 hover:bg-orange-700">
-                    <IconClockCheck className="mr-2 h-4 w-4" />
-                    Completar Labor
+                <Link href={`/dashboard/produccion/tarjetas/actualizar/${encodeURIComponent(card.name)}`}>
+                  <Button size='sm' className='h-9 gap-1.5 bg-emerald-700 text-white hover:bg-emerald-800'>
+                    <IconClockCheck className='h-4 w-4' /> Completar Labor
                   </Button>
                 </Link>
-                
-                <Button onClick={handleDelete} variant="destructive" disabled={actionLoading === 'delete'}>
-                  <IconTrash className="mr-2 h-4 w-4" />
-                  {actionLoading === 'delete' ? 'Eliminando...' : 'Eliminar'}
+                <Button
+                  variant='outline'
+                  size='sm'
+                  onClick={() => setDeleteOpen(true)}
+                  className='h-9 gap-1.5 border-red-300 text-red-700 hover:bg-red-50'
+                >
+                  <IconTrash className='h-4 w-4' /> Eliminar
                 </Button>
               </>
             )}
           </div>
-        </CardContent>
-      </Card>
-    </div>
+        </div>
+
+        <div className='space-y-4 print:hidden'>
+          {error && (
+            <Alert variant='destructive'>
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
+
+          {/* Cinta única ejecutiva (7 / 5) */}
+          <Card className='overflow-hidden rounded-xl border-emerald-950/10 bg-white shadow-xs dark:bg-card'>
+            <div className='grid grid-cols-1 divide-y divide-emerald-950/10 xl:grid-cols-12 xl:divide-x xl:divide-y-0'>
+              <div className='flex flex-col xl:col-span-7'>
+                <div className='flex items-center gap-2 border-b border-emerald-950/10 px-4 py-3 text-sm font-semibold text-foreground'>
+                  <span className='flex h-6 w-6 items-center justify-center rounded-md bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70'>
+                    <IconLayoutKanban className='h-3.5 w-3.5' />
+                  </span>
+                  Detalle de Operación
+                </div>
+                <div className='p-4'>
+                  <div className='grid grid-cols-2 gap-x-5 gap-y-3 sm:grid-cols-3'>
+                    <div>
+                      <p className='text-[11px] font-medium uppercase tracking-wide text-muted-foreground'>Orden de Trabajo</p>
+                      {card.work_order ? (
+                        <Link
+                          href={`/dashboard/produccion/ordenes/detalle/${encodeURIComponent(card.work_order)}`}
+                          className='font-mono text-sm font-semibold text-emerald-700 hover:underline'
+                        >
+                          {card.work_order}
+                        </Link>
+                      ) : (
+                        <p className='text-sm text-muted-foreground'>—</p>
+                      )}
+                    </div>
+                    <div>
+                      <p className='text-[11px] font-medium uppercase tracking-wide text-muted-foreground'>Operación</p>
+                      <p className='text-sm font-semibold text-foreground'>{card.operation || '—'}</p>
+                    </div>
+                    <div>
+                      <p className='text-[11px] font-medium uppercase tracking-wide text-muted-foreground'>Estación</p>
+                      <p className='text-sm font-medium text-foreground'>{card.workstation || '—'}</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className='flex flex-col xl:col-span-5'>
+                <div className='flex items-center gap-2 border-b border-emerald-950/10 px-4 py-3 text-sm font-semibold text-foreground'>
+                  <span className='flex h-6 w-6 items-center justify-center rounded-md bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70'>
+                    <IconClockCheck className='h-3.5 w-3.5' />
+                  </span>
+                  Progreso de Ejecución
+                </div>
+                <div className='space-y-3 p-4'>
+                  <div className='flex items-center justify-between rounded-lg border border-emerald-200/80 bg-emerald-50/50 px-4 py-3'>
+                    <div>
+                      <p className='text-[11px] font-medium uppercase tracking-wide text-emerald-800/80'>
+                        Completado / Programado
+                      </p>
+                      <p className='text-2xl font-bold text-emerald-950'>
+                        {formatNumber(completedQty)} / {formatNumber(targetQty)}
+                      </p>
+                    </div>
+                    <p className='text-xl font-bold text-emerald-700'>{pct}%</p>
+                  </div>
+                  <div className='h-2 w-full overflow-hidden rounded-full bg-muted'>
+                    <div className='h-full rounded-full bg-emerald-600' style={{ width: `${pct}%` }} />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </Card>
+        </div>
+
+        <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+          <DialogContent className='sm:max-w-md'>
+            <DialogHeader>
+              <DialogTitle className='text-red-700'>Eliminar Borrador de Tarjeta</DialogTitle>
+              <DialogDescription>
+                ¿Deseas eliminar la tarjeta <strong>{card.name}</strong>? Esta acción no se puede deshacer.
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter className='gap-2 sm:gap-0'>
+              <Button variant='outline' onClick={() => setDeleteOpen(false)} disabled={deleting}>
+                Cancelar
+              </Button>
+              <Button variant='destructive' onClick={handleDelete} disabled={deleting}>
+                {deleting ? 'Eliminando...' : 'Eliminar Borrador'}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </div>
+    </PageContainer>
   );
 }

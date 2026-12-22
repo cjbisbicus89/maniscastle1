@@ -104,22 +104,22 @@ export default function ActualizarCalidadPage({ params }: { params: Promise<{ id
     <PageContainer scrollable isLoading={loading}>
       <div className="max-w-6xl mx-auto space-y-4">
         
-        {/* Navegación */}
-        <div className="flex items-center gap-2">
-          <Link href={`/dashboard/compras/calidad/detalle/${resolvedParams.id}`}>
-            <Button variant="ghost" size="sm">
-              <IconArrowLeft className="mr-2 h-4 w-4" /> {t('common:back')}
-            </Button>
-          </Link>
+        {/* Cabecera ejecutiva blanca */}
+        <div className="flex flex-col gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3 shadow-xs dark:bg-card sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            <Link href={`/dashboard/compras/calidad/detalle/${resolvedParams.id}`}>
+              <Button variant="outline" size="sm" className="h-9 gap-1.5 whitespace-nowrap">
+                <IconArrowLeft className="h-4 w-4" /> {t('common:back')}
+              </Button>
+            </Link>
+            <h1 className="text-base font-bold tracking-tight text-foreground sm:text-lg">
+              {t('quality_inspection.edit_title')}: {resolvedParams.id}
+            </h1>
+          </div>
         </div>
 
-        {/* Card principal — Patrón 6.1 */}
-        <Card className="relative z-10">
-          <CardHeader>
-            <CardTitle>{t('quality_inspection.edit_title')}</CardTitle>
-            <p className="text-sm text-muted-foreground">{t('quality_inspection.edit_description')}</p>
-          </CardHeader>
-          <Separator />
+        {/* Card principal */}
+        <Card className="relative z-10 rounded-xl border-emerald-950/10 bg-white shadow-xs dark:bg-card">
           <CardContent className="p-4 sm:p-5 lg:p-6 overflow-visible">
             <form onSubmit={handleSubmit} className="space-y-8">
 

@@ -1,9 +1,9 @@
 export default function EnviarOrdenPage() {
   return (
-    <div className="p-6">
-      <h1 className="text-2xl font-bold mb-4">Enviar Orden</h1>
-      <p className="text-muted-foreground">Enviar orden de compra para aprobación</p>
+    <div className='w-full space-y-4 p-6'>
+      <div className='flex items-center rounded-xl border border-emerald-950/10 bg-white px-4 py-3.5 shadow-xs dark:bg-card'>
+        <h1 className='text-lg font-bold tracking-tight text-foreground sm:text-xl'>Enviar Orden</h1>
+      </div>
     </div>
   );
 }
-

@@ -46,8 +46,6 @@ export default function EliminarLotePage() {
       return;
     }
 
-    if (!confirm('¿Está seguro de eliminar este lote? Esta acción no se puede deshacer.')) return;
-
     setDeleting(true);
     setError(null);
     try {
@@ -83,32 +81,33 @@ export default function EliminarLotePage() {
   }
 
   return (
-    <div className="p-6">
-      <div className="mb-6">
-        <Button 
-          variant="ghost" 
-          onClick={() => router.push(`/dashboard/compras/lotes/detalle/${params.id}`)}
-          className="mb-4"
-        >
-          <ArrowLeft className="h-4 w-4 mr-2" />
-          Volver
-        </Button>
-        <h1 className="text-2xl font-bold mb-2">Eliminar Lote</h1>
-        <p className="text-muted-foreground">{batch.name}</p>
+    <div className="w-full space-y-4 p-6">
+      <div className="flex flex-col gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3 shadow-xs dark:bg-card sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-3">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => router.push(`/dashboard/compras/lotes/detalle/${params.id}`)}
+            className="h-9 gap-1.5 whitespace-nowrap"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Volver
+          </Button>
+          <h1 className="text-base font-bold tracking-tight text-foreground sm:text-lg">
+            Eliminar Lote: {batch.name}
+          </h1>
+        </div>
       </div>
 
       {error && (
-        <Alert variant="destructive" className="mb-6">
+        <Alert variant="destructive">
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
 
-      <Card className="border-red-200">
+      <Card className="rounded-xl border-red-200 bg-white shadow-xs dark:bg-card">
         <CardHeader>
           <CardTitle className="text-red-700">Confirmar Eliminación</CardTitle>
-          <CardDescription>
-            Esta acción eliminará permanentemente el lote.
-          </CardDescription>
         </CardHeader>
         <CardContent>
           <div className="space-y-4">

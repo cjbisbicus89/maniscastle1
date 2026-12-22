@@ -13,6 +13,14 @@ import { IconArrowLeft, IconPlus, IconTrash, IconLoader } from '@tabler/icons-re
 import Link from 'next/link';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Checkbox } from '@/components/ui/checkbox';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { Separator } from '@/components/ui/separator';
 import PageContainer from '@/components/layout/page-container';
 import productionManagementService from '@/features/produccion/services/production-management.service';
@@ -30,6 +38,8 @@ export default function ActualizarRecetaPage() {
   const [bom, setBom] = useState<BOM | null>(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   
   const [formData, setFormData] = useState<BOMFormData>({
@@ -209,7 +219,6 @@ export default function ActualizarRecetaPage() {
         })
       };
 
-      console.log('Submitting data (Rigorous Fix):', JSON.stringify(submitData, null, 2));
       const response = await productionManagementService.updateBOM(params.id as string, submitData as any);
       if (response.success) {
         toast.success(t('common:saved_successfully'));
@@ -231,48 +240,40 @@ export default function ActualizarRecetaPage() {
 
   return (
     <PageContainer scrollable>
-      <div className="max-w-6xl mx-auto space-y-4">
+      <div className="w-full space-y-4">
 
-        {/* Navegación */}
-        <div className="flex items-center gap-2">
-          <Link href={`/dashboard/produccion/recetas/detalle/${params.id}`}>
-            <Button variant="ghost" size="sm" className="min-h-[44px]">
-              <IconArrowLeft className="mr-2 h-4 w-4" />
-              {t('common:back')}
-            </Button>
-          </Link>
-          <Button 
-            variant="destructive" 
+        {/* Cabecera ejecutiva blanca */}
+        <div className="flex flex-col gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3 shadow-xs dark:bg-card sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            <Link href={`/dashboard/produccion/recetas/detalle/${params.id}`}>
+              <Button variant="outline" size="sm" className="h-9 gap-1.5 whitespace-nowrap bg-white">
+                <IconArrowLeft className="h-4 w-4" />
+                {t('common:back')}
+              </Button>
+            </Link>
+            <h1 className="text-base font-bold tracking-tight text-foreground sm:text-lg">
+              Editar Receta (BOM): {String(params.id || '')}
+            </h1>
+          </div>
+          <Button
+            variant="outline"
             size="sm"
-            className="min-h-[44px]"
-            onClick={async () => {
-              if (window.confirm(t('production:bom.confirm_delete'))) {
-                try {
-                  const response = await productionManagementService.deleteBOM(params.id as string);
-                  if (response.success) {
-                    router.push('/dashboard/produccion/recetas');
-                  } else {
-                    setError(response.message || t('common:error'));
-                  }
-                } catch (err) {
-                  setError(err instanceof Error ? err.message : t('common:error'));
-                }
-              }
-            }}
+            className="h-9 gap-1.5 whitespace-nowrap border-red-200 bg-white text-red-700 hover:bg-red-50"
+            onClick={() => setDeleteModalOpen(true)}
           >
-            <IconTrash className="mr-2 h-4 w-4" /> {t('common:delete')}
+            <IconTrash className="h-4 w-4" /> {t('common:delete')}
           </Button>
         </div>
 
-        {/* Card única — formulario compacto */}
-        <Card>
-          <CardHeader>
-            <CardTitle>{t('production:bom.update_title')}: {bom?.name}</CardTitle>
-            <p className="text-sm text-muted-foreground">{t('production:bom.update_description')}</p>
+        {/* Card única — formulario ejecutivo blanco */}
+        <Card className="rounded-xl border border-emerald-950/10 bg-white shadow-xs dark:bg-card">
+          <CardHeader className="border-b border-emerald-950/10 pb-3.5">
+            <CardTitle className="text-base font-semibold">
+              {t('production:bom.update_title')}: {bom?.name}
+            </CardTitle>
           </CardHeader>
-          <Separator />
-          <CardContent className="p-4 sm:p-5 lg:p-6">
-            <form onSubmit={handleSubmit} className="space-y-8">
+          <CardContent className="p-5 sm:p-6">
+            <form onSubmit={handleSubmit} className="space-y-6">
             {error && (
               <Alert variant="destructive">
                 <AlertDescription>{error}</AlertDescription>
@@ -283,14 +284,14 @@ export default function ActualizarRecetaPage() {
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
 
                 {/* Card izquierda — Sección General */}
-                <Card>
-                  <CardHeader>
-                    <CardTitle>{t('production:bom.section_general')}</CardTitle>
+                <Card className="rounded-xl border border-emerald-950/10 bg-white shadow-none">
+                  <CardHeader className="pb-3">
+                    <CardTitle className="text-sm font-semibold">{t('production:bom.section_general')}</CardTitle>
                   </CardHeader>
                   <Separator />
-                  <CardContent className="p-4 sm:p-5 lg:p-6 space-y-4">
+                  <CardContent className="p-4 sm:p-5 space-y-4">
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                      <div className="sm:col-span-2 lg:col-span-2 space-y-2">
+                      <div className="sm:col-span-2 lg:col-span-2 space-y-1.5">
                         <ItemSelect
                           value={formData.item}
                           onChange={(value, item) => {
@@ -307,18 +308,18 @@ export default function ActualizarRecetaPage() {
                           required
                         />
                       </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="quantity">{t('production:bom.quantity')} <span className="text-destructive">*</span></Label>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="quantity" className="text-xs font-semibold">{t('production:bom.quantity')} <span className="text-destructive">*</span></Label>
                         <NumberInput
                           id="quantity"
                           value={formData.quantity}
                           onChange={(value) => setFormData({ ...formData, quantity: value })}
                           decimals={2}
-                          className="min-h-[44px]"
+                          className="h-9 bg-white"
                           required
                         />
                       </div>
-                      <div className="space-y-2">
+                      <div className="space-y-1.5">
                         <UOMSelect
                           value={formData.uom || ''}
                           onChange={(value, uomData) => setFormData({ 
@@ -330,17 +331,17 @@ export default function ActualizarRecetaPage() {
                           placeholder={t('common:select_uom')}
                         />
                       </div>
-                      <div className="sm:col-span-2 space-y-2">
-                        <Label htmlFor="description">{t('common:description')}</Label>
+                      <div className="sm:col-span-2 space-y-1.5">
+                        <Label htmlFor="description" className="text-xs font-semibold">{t('common:description')}</Label>
                         <Input
                           id="description"
                           value={formData.description || ''}
                           onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                           placeholder={t('common:description_placeholder')}
-                          className="min-h-[44px]"
+                          className="h-9 bg-white"
                         />
                       </div>
-                      <div className="space-y-2">
+                      <div className="space-y-1.5">
                         <CompanySelect
                           value={formData.company || ''}
                           onChange={(value) => setFormData({ ...formData, company: value })}
@@ -348,7 +349,7 @@ export default function ActualizarRecetaPage() {
                           placeholder={t('common:select_company')}
                         />
                       </div>
-                      <div className="space-y-2">
+                      <div className="space-y-1.5">
                         <CurrencySelect
                           value={formData.currency || ''}
                           onChange={(value) => setFormData({ ...formData, currency: value })}
@@ -361,14 +362,14 @@ export default function ActualizarRecetaPage() {
                 </Card>
 
                 {/* Card derecha — Sección Configuración de Producción */}
-                <Card>
-                  <CardHeader>
-                    <CardTitle>{t('production:bom.section_production')}</CardTitle>
+                <Card className="rounded-xl border border-emerald-950/10 bg-white shadow-none">
+                  <CardHeader className="pb-3">
+                    <CardTitle className="text-sm font-semibold">{t('production:bom.section_production')}</CardTitle>
                   </CardHeader>
                   <Separator />
-                  <CardContent className="p-4 sm:p-5 lg:p-6 space-y-4">
+                  <CardContent className="p-4 sm:p-5 space-y-4">
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                      <div className="sm:col-span-2 lg:col-span-2 space-y-2">
+                      <div className="sm:col-span-2 lg:col-span-2 space-y-1.5">
                         <PriceListSelect
                           value={formData.buying_price_list || ''}
                           onChange={(value) => setFormData({ ...formData, buying_price_list: value })}
@@ -376,28 +377,28 @@ export default function ActualizarRecetaPage() {
                           placeholder={t('common:select_price_list')}
                         />
                       </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="process_loss_percentage">{t('production:bom.process_loss_percentage')}</Label>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="process_loss_percentage" className="text-xs font-semibold">{t('production:bom.process_loss_percentage')}</Label>
                         <NumberInput
                           id="process_loss_percentage"
                           value={formData.process_loss_percentage || 0}
                           onChange={(value) => setFormData({ ...formData, process_loss_percentage: value })}
                           decimals={2}
-                          className="min-h-[44px]"
+                          className="h-9 bg-white"
                         />
                       </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="process_loss_qty">{t('production:bom.process_loss_qty')}</Label>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="process_loss_qty" className="text-xs font-semibold">{t('production:bom.process_loss_qty')}</Label>
                         <NumberInput
                           id="process_loss_qty"
                           value={formData.process_loss_qty || 0}
                           onChange={(value) => setFormData({ ...formData, process_loss_qty: value })}
                           decimals={2}
-                          className="min-h-[44px]"
+                          className="h-9 bg-white"
                         />
                       </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="is_active">{t('production:bom.is_active')}</Label>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="is_active" className="text-xs font-semibold">{t('production:bom.is_active')}</Label>
                         <div className="flex items-center space-x-2">
                           <Checkbox
                             id="is_active"
@@ -406,8 +407,8 @@ export default function ActualizarRecetaPage() {
                           />
                         </div>
                       </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="is_default">{t('production:bom.is_default')}</Label>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="is_default" className="text-xs font-semibold">{t('production:bom.is_default')}</Label>
                         <div className="flex items-center space-x-2">
                           <Checkbox
                             id="is_default"
@@ -416,8 +417,8 @@ export default function ActualizarRecetaPage() {
                           />
                         </div>
                       </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="with_operations">{t('production:bom.with_operations')}</Label>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="with_operations" className="text-xs font-semibold">{t('production:bom.with_operations')}</Label>
                         <div className="flex items-center space-x-2">
                           <Checkbox
                             id="with_operations"
@@ -426,8 +427,8 @@ export default function ActualizarRecetaPage() {
                           />
                         </div>
                       </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="allow_alternative_item">{t('production:bom.allow_alternative_item')}</Label>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="allow_alternative_item" className="text-xs font-semibold">{t('production:bom.allow_alternative_item')}</Label>
                         <div className="flex items-center space-x-2">
                           <Checkbox
                             id="allow_alternative_item"
@@ -442,24 +443,28 @@ export default function ActualizarRecetaPage() {
 
               </div>
 
-              {/* Sección: Materias Primas — Card completa debajo */}
-              <Card>
-                <CardHeader>
+              {/* Sección: Materias Primas */}
+              <Card className="rounded-xl border border-emerald-950/10 bg-white shadow-none">
+                <CardHeader className="pb-3">
                   <div className="flex justify-between items-center">
-                    <CardTitle>{t('production:bom.section_items')}</CardTitle>
-                    <Button type="button" onClick={addItem} size="sm" className="min-h-[44px]">
-                      <IconPlus className="mr-2 h-4 w-4" /> {t('common:add')}
+                    <CardTitle className="text-sm font-semibold">{t('production:bom.section_items')}</CardTitle>
+                    <Button
+                      type="button"
+                      onClick={addItem}
+                      size="sm"
+                      className="h-8 gap-1.5 bg-emerald-700 px-3 text-xs text-white hover:bg-emerald-800"
+                    >
+                      <IconPlus className="h-3.5 w-3.5" /> {t('common:add')}
                     </Button>
                   </div>
                 </CardHeader>
                 <Separator />
-                <CardContent className="p-4 sm:p-5 lg:p-6 space-y-4">
+                <CardContent className="p-4 sm:p-5 space-y-4">
                   {formData.items.map((item, index) => (
-                    <Card key={index} className="border border-border">
-                      <CardContent className="p-4 sm:p-5 lg:p-6">
+                    <div key={index} className="rounded-xl border border-emerald-950/10 bg-slate-50/40 p-4 space-y-4">
                         {/* Cabecera del Item con botón eliminar */}
-                        <div className="flex justify-between items-center mb-4">
-                          <span className="text-sm font-semibold text-muted-foreground">
+                        <div className="flex justify-between items-center">
+                          <span className="text-xs font-semibold uppercase tracking-wide text-emerald-700">
                             {t('production:bom.item')} {index + 1}
                           </span>
                           <Button 
@@ -467,16 +472,16 @@ export default function ActualizarRecetaPage() {
                             onClick={() => removeItem(index)}
                             variant="ghost" 
                             size="sm" 
-                            className="min-h-[44px] text-destructive hover:bg-destructive/10"
+                            className="h-7 px-2 text-destructive hover:bg-destructive/10"
                           >
                             <IconTrash className="h-4 w-4" />
                           </Button>
                         </div>
 
-                        {/* Fila 1: Identificación (Códigos y Descripciones) */}
+                        {/* Fila 1: Identificación */}
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                          <div className="sm:col-span-2 lg:col-span-2 space-y-2">
-                            <Label>{t('production:bom.item_code')} <span className="text-destructive">*</span></Label>
+                          <div className="sm:col-span-2 lg:col-span-2 space-y-1.5">
+                            <Label className="text-xs font-semibold">{t('production:bom.item_code')} <span className="text-destructive">*</span></Label>
                             <ItemSelect
                               value={item.item_code}
                               onChange={(value, selectedItem) => {
@@ -491,61 +496,61 @@ export default function ActualizarRecetaPage() {
                               required
                             />
                           </div>
-                          <div className="space-y-2">
-                            <Label>{t('production:bom.qty')} <span className="text-destructive">*</span></Label>
+                          <div className="space-y-1.5">
+                            <Label className="text-xs font-semibold">{t('production:bom.qty')} <span className="text-destructive">*</span></Label>
                             <NumberInput
                               value={item.qty}
                               onChange={(value) => updateItem(index, 'qty', value)}
                               decimals={2}
-                              className="min-h-[44px]"
+                              className="h-9 bg-white"
                               required
                             />
                           </div>
-                          <div className="space-y-2">
-                            <Label>{t('production:bom.stock_qty')}</Label>
+                          <div className="space-y-1.5">
+                            <Label className="text-xs font-semibold">{t('production:bom.stock_qty')}</Label>
                             <NumberInput
                               value={item.stock_qty || item.qty}
                               onChange={(value) => updateItem(index, 'stock_qty', value)}
                               decimals={2}
-                              className="min-h-[44px]"
+                              className="h-9 bg-white"
                             />
                           </div>
                         </div>
 
                         {/* Fila 2: Logística */}
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                          <div className="space-y-2">
-                            <Label>{t('production:bom.uom')}</Label>
+                          <div className="space-y-1.5">
+                            <Label className="text-xs font-semibold">{t('production:bom.uom')}</Label>
                             <UOMSelect
                               value={item.uom || ''}
                               onChange={(value) => updateItem(index, 'uom', value)}
                               placeholder={t('common:select_uom')}
                             />
                           </div>
-                          <div className="space-y-2">
-                            <Label>{t('production:bom.rate')}</Label>
+                          <div className="space-y-1.5">
+                            <Label className="text-xs font-semibold">{t('production:bom.rate')}</Label>
                             <NumberInput
                               value={item.rate || 0}
                               onChange={(value) => updateItem(index, 'rate', value)}
                               decimals={2}
-                              className="min-h-[44px]"
+                              className="h-9 bg-white"
                             />
                           </div>
-                          <div className="sm:col-span-2 space-y-2">
-                            <Label>{t('common:description')}</Label>
+                          <div className="sm:col-span-2 space-y-1.5">
+                            <Label className="text-xs font-semibold">{t('common:description')}</Label>
                             <Input
                               value={item.description || ''}
                               onChange={(e) => updateItem(index, 'description', e.target.value)}
                               placeholder={t('common:description_placeholder')}
-                              className="min-h-[44px]"
+                              className="h-9 bg-white"
                             />
                           </div>
                         </div>
 
                         {/* Fila 3: Opciones */}
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                          <div className="space-y-2">
-                            <Label htmlFor={`do_not_explode_${index}`}>{t('production:bom.do_not_explode')}</Label>
+                          <div className="space-y-1.5">
+                            <Label htmlFor={`do_not_explode_${index}`} className="text-xs font-semibold">{t('production:bom.do_not_explode')}</Label>
                             <div className="flex items-center space-x-2">
                               <Checkbox
                                 id={`do_not_explode_${index}`}
@@ -554,8 +559,8 @@ export default function ActualizarRecetaPage() {
                               />
                             </div>
                           </div>
-                          <div className="space-y-2">
-                            <Label htmlFor={`allow_alt_${index}`}>{t('production:bom.allow_alternative_item')}</Label>
+                          <div className="space-y-1.5">
+                            <Label htmlFor={`allow_alt_${index}`} className="text-xs font-semibold">{t('production:bom.allow_alternative_item')}</Label>
                             <div className="flex items-center space-x-2">
                               <Checkbox
                                 id={`allow_alt_${index}`}
@@ -564,8 +569,8 @@ export default function ActualizarRecetaPage() {
                               />
                             </div>
                           </div>
-                          <div className="space-y-2">
-                            <Label htmlFor={`include_mfg_${index}`}>{t('production:bom.include_item_in_manufacturing')}</Label>
+                          <div className="space-y-1.5">
+                            <Label htmlFor={`include_mfg_${index}`} className="text-xs font-semibold">{t('production:bom.include_item_in_manufacturing')}</Label>
                             <div className="flex items-center space-x-2">
                               <Checkbox
                                 id={`include_mfg_${index}`}
@@ -575,24 +580,27 @@ export default function ActualizarRecetaPage() {
                             </div>
                           </div>
                         </div>
-
-                      </CardContent>
-                    </Card>
+                    </div>
                   ))}
 
                 </CardContent>
               </Card>
 
               {/* Botones */}
-              <div className="flex justify-end gap-4 pt-2">
+              <div className="flex justify-end gap-2.5 border-t border-emerald-950/10 pt-4">
                 <Link href={`/dashboard/produccion/recetas/detalle/${params.id}`}>
-                  <Button type="button" variant="outline" className="min-h-[44px]">
+                  <Button type="button" variant="outline" size="sm" className="h-9 bg-white px-4">
                     {t('common:cancel')}
                   </Button>
                 </Link>
-                <Button type="submit" disabled={submitting} className="min-h-[44px]">
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={submitting}
+                  className="h-9 gap-1.5 bg-emerald-700 px-5 text-white hover:bg-emerald-800"
+                >
                   {submitting ? (
-                    <><IconLoader className="mr-2 h-4 w-4 animate-spin" />{t('common:saving')}</>
+                    <><IconLoader className="h-4 w-4 animate-spin" />{t('common:saving')}</>
                   ) : t('common:save')}
                 </Button>
               </div>
@@ -603,41 +611,88 @@ export default function ActualizarRecetaPage() {
 
         {/* Card de Información de Auditoría - Solo lectura */}
         {bom && (
-          <Card>
-            <CardHeader>
-              <CardTitle>{t('production:bom.section_audit')}</CardTitle>
+          <Card className="rounded-xl border border-emerald-950/10 bg-white shadow-xs dark:bg-card">
+            <CardHeader className="border-b border-emerald-950/10 pb-3">
+              <CardTitle className="text-sm font-semibold">{t('production:bom.section_audit')}</CardTitle>
             </CardHeader>
-            <Separator />
-            <CardContent className="p-4 sm:p-5 lg:p-6">
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="space-y-2">
-                  <Label>{t('production:bom.status')}</Label>
-                  <Input value={bom.status || '-'} readOnly className="min-h-[44px] bg-muted" />
+            <CardContent className="p-4 sm:p-5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold text-muted-foreground">{t('production:bom.status')}</Label>
+                  <Input value={bom.status || '-'} readOnly className="h-9 bg-slate-50/70" />
                 </div>
-                <div className="space-y-2">
-                  <Label>{t('production:bom.docstatus')}</Label>
-                  <Input value={bom.docstatus === 0 ? 'Draft' : bom.docstatus === 1 ? 'Submitted' : 'Cancelled'} readOnly className="min-h-[44px] bg-muted" />
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold text-muted-foreground">{t('production:bom.docstatus')}</Label>
+                  <Input value={bom.docstatus === 0 ? 'Borrador' : bom.docstatus === 1 ? 'Aprobada' : 'Anulada'} readOnly className="h-9 bg-slate-50/70" />
                 </div>
-                <div className="space-y-2">
-                  <Label>{t('common:creation')}</Label>
-                  <Input value={bom.creation ? new Date(bom.creation).toLocaleString() : '-'} readOnly className="min-h-[44px] bg-muted" />
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold text-muted-foreground">{t('common:creation')}</Label>
+                  <Input value={bom.creation ? new Date(bom.creation).toLocaleString() : '-'} readOnly className="h-9 bg-slate-50/70" />
                 </div>
-                <div className="space-y-2">
-                  <Label>{t('common:modified')}</Label>
-                  <Input value={bom.modified ? new Date(bom.modified).toLocaleString() : '-'} readOnly className="min-h-[44px] bg-muted" />
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold text-muted-foreground">{t('common:modified')}</Label>
+                  <Input value={bom.modified ? new Date(bom.modified).toLocaleString() : '-'} readOnly className="h-9 bg-slate-50/70" />
                 </div>
-                <div className="space-y-2">
-                  <Label>{t('common:owner')}</Label>
-                  <Input value={bom.owner || '-'} readOnly className="min-h-[44px] bg-muted" />
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold text-muted-foreground">{t('common:owner')}</Label>
+                  <Input value={bom.owner || '-'} readOnly className="h-9 bg-slate-50/70" />
                 </div>
-                <div className="space-y-2">
-                  <Label>{t('common:modified_by')}</Label>
-                  <Input value={bom.modified_by || '-'} readOnly className="min-h-[44px] bg-muted" />
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold text-muted-foreground">{t('common:modified_by')}</Label>
+                  <Input value={bom.modified_by || '-'} readOnly className="h-9 bg-slate-50/70" />
                 </div>
               </div>
             </CardContent>
           </Card>
         )}
+
+        {/* Modal corporativo de eliminación */}
+        <Dialog open={deleteModalOpen} onOpenChange={(open) => !open && setDeleteModalOpen(false)}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle className="text-red-700">Eliminar Borrador de Receta</DialogTitle>
+              <DialogDescription>
+                ¿Deseas eliminar el borrador <strong>{bom?.name || String(params.id)}</strong>? Esta acción no se puede deshacer.
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter className="gap-2 sm:gap-0">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setDeleteModalOpen(false)}
+                disabled={deleting}
+              >
+                {t('common:cancel')}
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                disabled={deleting}
+                onClick={async () => {
+                  try {
+                    setDeleting(true);
+                    const response = await productionManagementService.deleteBOM(params.id as string);
+                    if (response.success) {
+                      toast.success('Receta eliminada correctamente');
+                      router.push('/dashboard/produccion/recetas/listado');
+                    } else {
+                      setError(response.message || t('common:error'));
+                      setDeleteModalOpen(false);
+                    }
+                  } catch (err) {
+                    setError(err instanceof Error ? err.message : t('common:error'));
+                    setDeleteModalOpen(false);
+                  } finally {
+                    setDeleting(false);
+                  }
+                }}
+              >
+                <IconTrash className="mr-1.5 h-4 w-4" />
+                {deleting ? 'Eliminando...' : t('common:delete')}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
 
       </div>
     </PageContainer>

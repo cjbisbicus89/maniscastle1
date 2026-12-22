@@ -1,8 +1,52 @@
 // Re-exportar tipos desde el backend
 export * from '../../../bff/src/modules/users/interfaces/user-interfaces';
 
-// Exportar DTOs desde el BFF
-export type { CreateUserDto, UpdateUserDto, UserFiltersDto, CreateRoleDto, UpdateRoleDto } from '../../../bff/src/modules/users/dto/user-validation.dto';
+// DTOs de usuario y rol para el frontend (evita importar decorators de NestJS/Zod)
+export interface CreateUserDto {
+  email: string;
+  first_name: string;
+  last_name?: string;
+  username?: string;
+  new_password?: string;
+  enabled?: number | boolean;
+  user_type?: string;
+  role_profile_name?: string;
+  module_profile?: string;
+  roles?: Array<string | { role: string }>;
+  language?: string;
+  time_zone?: string;
+  phone?: string;
+  mobile_no?: string;
+  user_image?: string;
+  send_welcome_email?: number | boolean;
+  [key: string]: any;
+}
+
+export type UpdateUserDto = Partial<CreateUserDto>;
+
+export interface UserFiltersDto {
+  search?: string;
+  enabled?: number | boolean;
+  user_type?: string;
+  role?: string;
+  page?: number;
+  limit?: number;
+  [key: string]: any;
+}
+
+export interface CreateRoleDto {
+  name?: string;
+  role_name?: string;
+  desk_access?: number | boolean;
+  two_factor_auth?: number | boolean;
+  restrict_to_domain?: string;
+  home_page?: string;
+  is_custom?: number | boolean;
+  disabled?: number | boolean;
+  [key: string]: any;
+}
+
+export type UpdateRoleDto = Partial<CreateRoleDto>;
 
 // Tipos adicionales específicos del frontend
 export interface ApiResponse<T> {

@@ -133,6 +133,14 @@ export default function RelatedSelect({
             if (typeof item.batch_qty === 'number') parts.push(`Stock: ${item.batch_qty}`);
             if (item.expiry_date) parts.push(`Vence: ${item.expiry_date}`);
             meta = parts.join(' · ') || undefined;
+          } else if (entityType === 'purchase-order' || entityType === 'purchase-receipt') {
+            displayLabel = item.supplier_name ? `${item.name} — ${item.supplier_name}` : item.name;
+          } else if (entityType === 'company') {
+            const rawCompany = item.company_name || item.name || '';
+            displayLabel =
+              rawCompany.trim().toLowerCase() === 'manis castle'
+                ? "Mani's Castle"
+                : rawCompany;
           } else {
             displayLabel =
               item.supplier_name ||

@@ -204,37 +204,51 @@ export default function MovimientosDetallePage() {
 
   return (
     <PageContainer scrollable>
-      <div className="w-full max-w-6xl mx-auto space-y-6 print:max-w-full print:w-full print:m-0 print:p-0">
+      <div className="w-full space-y-5 print:max-w-full print:w-full print:m-0 print:p-0">
         
-        {/* ─── NAVEGACIÓN Y ACCIONES ───────────────────────────────── */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 print:hidden">
-          <Link href="/dashboard/inventario/movimientos/listado">
-            <Button variant="ghost" size="sm" className="min-h-[44px]">
-              <IconArrowLeft className="mr-2 h-4 w-4" />
-              {t('common:back')}
-            </Button>
-          </Link>
+        {/* ─── CABECERA EJECUTIVA BLANCA ───────────────────────────── */}
+        <div className="flex flex-col gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3.5 shadow-xs dark:bg-card sm:flex-row sm:items-center sm:justify-between print:hidden">
+          <div className="flex flex-wrap items-center gap-3">
+            <Link href="/dashboard/inventario/movimientos/listado">
+              <Button variant="outline" size="sm" className="h-9 gap-1.5 whitespace-nowrap bg-white">
+                <IconArrowLeft className="h-4 w-4" />
+                {t('common:back')}
+              </Button>
+            </Link>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-base font-bold tracking-tight text-foreground sm:text-lg">
+                Movimiento: {stockEntry.name}
+              </h1>
+              <Badge
+                variant="outline"
+                className={
+                  stockEntry.docstatus === 1
+                    ? 'border-emerald-300 bg-emerald-100 text-emerald-800'
+                    : 'border-slate-300 bg-slate-100 text-slate-700'
+                }
+              >
+                {stockEntry.docstatus === 1 ? 'PROCESADO' : 'BORRADOR'}
+              </Badge>
+            </div>
+          </div>
 
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <PrintWithSignaturesButton
               documentCode={stockEntry.name}
               signatureLabels={signatureLabels}
               slots={signatureSlots}
               onChangeSlots={setSignatureSlots}
               buttonLabel={t('common:print')}
-              className="min-h-[44px] gap-1.5"
+              className="h-9 gap-1.5 bg-white"
             />
             {stockEntry.docstatus === 0 && (
               <Link href={`/dashboard/inventario/movimientos/actualizar/${stockEntry.name}`}>
-                <Button variant="outline" size="sm" className="min-h-[44px]">
-                  <IconEdit className="mr-2 h-4 w-4" />
+                <Button variant="outline" size="sm" className="h-9 gap-1.5 bg-white">
+                  <IconEdit className="h-4 w-4" />
                   {t('common:edit')}
                 </Button>
               </Link>
             )}
-            <Badge variant={stockEntry.docstatus === 1 ? 'default' : 'secondary'} className="h-9 px-4">
-              {stockEntry.docstatus === 1 ? 'PROCESADO' : 'BORRADOR'}
-            </Badge>
           </div>
         </div>
 
@@ -321,8 +335,8 @@ export default function MovimientosDetallePage() {
                     <div className={`
                       flex items-center justify-center w-12 h-12 rounded-full border-4 transition-all duration-500
                       ${isCompleted ? 'bg-primary border-primary text-primary-foreground shadow-lg scale-110' : ''}
-                      ${isActive ? 'bg-background border-primary text-primary shadow-[0_0_15px_rgba(var(--primary),0.3)] scale-125' : ''}
-                      ${isPending ? 'bg-background border-muted text-muted-foreground' : ''}
+                      ${isActive ? 'bg-white border-primary text-primary shadow-[0_0_15px_rgba(var(--primary),0.3)] scale-125' : ''}
+                      ${isPending ? 'bg-white border-muted text-muted-foreground' : ''}
                     `}>
                       {isCompleted ? <IconCheck size={24} stroke={3} /> : <Icon size={24} />}
                     </div>
@@ -495,7 +509,7 @@ export default function MovimientosDetallePage() {
                           <span className="text-[10px] font-bold text-muted-foreground"># CANASTILLA</span>
                           <span className="text-xs font-black text-primary bg-primary/10 px-2 py-0.5 rounded">{stockEntry.canastilla_no}</span>
                         </div>
-                        <div className="grid grid-cols-3 gap-2">
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                           <div className="text-center">
                             <p className="text-[9px] text-muted-foreground font-bold">CANASTILLAS</p>
                             <p className="text-sm font-black">{stockEntry.canastillas_qty || 0}</p>
@@ -636,7 +650,7 @@ export default function MovimientosDetallePage() {
                 className="h-11"
               />
             </div>
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="grid gap-2">
                 <Label htmlFor="canastillas_qty" className="text-xs font-bold uppercase">{t('inventory:movements.modal.revision.canastillas')}</Label>
                 <Input

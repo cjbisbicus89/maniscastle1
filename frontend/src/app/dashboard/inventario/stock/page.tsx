@@ -1,12 +1,16 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import PageContainer from '@/components/layout/page-container';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
+import { FilterToggleButton } from '@/components/ui/filter-toggle-button';
 import { StockCurrentTable } from '@/features/inventario/components/StockCurrentTable';
 import { QrScannerDialogButton } from '@/features/inventario/components/QrProductLabel';
-import { IconPlus, IconRefresh } from '@tabler/icons-react';
+import inventoryManagementService from '@/features/inventario/services/inventory-management.service';
+import { realtimeStockService } from '@/features/inventario/services/realtime-stock.service';
+import { IconDownload, IconPlus, IconRefresh, IconSearch, IconX } from '@tabler/icons-react';
+import { toast } from 'sonner';
 import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 
@@ -14,20 +18,113 @@ export default function StockActualPage() {
   const [itemFilter, setItemFilter] = useState('');
   const [warehouseFilter, setWarehouseFilter] = useState('');
   const [onlyPositive, setOnlyPositive] = useState(true);
+  const [showFilters, setShowFilters] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [warehouses, setWarehouses] = useState<Array<{ name: string; warehouse_name?: string }>>([]);
   const qc = useQueryClient();
+
+  const handleRefresh = async (silent = false) => {
+    try {
+      setRefreshing(true);
+      await qc.refetchQueries({ queryKey: ['inventory', 'current-stock'] });
+      if (!silent) toast.success('Stock actualizado en tiempo real');
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  const handleExportCsv = async () => {
+    try {
+      setExporting(true);
+      const res = await realtimeStockService.getCurrentStock({
+        item_code: itemFilter || undefined,
+        warehouse: warehouseFilter || undefined,
+        only_positive: onlyPositive,
+        limit: 1000,
+      });
+      const rows = Array.isArray(res?.data) ? res.data : [];
+      if (rows.length === 0) {
+        toast.info('No hay registros de stock para exportar con los filtros actuales.');
+        return;
+      }
+      const headers = ['Código', 'Bodega', 'Stock Actual', 'Reservado', 'Proyectado', 'UOM', 'Costo Unitario', 'Valor Total'];
+      const csvRows = [
+        headers.join(','),
+        ...rows.map((r) =>
+          [
+            r.item_code,
+            r.warehouse,
+            r.actual_qty ?? 0,
+            r.reserved_qty ?? 0,
+            r.projected_qty ?? 0,
+            r.stock_uom || '',
+            r.valuation_rate ?? 0,
+            r.stock_value ?? 0,
+          ]
+            .map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`)
+            .join(',')
+        ),
+      ];
+      const blob = new Blob(['\uFEFF' + csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `stock-actual-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast.success(`Exportados ${rows.length} registros de stock.`);
+    } catch {
+      toast.error('No se pudo exportar el archivo CSV.');
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  useEffect(() => {
+    inventoryManagementService
+      .getWarehouses()
+      .then((res) => {
+        if (res.success && Array.isArray(res.data)) {
+          setWarehouses(res.data);
+        }
+      })
+      .catch(() => null);
+  }, []);
 
   return (
     <PageContainer
       scrollable={true}
       pageTitle='Stock Actual (Tiempo Real)'
-      pageDescription='Inventario en tiempo real por bodega — se descuenta automáticamente con cada venta confirmada'
       pageHeaderAction={
         <div className='flex flex-wrap items-center gap-2'>
+          <Button
+            type='button'
+            variant='outline'
+            size='sm'
+            disabled={exporting}
+            onClick={handleExportCsv}
+            className='h-9 gap-1.5 bg-white text-xs'
+          >
+            <IconDownload className='h-4 w-4' />
+            {exporting ? 'Exportando...' : 'Exportar CSV'}
+          </Button>
+          <Button
+            type='button'
+            variant='outline'
+            size='sm'
+            disabled={refreshing}
+            onClick={() => handleRefresh(false)}
+            className='h-9 gap-1.5 bg-white text-xs'
+          >
+            <IconRefresh className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
+            {refreshing ? 'Actualizando...' : 'Actualizar'}
+          </Button>
           <QrScannerDialogButton
             onStockUpdated={() => qc.invalidateQueries({ queryKey: ['inventory', 'current-stock'] })}
           />
           <Link href='/dashboard/inventario/productos'>
-            <Button size='sm' className='bg-emerald-600 hover:bg-emerald-700'>
+            <Button size='sm' className='h-9 bg-emerald-700 text-white hover:bg-emerald-800'>
               <IconPlus className='mr-1.5 h-4 w-4' />
               Nuevo Producto / Ingresar Stock
             </Button>
@@ -35,45 +132,104 @@ export default function StockActualPage() {
         </div>
       }
     >
-      <div className='flex flex-wrap items-end gap-3 mb-4 p-4 border rounded-lg bg-muted/20'>
-        <div className='flex-1 min-w-[200px]'>
-          <label className='text-xs text-muted-foreground mb-1 block'>Producto (item_code)</label>
-          <Input
-            placeholder='Ej: ALM-001'
-            value={itemFilter}
-            onChange={(e) => setItemFilter(e.target.value)}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          handleRefresh(true);
+        }}
+        className='mb-4 flex flex-col gap-2.5 rounded-xl border border-emerald-950/10 bg-white p-3 shadow-xs dark:bg-card'
+      >
+        <div className='flex flex-wrap items-center justify-between gap-2'>
+          <div className='flex w-full items-center gap-2 sm:w-auto sm:flex-1'>
+            <div className='relative min-w-0 flex-1 sm:max-w-sm'>
+              <IconSearch className='pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground' />
+              <Input
+                type='search'
+                placeholder='Buscar por código o nombre (ej: ALM-001)...'
+                value={itemFilter}
+                onChange={(e) => setItemFilter(e.target.value)}
+                className='h-9 bg-white pl-9 pr-8 text-xs'
+              />
+              {itemFilter && (
+                <button
+                  type='button'
+                  onClick={() => setItemFilter('')}
+                  aria-label='Limpiar producto'
+                  className='absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground'
+                >
+                  <IconX className='h-3.5 w-3.5' />
+                </button>
+              )}
+            </div>
+
+            <Button
+              type='submit'
+              size='sm'
+              disabled={refreshing}
+              className='h-9 shrink-0 gap-1.5 bg-emerald-700 px-3.5 text-xs font-semibold text-white hover:bg-emerald-800'
+            >
+              <IconSearch className='h-3.5 w-3.5' /> Buscar
+            </Button>
+          </div>
+
+          <FilterToggleButton
+            open={showFilters}
+            onToggle={() => setShowFilters((v) => !v)}
+            hasSearch={Boolean(itemFilter.trim())}
+            activeCount={(warehouseFilter ? 1 : 0) + (!onlyPositive ? 1 : 0)}
+            onClear={() => {
+              setItemFilter('');
+              setWarehouseFilter('');
+              setOnlyPositive(true);
+            }}
           />
         </div>
-        <div className='flex-1 min-w-[200px]'>
-          <label className='text-xs text-muted-foreground mb-1 block'>Bodega</label>
-          <Input
-            placeholder='Ej: Rack A1 - MC'
-            value={warehouseFilter}
-            onChange={(e) => setWarehouseFilter(e.target.value)}
-          />
-        </div>
-        <Button
-          variant={onlyPositive ? 'default' : 'outline'}
-          size='sm'
-          onClick={() => setOnlyPositive((v) => !v)}
-        >
-          {onlyPositive ? '✓ Solo con stock' : 'Mostrar todo'}
-        </Button>
-        <Button
-          variant='outline'
-          size='sm'
-          onClick={() => qc.invalidateQueries({ queryKey: ['inventory', 'current-stock'] })}
-        >
-          <IconRefresh className='h-4 w-4 mr-1' /> Actualizar
-        </Button>
-      </div>
+
+        {showFilters && (
+          <div className='grid grid-cols-1 gap-2.5 border-t border-emerald-950/10 pt-2.5 sm:grid-cols-2 lg:max-w-xl'>
+            <div className='flex flex-col gap-1'>
+              <label className='text-[11px] font-medium text-muted-foreground'>Bodega</label>
+              <select
+                aria-label='Filtrar por bodega'
+                value={warehouseFilter}
+                onChange={(e) => setWarehouseFilter(e.target.value)}
+                className='h-9 w-full rounded-md border border-input bg-white px-2.5 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-emerald-600/20'
+              >
+                <option value=''>Todas las bodegas</option>
+                {warehouses.map((w) => (
+                  <option key={w.name} value={w.name}>
+                    {w.warehouse_name || w.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className='flex flex-col justify-end gap-1'>
+              <label className='text-[11px] font-medium text-muted-foreground'>Disponibilidad</label>
+              <Button
+                type='button'
+                variant={onlyPositive ? 'default' : 'outline'}
+                size='sm'
+                className={
+                  onlyPositive
+                    ? 'h-9 w-full bg-emerald-700 text-xs font-semibold text-white hover:bg-emerald-800'
+                    : 'h-9 w-full bg-white text-xs'
+                }
+                onClick={() => setOnlyPositive((v) => !v)}
+              >
+                {onlyPositive ? '✓ Solo con stock' : 'Mostrar todo (incluye 0)'}
+              </Button>
+            </div>
+          </div>
+        )}
+      </form>
 
       <StockCurrentTable
         filters={{
           item_code: itemFilter || undefined,
           warehouse: warehouseFilter || undefined,
           only_positive: onlyPositive,
-          limit: 200
+          limit: 200,
         }}
       />
     </PageContainer>

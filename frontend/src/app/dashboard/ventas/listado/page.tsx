@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
+import { FilterToggleButton } from '@/components/ui/filter-toggle-button';
+import { TablePagination } from '@/components/ui/table-pagination';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -109,6 +111,7 @@ export default function ListadoVentasPage() {
 
   // Filtros
   const [searchQuery, setSearchQuery] = useState('');
+  const [showFilters, setShowFilters] = useState(false);
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
 
   // Modales
@@ -269,69 +272,143 @@ export default function ListadoVentasPage() {
 
   return (
     <div className='space-y-5 p-6'>
-      <div className='flex flex-col justify-between gap-4 sm:flex-row sm:items-center'>
-        <div>
-          <div className='flex flex-wrap items-center gap-2'>
-            <IconFileText className='h-6 w-6 text-blue-600' />
-            <h1 className='text-2xl font-bold'>Facturas de Ventas</h1>
-            {canCancel && (
-              <Badge
-                variant='outline'
-                className='gap-1 border-emerald-500/40 bg-emerald-500/10 text-xs text-emerald-700'
-              >
-                <IconShieldCheck className='h-3.5 w-3.5' />
-                Anulación habilitada ({activeRole?.name})
-              </Badge>
-            )}
-          </div>
-          <p className='text-sm text-muted-foreground'>
-            Facturación comercial a crédito o pago diferido con seguimiento de vencimientos y cartera.
-          </p>
+      {/* Cabecera ejecutiva blanca */}
+      <div className='flex flex-col justify-between gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3.5 shadow-xs dark:bg-card sm:flex-row sm:items-center'>
+        <div className='flex min-w-0 items-center gap-2.5'>
+          <span className='flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70'>
+            <IconFileText className='h-4 w-4' />
+          </span>
+          <h1 className='truncate text-lg font-bold tracking-tight text-foreground sm:text-xl'>
+            Facturas de Ventas
+          </h1>
         </div>
 
-        <div className='flex flex-wrap gap-2'>
-          <Button onClick={() => loadInvoices(currentPage)} variant='outline' size='sm'>
-            <IconRefresh className='mr-2 h-4 w-4' /> {t('common:refresh')}
+        <div className='flex flex-wrap items-center gap-2'>
+          <Button
+            onClick={() => loadInvoices(currentPage)}
+            variant='outline'
+            size='sm'
+            className='h-9 gap-1.5 whitespace-nowrap border-emerald-950/15 bg-white px-3 text-xs font-medium hover:bg-emerald-50/70'
+          >
+            <IconRefresh className='h-4 w-4' /> {t('common:refresh')}
           </Button>
           {canCreate && (
             <Link href='/dashboard/ventas/listado/nueva'>
-              <Button size='sm'>
-                <IconPlus className='mr-2 h-4 w-4' /> Nueva Factura
+              <Button size='sm' className='h-9 gap-1.5 whitespace-nowrap bg-emerald-700 px-3.5 text-xs font-semibold text-white shadow-xs hover:bg-emerald-800'>
+                <IconPlus className='h-4 w-4' /> Nueva Factura
               </Button>
             </Link>
           )}
         </div>
       </div>
 
-      {/* Búsqueda y filtros */}
-      <div className='flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'>
-        <div className='relative w-full sm:w-80'>
-          <IconSearch className='absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground' />
-          <Input
-            placeholder='Buscar por ID de factura o cliente...'
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className='pl-9'
+      {/* KPIs ejecutivos */}
+      <div className='grid grid-cols-2 gap-3 lg:grid-cols-4'>
+        <div className='flex min-h-[76px] flex-col justify-center rounded-xl border border-emerald-950/10 bg-white px-4 py-3 shadow-xs dark:bg-card'>
+          <p className='truncate text-[11px] font-semibold uppercase tracking-wide text-muted-foreground'>
+            Total Facturas
+          </p>
+          <p className='mt-1 truncate text-2xl font-bold leading-none tabular-nums text-foreground'>{total}</p>
+        </div>
+        <div className='flex min-h-[76px] flex-col justify-center rounded-xl border border-emerald-950/10 bg-white px-4 py-3 shadow-xs dark:bg-card'>
+          <p className='truncate text-[11px] font-semibold uppercase tracking-wide text-emerald-700'>
+            Confirmadas
+          </p>
+          <p className='mt-1 truncate text-2xl font-bold leading-none tabular-nums text-emerald-700'>
+            {invoices.filter((i) => i.docstatus === 1).length}
+          </p>
+        </div>
+        <div className='flex min-h-[76px] flex-col justify-center rounded-xl border border-emerald-950/10 bg-white px-4 py-3 shadow-xs dark:bg-card'>
+          <p className='truncate text-[11px] font-semibold uppercase tracking-wide text-muted-foreground'>
+            Borradores
+          </p>
+          <p className='mt-1 truncate text-2xl font-bold leading-none tabular-nums text-foreground'>
+            {invoices.filter((i) => i.docstatus === 0).length}
+          </p>
+        </div>
+        <div className='flex min-h-[76px] flex-col justify-center rounded-xl border border-emerald-950/10 bg-white px-4 py-3 shadow-xs dark:bg-card'>
+          <p className='truncate text-[11px] font-semibold uppercase tracking-wide text-emerald-700'>
+            Monto Página Actual
+          </p>
+          <p className='mt-1 truncate text-2xl font-bold leading-none tabular-nums text-emerald-700'>
+            $
+            {invoices
+              .filter((i) => i.docstatus !== 2)
+              .reduce((acc, i) => acc + Number(i.grand_total || 0), 0)
+              .toLocaleString('es-CO')}
+          </p>
+        </div>
+      </div>
+
+      {/* Búsqueda y filtros ejecutivos desplegables */}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          setCurrentPage(1);
+        }}
+        className='flex flex-col gap-2.5 rounded-xl border border-emerald-950/10 bg-white p-3 shadow-xs dark:bg-card'
+      >
+        <div className='flex flex-wrap items-center justify-between gap-2'>
+          <div className='flex w-full items-center gap-2 sm:w-auto sm:flex-1'>
+            <div className='relative min-w-0 flex-1 sm:max-w-sm'>
+              <IconSearch className='pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground' />
+              <Input
+                placeholder='Buscar por ID de factura o cliente...'
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className='h-9 bg-white pl-9 pr-8 text-xs'
+              />
+              {searchQuery && (
+                <button
+                  type='button'
+                  onClick={() => setSearchQuery('')}
+                  aria-label='Limpiar búsqueda'
+                  className='absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground'
+                >
+                  <IconX className='h-3.5 w-3.5' />
+                </button>
+              )}
+            </div>
+            <Button
+              type='submit'
+              size='sm'
+              className='h-9 shrink-0 gap-1.5 bg-emerald-700 px-3.5 text-xs font-semibold text-white hover:bg-emerald-800'
+            >
+              <IconSearch className='h-3.5 w-3.5' />
+              Buscar
+            </Button>
+          </div>
+
+          <FilterToggleButton
+            open={showFilters}
+            onToggle={() => setShowFilters((v) => !v)}
+            hasSearch={Boolean(searchQuery.trim())}
+            activeCount={statusFilter !== 'ALL' ? 1 : 0}
+            onClear={() => { setSearchQuery(''); setStatusFilter('ALL'); }}
           />
         </div>
 
-        <div className='flex flex-wrap items-center gap-2'>
-          <span className='text-xs text-muted-foreground'>Estado:</span>
-          <select
-            className='flex h-9 rounded-md border border-input bg-background px-3 py-1 text-sm'
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-          >
-            <option value='ALL'>Todos los estados</option>
-            <option value='Paid'>Pagada</option>
-            <option value='Partly Paid'>Pago Parcial</option>
-            <option value='Unpaid'>Pendiente</option>
-            <option value='Overdue'>Vencida</option>
-            <option value='Draft'>Borrador</option>
-            <option value='Cancelled'>Anulada</option>
-          </select>
-        </div>
-      </div>
+        {showFilters && (
+          <div className='grid grid-cols-1 gap-2.5 border-t border-emerald-950/10 pt-2.5 sm:max-w-xs'>
+            <div className='flex flex-col gap-1'>
+              <span className='text-[11px] font-medium text-muted-foreground'>Estado</span>
+              <select
+                className='flex h-9 w-full rounded-md border border-input bg-white px-2.5 py-1 text-xs font-medium'
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+              >
+                <option value='ALL'>Todos los estados</option>
+                <option value='Paid'>Pagada</option>
+                <option value='Partly Paid'>Pago Parcial</option>
+                <option value='Unpaid'>Pendiente</option>
+                <option value='Overdue'>Vencida</option>
+                <option value='Draft'>Borrador</option>
+                <option value='Cancelled'>Anulada</option>
+              </select>
+            </div>
+          </div>
+        )}
+      </form>
 
       {successMsg && (
         <Alert className='border-emerald-300 bg-emerald-50 text-emerald-900'>
@@ -357,21 +434,23 @@ export default function ListadoVentasPage() {
       )}
 
       {loading ? (
-        <div className='py-8 text-center text-sm text-muted-foreground'>{t('common:loading')}</div>
+        <div className='rounded-xl border border-emerald-950/10 bg-white py-10 text-center text-sm text-muted-foreground'>
+          {t('common:loading')}
+        </div>
       ) : (
         <>
-          <div className='overflow-x-auto rounded-md border'>
+          <div className='overflow-x-auto rounded-xl border border-emerald-950/10 bg-white shadow-xs dark:bg-card'>
             <Table>
-              <TableHeader>
+              <TableHeader className='bg-muted/35'>
                 <TableRow>
-                  <TableHead className='w-[170px]'>ID Factura</TableHead>
-                  <TableHead>Cliente</TableHead>
-                  <TableHead>Fecha</TableHead>
-                  <TableHead>Vencimiento</TableHead>
-                  <TableHead className='text-right'>Total</TableHead>
-                  <TableHead className='text-right'>Pagado</TableHead>
-                  <TableHead>Estado</TableHead>
-                  <TableHead className='text-right'>Acciones</TableHead>
+                  <TableHead className='w-[175px] text-[11px] font-semibold uppercase'>ID Factura</TableHead>
+                  <TableHead className='text-[11px] font-semibold uppercase'>Cliente</TableHead>
+                  <TableHead className='text-[11px] font-semibold uppercase'>Fecha</TableHead>
+                  <TableHead className='text-[11px] font-semibold uppercase'>Vencimiento</TableHead>
+                  <TableHead className='text-right text-[11px] font-semibold uppercase'>Total</TableHead>
+                  <TableHead className='text-right text-[11px] font-semibold uppercase'>Pagado</TableHead>
+                  <TableHead className='text-[11px] font-semibold uppercase'>Estado</TableHead>
+                  <TableHead className='text-right text-[11px] font-semibold uppercase'>Acciones</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -416,7 +495,7 @@ export default function ListadoVentasPage() {
                             <Link
                               href={`/dashboard/ventas/listado/detalle/${encodeURIComponent(invoice.name)}`}
                             >
-                              <Button variant='outline' size='sm' className='h-8 px-2.5'>
+                              <Button variant='outline' size='sm' className='h-8 bg-white px-2.5 text-xs'>
                                 <IconEye className='mr-1 h-3.5 w-3.5' />
                                 Ver
                               </Button>
@@ -425,7 +504,7 @@ export default function ListadoVentasPage() {
                             {canEdit && isDraft && (
                               <Button
                                 size='sm'
-                                className='h-8 px-2.5'
+                                className='h-8 bg-emerald-700 px-2.5 text-xs text-white hover:bg-emerald-800'
                                 onClick={() => setSubmitTarget(invoice)}
                               >
                                 <IconCheck className='mr-1 h-3.5 w-3.5' />
@@ -435,9 +514,9 @@ export default function ListadoVentasPage() {
 
                             {canCancel && isSubmitted && (
                               <Button
-                                variant='destructive'
+                                variant='outline'
                                 size='sm'
-                                className='h-8 px-2.5'
+                                className='h-8 border-red-200 bg-white px-2.5 text-xs text-red-700 hover:bg-red-50'
                                 onClick={() => {
                                   setCancelTarget(invoice);
                                   setCancelPreset(INVOICE_CANCEL_PRESET_REASONS[0]);
@@ -453,9 +532,9 @@ export default function ListadoVentasPage() {
 
                             {canDeleteDraft && isDraft && (
                               <Button
-                                variant='destructive'
+                                variant='outline'
                                 size='sm'
-                                className='h-8 px-2.5'
+                                className='h-8 border-red-200 bg-white px-2.5 text-xs text-red-700 hover:bg-red-50'
                                 onClick={() => setDeleteTarget(invoice)}
                               >
                                 <IconTrash className='mr-1 h-3.5 w-3.5' />
@@ -473,33 +552,14 @@ export default function ListadoVentasPage() {
           </div>
 
           {total > 0 && (
-            <div className='flex flex-col items-center justify-between gap-2 sm:flex-row'>
-              <div className='text-sm text-muted-foreground'>
-                Mostrando {(currentPage - 1) * pageSize + 1} a{' '}
-                {Math.min(currentPage * pageSize, total)} de {total} registros
-              </div>
-              <div className='flex items-center gap-2'>
-                <Button
-                  variant='outline'
-                  size='sm'
-                  onClick={() => handlePageChange(currentPage - 1)}
-                  disabled={currentPage === 1 || loading}
-                >
-                  <IconChevronLeft className='h-4 w-4' />
-                </Button>
-                <span className='text-sm'>
-                  Página {currentPage} de {totalPages}
-                </span>
-                <Button
-                  variant='outline'
-                  size='sm'
-                  onClick={() => handlePageChange(currentPage + 1)}
-                  disabled={currentPage >= totalPages || loading}
-                >
-                  <IconChevronRight className='h-4 w-4' />
-                </Button>
-              </div>
-            </div>
+            <TablePagination
+              page={currentPage}
+              totalPages={totalPages}
+              totalItems={total}
+              pageSize={pageSize}
+              onPageChange={handlePageChange}
+              loading={loading}
+            />
           )}
         </>
       )}
@@ -554,7 +614,7 @@ export default function ListadoVentasPage() {
                 <Label htmlFor='si-cancel-preset'>Motivo principal de anulación *</Label>
                 <select
                   id='si-cancel-preset'
-                  className='flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm'
+                  className='flex h-9 w-full rounded-md border border-input bg-white px-3 py-1 text-sm'
                   value={cancelPreset}
                   onChange={(e) => setCancelPreset(e.target.value)}
                 >

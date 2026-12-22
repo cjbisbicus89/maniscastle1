@@ -89,10 +89,17 @@ const DottedBackgroundPattern = () => {
 };
 
 export function ComprasProduccionBar({ data }: ComprasProduccionBarProps) {
-  const trend = data.length > 1 ? ((data[data.length - 1].compras - data[data.length - 2].compras) / data[data.length - 2].compras) * 100 : 0;
+  const prevCompras = data.length > 1 ? Number(data[data.length - 2]?.compras || 0) : 0;
+  const currCompras = data.length > 1 ? Number(data[data.length - 1]?.compras || 0) : 0;
+  const trend =
+    prevCompras > 0
+      ? ((currCompras - prevCompras) / prevCompras) * 100
+      : currCompras > 0
+        ? 100
+        : 0;
 
   return (
-    <Card>
+    <Card className='rounded-xl border border-emerald-950/10 bg-white shadow-xs dark:bg-card'>
       <CardHeader>
         <CardTitle>
           Compras vs Producción

@@ -251,7 +251,7 @@ export const UserForm: React.FC<UserFormProps> = ({
           <Form form={form} onSubmit={form.handleSubmit(handleSubmit)}>
             <div className="space-y-6">
               <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-                <TabsList className="grid w-full grid-cols-4 bg-amber-100">
+                <TabsList className="grid h-auto w-full grid-cols-2 bg-amber-100 sm:h-9 sm:grid-cols-4">
                   <TabsTrigger value="basic" className="data-[state=active]:bg-green-600 data-[state=active]:text-white">
                     <User className="h-4 w-4 mr-2" />
                     Básico

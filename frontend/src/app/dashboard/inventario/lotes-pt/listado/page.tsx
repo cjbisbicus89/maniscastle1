@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
+import { FilterToggleButton } from '@/components/ui/filter-toggle-button';
+import { TablePagination } from '@/components/ui/table-pagination';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -144,6 +146,7 @@ export default function LotesPTListadoPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [fefoFilter, setFefoFilter] = useState<string>('ALL');
   const [availabilityFilter, setAvailabilityFilter] = useState<string>('ALL');
+  const [showFilters, setShowFilters] = useState(false);
 
   // Toggle Cuarentena / Activar
   const [togglingId, setTogglingId] = useState<string | null>(null);
@@ -344,134 +347,148 @@ export default function LotesPTListadoPage() {
 
   return (
     <div className='space-y-5 p-6'>
-      {/* Cabecera */}
-      <div className='flex flex-col justify-between gap-4 sm:flex-row sm:items-center'>
-        <div>
-          <div className='flex flex-wrap items-center gap-2'>
-            <IconBox className='h-6 w-6 text-purple-600' />
-            <h1 className='text-2xl font-bold'>Lotes de Producto Terminado</h1>
-            {canDelete && (
-              <Badge
-                variant='outline'
-                className='gap-1 border-emerald-500/40 bg-emerald-500/10 text-xs text-emerald-700'
-              >
-                <IconShieldCheck className='h-3.5 w-3.5' />
-                Gestión protegida ({activeRole?.name})
-              </Badge>
-            )}
-          </div>
-          <p className='text-sm text-muted-foreground'>
-            Control de lotes, fechas de vencimiento FEFO, cuarentena y stock trazable (ERPNext Batch)
-          </p>
+      {/* Cabecera ejecutiva blanca */}
+      <div className='flex flex-col justify-between gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3.5 shadow-xs dark:bg-card sm:flex-row sm:items-center'>
+        <div className='flex min-w-0 items-center gap-2.5'>
+          <span className='flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70'>
+            <IconBox className='h-4 w-4' />
+          </span>
+          <h1 className='truncate text-lg font-bold tracking-tight text-foreground sm:text-xl'>
+            Lotes de Producto Terminado
+          </h1>
         </div>
 
-        <div className='flex flex-wrap gap-2'>
+        <div className='flex flex-wrap items-center gap-2'>
           <QrScannerDialogButton
             onStockUpdated={() => {
               qc.invalidateQueries({ queryKey: ['inventory', 'current-stock'] });
               loadBatches(currentPage);
             }}
           />
-          <Button onClick={() => loadBatches(currentPage)} variant='outline' size='sm' disabled={loading}>
-            <IconRefresh className='mr-2 h-4 w-4' /> Actualizar
+          <Button
+            onClick={() => loadBatches(currentPage)}
+            variant='outline'
+            size='sm'
+            disabled={loading}
+            className='h-9 gap-1.5 whitespace-nowrap border-emerald-950/15 bg-white px-3 text-xs font-medium hover:bg-emerald-50/70'
+          >
+            <IconRefresh className='h-4 w-4' /> Actualizar
           </Button>
           {canCreate && (
             <Link href='/dashboard/inventario/lotes-pt/nuevo'>
-              <Button size='sm' className='bg-emerald-600 hover:bg-emerald-700'>
-                <IconPlus className='mr-2 h-4 w-4' /> Nuevo Lote PT
+              <Button size='sm' className='h-9 gap-1.5 whitespace-nowrap bg-emerald-700 px-3.5 text-xs font-semibold text-white shadow-xs hover:bg-emerald-800'>
+                <IconPlus className='h-4 w-4' /> Nuevo Lote PT
               </Button>
             </Link>
           )}
         </div>
       </div>
 
-      {/* KPIs FEFO */}
+            {/* KPIs FEFO compactos */}
       <div className='grid grid-cols-2 gap-3 lg:grid-cols-4'>
-        <Card>
-          <CardHeader className='flex flex-row items-center justify-between pb-1.5'>
-            <CardTitle className='text-xs font-medium text-muted-foreground'>Total Lotes</CardTitle>
-            <IconBox className='h-4 w-4 text-purple-600' />
-          </CardHeader>
-          <CardContent>
-            <div className='text-2xl font-bold'>{stats.total}</div>
-            <p className='text-[11px] text-muted-foreground'>Registrados en ERPNext</p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className='flex flex-row items-center justify-between pb-1.5'>
-            <CardTitle className='text-xs font-medium text-muted-foreground'>Vigentes</CardTitle>
-            <IconCheck className='h-4 w-4 text-emerald-600' />
-          </CardHeader>
-          <CardContent>
-            <div className='text-2xl font-bold text-emerald-700'>{stats.valid}</div>
-            <p className='text-[11px] text-muted-foreground'>Listos para despacho y venta</p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className='flex flex-row items-center justify-between pb-1.5'>
-            <CardTitle className='text-xs font-medium text-muted-foreground'>Alerta FEFO</CardTitle>
-            <IconClock className='h-4 w-4 text-amber-600' />
-          </CardHeader>
-          <CardContent>
-            <div className='text-2xl font-bold text-amber-700'>{stats.alertFefo}</div>
-            <p className='text-[11px] text-muted-foreground'>Próximos ≤30 días o vencidos</p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className='flex flex-row items-center justify-between pb-1.5'>
-            <CardTitle className='text-xs font-medium text-muted-foreground'>En Cuarentena</CardTitle>
-            <IconBan className='h-4 w-4 text-red-600' />
-          </CardHeader>
-          <CardContent>
-            <div className='text-2xl font-bold text-red-700'>{stats.quarantine}</div>
-            <p className='text-[11px] text-muted-foreground'>Bloqueados para consumo</p>
-          </CardContent>
-        </Card>
+        <div className='flex min-h-[76px] flex-col justify-center rounded-xl border border-emerald-950/10 bg-white px-4 py-3 shadow-xs dark:bg-card'>
+          <p className='truncate text-[11px] font-semibold uppercase tracking-wide text-muted-foreground'>Total Lotes</p>
+          <p className='mt-1 truncate text-2xl font-bold leading-none tabular-nums text-foreground'>{stats.total}</p>
+        </div>
+        <div className='flex min-h-[76px] flex-col justify-center rounded-xl border border-emerald-200/80 bg-white px-4 py-3 shadow-xs dark:bg-card'>
+          <p className='truncate text-[11px] font-semibold uppercase tracking-wide text-emerald-700'>Vigentes</p>
+          <p className='mt-1 truncate text-2xl font-bold leading-none tabular-nums text-emerald-700'>{stats.valid}</p>
+        </div>
+        <div className='flex min-h-[76px] flex-col justify-center rounded-xl border border-amber-200/80 bg-white px-4 py-3 shadow-xs dark:bg-card'>
+          <p className='truncate text-[11px] font-semibold uppercase tracking-wide text-amber-700'>Alerta FEFO (≤30d)</p>
+          <p className='mt-1 truncate text-2xl font-bold leading-none tabular-nums text-amber-700'>{stats.alertFefo}</p>
+        </div>
+        <div className='flex min-h-[76px] flex-col justify-center rounded-xl border border-rose-200/80 bg-white px-4 py-3 shadow-xs dark:bg-card'>
+          <p className='truncate text-[11px] font-semibold uppercase tracking-wide text-rose-700'>En Cuarentena</p>
+          <p className='mt-1 truncate text-2xl font-bold leading-none tabular-nums text-rose-700'>{stats.quarantine}</p>
+        </div>
       </div>
 
-      {/* Búsqueda y filtros FEFO */}
-      <div className='flex flex-col gap-3 rounded-lg border bg-muted/20 p-3 sm:flex-row sm:items-center sm:justify-between'>
-        <div className='relative w-full sm:w-80'>
-          <IconSearch className='absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground' />
-          <Input
-            placeholder='Buscar por lote o producto...'
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className='bg-background pl-9'
+      {/* Búsqueda y filtros FEFO desplegables */}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          setCurrentPage(1);
+        }}
+        className='flex flex-col gap-2.5 rounded-xl border border-emerald-950/10 bg-white p-3 shadow-xs dark:bg-card'
+      >
+        <div className='flex flex-wrap items-center justify-between gap-2'>
+          <div className='flex w-full items-center gap-2 sm:w-auto sm:flex-1'>
+            <div className='relative min-w-0 flex-1 sm:max-w-sm'>
+              <IconSearch className='pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground' />
+              <Input
+                placeholder='Buscar por lote o producto...'
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className='h-9 bg-white pl-9 pr-8 text-xs'
+              />
+              {searchQuery && (
+                <button
+                  type='button'
+                  onClick={() => setSearchQuery('')}
+                  aria-label='Limpiar búsqueda'
+                  className='absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground'
+                >
+                  <IconX className='h-3.5 w-3.5' />
+                </button>
+              )}
+            </div>
+            <Button
+              type='submit'
+              size='sm'
+              className='h-9 shrink-0 gap-1.5 bg-emerald-700 px-3.5 text-xs font-semibold text-white hover:bg-emerald-800'
+            >
+              <IconSearch className='h-3.5 w-3.5' />
+              Buscar
+            </Button>
+          </div>
+
+          <FilterToggleButton
+            open={showFilters}
+            onToggle={() => setShowFilters((v) => !v)}
+            hasSearch={Boolean(searchQuery.trim())}
+            activeCount={(fefoFilter !== 'ALL' ? 1 : 0) + (availabilityFilter !== 'ALL' ? 1 : 0)}
+            onClear={() => {
+              setFefoFilter('ALL');
+              setAvailabilityFilter('ALL');
+            }}
           />
         </div>
 
-        <div className='flex flex-wrap items-center gap-2'>
-          <span className='text-xs font-medium text-muted-foreground'>FEFO:</span>
-          <Select value={fefoFilter} onValueChange={setFefoFilter}>
-            <SelectTrigger className='h-9 w-[170px] bg-background'>
-              <SelectValue placeholder='FEFO' />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value='ALL'>Todos</SelectItem>
-              <SelectItem value='EXPIRED'>Vencidos</SelectItem>
-              <SelectItem value='EXPIRING_SOON'>Próximos (≤30 días)</SelectItem>
-              <SelectItem value='VALID'>Vigentes</SelectItem>
-              <SelectItem value='NO_DATE'>Sin fecha</SelectItem>
-            </SelectContent>
-          </Select>
+        {showFilters && (
+          <div className='grid grid-cols-1 gap-2.5 border-t border-emerald-950/10 pt-2.5 sm:grid-cols-2 lg:max-w-xl'>
+            <div className='flex flex-col gap-1'>
+              <span className='text-[11px] font-medium text-muted-foreground'>FEFO</span>
+              <Select value={fefoFilter} onValueChange={setFefoFilter}>
+                <SelectTrigger className='h-9 w-full bg-white text-xs'>
+                  <SelectValue placeholder='FEFO' />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value='ALL'>Todos</SelectItem>
+                  <SelectItem value='EXPIRED'>Vencidos</SelectItem>
+                  <SelectItem value='EXPIRING_SOON'>Próximos (≤30 días)</SelectItem>
+                  <SelectItem value='VALID'>Vigentes</SelectItem>
+                  <SelectItem value='NO_DATE'>Sin fecha</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
 
-          <span className='ml-1 text-xs font-medium text-muted-foreground'>Estado:</span>
-          <Select value={availabilityFilter} onValueChange={setAvailabilityFilter}>
-            <SelectTrigger className='h-9 w-[175px] bg-background'>
-              <SelectValue placeholder='Estado' />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value='ALL'>Todos</SelectItem>
-              <SelectItem value='ACTIVE'>Activos</SelectItem>
-              <SelectItem value='DISABLED'>Cuarentena / Inactivos</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-      </div>
+            <div className='flex flex-col gap-1'>
+              <span className='text-[11px] font-medium text-muted-foreground'>Estado</span>
+              <Select value={availabilityFilter} onValueChange={setAvailabilityFilter}>
+                <SelectTrigger className='h-9 w-full bg-white text-xs'>
+                  <SelectValue placeholder='Estado' />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value='ALL'>Todos</SelectItem>
+                  <SelectItem value='ACTIVE'>Activos</SelectItem>
+                  <SelectItem value='DISABLED'>Cuarentena / Inactivos</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+        )}
+      </form>
 
       {successMsg && (
         <Alert className='border-emerald-300 bg-emerald-50 text-emerald-900'>
@@ -671,33 +688,14 @@ export default function LotesPTListadoPage() {
           </div>
 
           {total > pageSize && (
-            <div className='flex flex-col items-center justify-between gap-2 sm:flex-row'>
-              <div className='text-sm text-muted-foreground'>
-                Mostrando {(currentPage - 1) * pageSize + 1} a{' '}
-                {Math.min(currentPage * pageSize, total)} de {total} registros
-              </div>
-              <div className='flex items-center gap-2'>
-                <Button
-                  variant='outline'
-                  size='sm'
-                  onClick={() => handlePageChange(currentPage - 1)}
-                  disabled={currentPage === 1 || loading}
-                >
-                  <IconChevronLeft className='h-4 w-4' />
-                </Button>
-                <span className='text-sm'>
-                  Página {currentPage} de {totalPages}
-                </span>
-                <Button
-                  variant='outline'
-                  size='sm'
-                  onClick={() => handlePageChange(currentPage + 1)}
-                  disabled={currentPage >= totalPages || loading}
-                >
-                  <IconChevronRight className='h-4 w-4' />
-                </Button>
-              </div>
-            </div>
+            <TablePagination
+              page={currentPage}
+              totalPages={totalPages}
+              totalItems={total}
+              pageSize={pageSize}
+              onPageChange={handlePageChange}
+              loading={loading}
+            />
           )}
         </>
       )}

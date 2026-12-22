@@ -76,245 +76,284 @@ export default function OrdenesNuevaPage() {
 
   return (
     <PageContainer scrollable>
-      <div className="max-w-6xl mx-auto space-y-4">
-
-        {/* Navegación */}
-        <div className="flex items-center gap-2">
-          <Link href="/dashboard/produccion/ordenes/listado">
-            <Button variant="ghost" size="sm" className="min-h-[44px]">
-              <IconArrowLeft className="mr-2 h-4 w-4" />
-              {t('common:back')}
-            </Button>
-          </Link>
+      <div className="w-full min-w-0 space-y-4">
+        {/* Cabecera ejecutiva blanca */}
+        <div className="flex flex-col gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3 shadow-xs dark:bg-card sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            <Link href="/dashboard/produccion/ordenes/listado">
+              <Button variant="outline" size="sm" className="h-9 gap-1.5 whitespace-nowrap bg-white">
+                <IconArrowLeft className="h-4 w-4" />
+                {t('common:back')}
+              </Button>
+            </Link>
+            <h1 className="text-base font-bold tracking-tight text-foreground sm:text-lg">
+              Nueva Orden de Fabricación
+            </h1>
+          </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <Card className="rounded-xl border border-emerald-950/10 bg-white shadow-xs dark:bg-card">
+          <CardContent className="p-5 sm:p-6">
+            <form onSubmit={handleSubmit} className="space-y-6">
+              {error && (
+                <Alert variant="destructive">
+                  <AlertDescription>{error}</AlertDescription>
+                </Alert>
+              )}
 
-          {error && (
-            <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>
-          )}
-
-          {/* Dos secciones lado a lado */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-
-            {/* Card izquierda — Sección Principal */}
-            <Card>
-              <CardHeader className="pb-3">
-                <CardTitle className="text-base">{t('production:work_order.new_title')}</CardTitle>
-              </CardHeader>
-              <Separator />
-              <CardContent className="p-4 sm:p-5 lg:p-6 space-y-4">
-                {/* campo principal ocupa 100% de su card */}
-                <div className="space-y-2">
-                  <Label htmlFor="production_item">{t('production:work_order.production_item')} <span className="text-destructive">*</span></Label>
-                  <RelatedSelect
-                    value={formData.production_item}
-                    onChange={(value) => setFormData({ ...formData, production_item: value })}
-                    entityType="item"
-                    placeholder={t('production:work_order.production_item')}
-                    required
-                    className="w-full"
-                  />
+              {/* Sección 1: Datos Generales */}
+              <div className="space-y-4">
+                <div className="border-b border-emerald-950/10 pb-2.5">
+                  <h2 className="text-sm font-semibold text-foreground">
+                    Datos de la Orden de Trabajo
+                  </h2>
                 </div>
-                {/* dos campos iguales dentro de la card */}
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="bom_no">{t('production:work_order.bom_no')}</Label>
+
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                  <div>
                     <RelatedSelect
+                      label={`${t('production:work_order.production_item')} *`}
+                      value={formData.production_item}
+                      onChange={(value) => setFormData({ ...formData, production_item: value })}
+                      entityType="item"
+                      placeholder="Seleccionar producto terminado..."
+                      required
+                      className="h-9 w-full bg-white"
+                    />
+                  </div>
+                  <div>
+                    <RelatedSelect
+                      label="Receta (BOM)"
                       value={formData.bom_no}
                       onChange={(value) => setFormData({ ...formData, bom_no: value })}
                       entityType="bom"
-                      placeholder={t('production:work_order.bom_no')}
-                      className="w-full"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="qty">{t('production:work_order.qty')} <span className="text-destructive">*</span></Label>
-                    <NumberInput
-                      id="qty"
-                      value={formData.qty}
-                      onChange={(value) => setFormData({ ...formData, qty: value })}
-                      decimals={0}
-                      className="min-h-[44px]"
-                      required
+                      placeholder="Seleccionar receta activa..."
+                      className="h-9 w-full bg-white"
                     />
                   </div>
                 </div>
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="qty_to_manufacture">{t('production:work_order.qty_to_manufacture')}</Label>
+
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                  <div>
+                    <Label htmlFor="qty" className="mb-1.5 block text-xs font-semibold text-foreground">
+                      Cantidad a Fabricar <span className="text-destructive">*</span>
+                    </Label>
                     <NumberInput
-                      id="qty_to_manufacture"
-                      value={formData.qty_to_manufacture || 0}
-                      onChange={(value) => setFormData({ ...formData, qty_to_manufacture: value })}
+                      id="qty"
+                      value={formData.qty}
+                      onChange={(value) =>
+                        setFormData({
+                          ...formData,
+                          qty: value,
+                          qty_to_manufacture: value,
+                        })
+                      }
                       decimals={0}
-                      className="min-h-[44px]"
+                      className="h-9 bg-white"
+                      required
                     />
                   </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="planned_start_date">{t('production:work_order.planned_start_date')} <span className="text-destructive">*</span></Label>
+                  <div>
+                    <Label
+                      htmlFor="planned_start_date"
+                      className="mb-1.5 block text-xs font-semibold text-foreground"
+                    >
+                      Fecha Inicio Planificada <span className="text-destructive">*</span>
+                    </Label>
                     <Input
                       id="planned_start_date"
                       type="date"
                       value={formData.planned_start_date}
-                      onChange={(e) => setFormData({ ...formData, planned_start_date: e.target.value })}
-                      className="min-h-[44px]"
+                      onChange={(e) =>
+                        setFormData({ ...formData, planned_start_date: e.target.value })
+                      }
+                      className="h-9 bg-white"
                       required
                     />
                   </div>
-                </div>
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="status">{t('common:status')}</Label>
-                    <Select value={formData.status || ''} onValueChange={(value) => setFormData({ ...formData, status: value as any || undefined })}>
-                      <SelectTrigger id="status" className="min-h-[44px]">
-                        <SelectValue placeholder={t('common:select_status')} />
+                  <div>
+                    <Label htmlFor="status" className="mb-1.5 block text-xs font-semibold text-foreground">
+                      Estado
+                    </Label>
+                    <Select
+                      value={formData.status || ''}
+                      onValueChange={(value) =>
+                        setFormData({ ...formData, status: (value as any) || undefined })
+                      }
+                    >
+                      <SelectTrigger id="status" className="h-9 w-full bg-white">
+                        <SelectValue placeholder="Seleccionar estado..." />
                       </SelectTrigger>
                       <SelectContent className="max-h-[300px] overflow-y-auto">
-                        <SelectItem value="Draft">Draft</SelectItem>
-                        <SelectItem value="Not Started">Not Started</SelectItem>
-                        <SelectItem value="In Progress">In Progress</SelectItem>
-                        <SelectItem value="Completed">Completed</SelectItem>
-                        <SelectItem value="Stopped">Stopped</SelectItem>
-                        <SelectItem value="Cancelled">Cancelled</SelectItem>
+                        <SelectItem value="Draft">Borrador</SelectItem>
+                        <SelectItem value="Not Started">No Iniciada</SelectItem>
+                        <SelectItem value="In Progress">En Proceso</SelectItem>
+                        <SelectItem value="Completed">Completada</SelectItem>
+                        <SelectItem value="Stopped">Detenida</SelectItem>
+                        <SelectItem value="Cancelled">Cancelada</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="wip_warehouse">{t('production:work_order.wip_warehouse')}</Label>
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                  <div>
                     <RelatedSelect
+                      label="Almacén en Proceso (WIP)"
                       value={formData.wip_warehouse || ''}
                       onChange={(value) => setFormData({ ...formData, wip_warehouse: value })}
                       entityType="warehouse"
-                      placeholder={t('production:work_order.wip_warehouse')}
-                      className="w-full"
+                      placeholder="Seleccionar almacén WIP..."
+                      className="h-9 w-full bg-white"
+                    />
+                  </div>
+                  <div>
+                    <RelatedSelect
+                      label="Almacén Producto Terminado (PT)"
+                      value={formData.fg_warehouse || ''}
+                      onChange={(value) => setFormData({ ...formData, fg_warehouse: value })}
+                      entityType="warehouse"
+                      placeholder="Seleccionar almacén PT..."
+                      className="h-9 w-full bg-white"
                     />
                   </div>
                 </div>
-                <div className="space-y-2">
-                  <Label htmlFor="fg_warehouse">{t('production:work_order.fg_warehouse')}</Label>
-                  <RelatedSelect
-                    value={formData.fg_warehouse || ''}
-                    onChange={(value) => setFormData({ ...formData, fg_warehouse: value })}
-                    entityType="warehouse"
-                    placeholder={t('production:work_order.fg_warehouse')}
-                    className="w-full"
-                  />
-                </div>
-              </CardContent>
-            </Card>
+              </div>
 
-            {/* Card derecha — Sección Secundaria (Operaciones) */}
-            <Card>
-              <CardHeader className="pb-3">
-                <CardTitle className="text-base">{t('production:work_order.operations')}</CardTitle>
-              </CardHeader>
-              <Separator />
-              <CardContent className="p-4 sm:p-5 lg:p-6 space-y-4">
-                {/* Header de la sección con botón Agregar */}
-                <div className="flex justify-between items-center">
-                  <Button type="button" onClick={addOperation} size="sm" className="min-h-[44px]">
-                    <IconPlus className="mr-2 h-4 w-4" /> {t('common:add')}
+              {/* Sección 2: Operaciones */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between border-b border-emerald-950/10 pb-2.5">
+                  <div>
+                    <h2 className="text-sm font-semibold text-foreground">
+                      {t('production:work_order.operations')}
+                    </h2>
+                  </div>
+                  <Button
+                    type="button"
+                    onClick={addOperation}
+                    size="sm"
+                    className="h-8 gap-1.5 bg-emerald-700 px-3 text-xs text-white hover:bg-emerald-800"
+                  >
+                    <IconPlus className="h-3.5 w-3.5" /> Agregar Operación
                   </Button>
                 </div>
 
-                {/* Items — Card por cada item */}
-                <div className="space-y-4">
-                  {formData.operations.map((op, index) => (
-                    <Card key={index} className="border border-border">
-                      <CardContent className="p-4 sm:p-5">
-                        {/* Cabecera del Item con botón eliminar */}
-                        <div className="flex justify-between items-center mb-4">
-                          <span className="text-sm font-semibold text-muted-foreground">
-                            {t('production:work_order.operation')} {index + 1}
+                {formData.operations.length > 0 && (
+                  <div className="space-y-3">
+                    {formData.operations.map((op, index) => (
+                      <div
+                        key={index}
+                        className="rounded-xl border border-emerald-950/10 bg-slate-50/40 p-4"
+                      >
+                        <div className="mb-3 flex items-center justify-between">
+                          <span className="text-xs font-semibold uppercase tracking-wide text-emerald-700">
+                            Operación {index + 1}
                           </span>
                           <Button
                             type="button"
                             onClick={() => removeOperation(index)}
                             variant="ghost"
                             size="sm"
-                            className="min-h-[44px] text-destructive hover:bg-destructive/10"
+                            className="h-7 px-2 text-destructive hover:bg-destructive/10"
                           >
-                            <IconTrash className="h-4 w-4" />
+                            <IconTrash className="h-3.5 w-3.5" />
                           </Button>
                         </div>
 
-                        {/* Fila 1 Lógica: Identificación (operation + workstation) */}
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
-                          <div className="sm:col-span-2 lg:col-span-2 space-y-2">
-                            <Label htmlFor={`operation-${index}`}>{t('production:work_order.operation')} <span className="text-destructive">*</span></Label>
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                          <div>
                             <RelatedSelect
+                              label="Operación *"
                               value={op.operation || ''}
                               onChange={(value) => updateOperation(index, 'operation', value)}
                               entityType="operation"
-                              placeholder={t('production:work_order.operation')}
+                              placeholder="Seleccionar operación..."
                               required
-                              className="w-full"
+                              className="h-9 w-full bg-white"
                             />
                           </div>
-                          <div className="sm:col-span-2 lg:col-span-2 space-y-2">
-                            <Label htmlFor={`workstation-${index}`}>{t('production:work_order.workstation')} <span className="text-destructive">*</span></Label>
+                          <div>
                             <RelatedSelect
+                              label="Estación de Trabajo *"
                               value={op.workstation || ''}
                               onChange={(value) => updateOperation(index, 'workstation', value)}
                               entityType="workstation"
-                              placeholder={t('production:work_order.workstation')}
+                              placeholder="Seleccionar estación..."
                               required
-                              className="w-full"
+                              className="h-9 w-full bg-white"
                             />
                           </div>
-                        </div>
-
-                        {/* Fila 2 Lógica: Estado y Tiempo */}
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                          <div className="space-y-2">
-                            <Label htmlFor={`op-status-${index}`}>{t('common:status')}</Label>
-                            <Select value={op.status || ''} onValueChange={(value) => updateOperation(index, 'status', value as any || undefined)}>
-                              <SelectTrigger id={`op-status-${index}`} className="min-h-[44px]">
-                                <SelectValue placeholder={t('common:select_status')} />
+                          <div>
+                            <Label
+                              htmlFor={`op-status-${index}`}
+                              className="mb-1.5 block text-xs font-semibold text-foreground"
+                            >
+                              Estado
+                            </Label>
+                            <Select
+                              value={op.status || ''}
+                              onValueChange={(value) =>
+                                updateOperation(index, 'status', (value as any) || undefined)
+                              }
+                            >
+                              <SelectTrigger id={`op-status-${index}`} className="h-9 w-full bg-white">
+                                <SelectValue placeholder="Seleccionar estado..." />
                               </SelectTrigger>
                               <SelectContent className="max-h-[300px] overflow-y-auto">
-                                <SelectItem value="Pending">Pending</SelectItem>
-                                <SelectItem value="In Progress">In Progress</SelectItem>
-                                <SelectItem value="Completed">Completed</SelectItem>
-                                <SelectItem value="Cancelled">Cancelled</SelectItem>
+                                <SelectItem value="Pending">Pendiente</SelectItem>
+                                <SelectItem value="In Progress">En Proceso</SelectItem>
+                                <SelectItem value="Completed">Completada</SelectItem>
+                                <SelectItem value="Cancelled">Cancelada</SelectItem>
                               </SelectContent>
                             </Select>
                           </div>
-                          <div className="space-y-2">
-                            <Label htmlFor={`time_in_mins-${index}`}>{t('production:work_order.time_in_mins')}</Label>
+                          <div>
+                            <Label
+                              htmlFor={`time_in_mins-${index}`}
+                              className="mb-1.5 block text-xs font-semibold text-foreground"
+                            >
+                              Tiempo (min)
+                            </Label>
                             <NumberInput
                               id={`time_in_mins-${index}`}
                               value={op.time_in_mins || 0}
                               onChange={(value) => updateOperation(index, 'time_in_mins', value)}
                               decimals={0}
-                              className="min-h-[44px]"
+                              className="h-9 bg-white"
                             />
                           </div>
                         </div>
-                      </CardContent>
-                    </Card>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
 
-          </div>
-
-          {/* Botones SIEMPRE al final, fuera de las cards */}
-          <div className="flex justify-end gap-4">
-            <Link href="/dashboard/produccion/ordenes/listado">
-              <Button type="button" variant="outline" className="min-h-[44px]">
-                {t('common:cancel')}
-              </Button>
-            </Link>
-            <Button type="submit" disabled={loading} className="min-h-[44px]">
-              {loading ? t('common:loading') : t('common:save')}
-            </Button>
-          </div>
-
-        </form>
-
+              {/* Botones al pie del formulario */}
+              <div className="flex items-center justify-end gap-2.5 border-t border-emerald-950/10 pt-4">
+                <Link href="/dashboard/produccion/ordenes/listado">
+                  <Button type="button" variant="outline" size="sm" className="h-9 bg-white px-4">
+                    {t('common:cancel')}
+                  </Button>
+                </Link>
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={loading}
+                  className="h-9 gap-1.5 bg-emerald-700 px-5 text-white hover:bg-emerald-800"
+                >
+                  {loading ? (
+                    <>
+                      <IconLoader className="h-4 w-4 animate-spin" /> {t('common:loading')}
+                    </>
+                  ) : (
+                    t('common:save')
+                  )}
+                </Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
       </div>
     </PageContainer>
   );

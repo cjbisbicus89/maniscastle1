@@ -65,12 +65,11 @@ export default async function VentasHubPage() {
     <PageContainer
       scrollable={true}
       pageTitle='Ventas y Punto de Venta (Proceso 4)'
-      pageDescription='Gestión comercial de ventas POS al contado, facturas a crédito y seguimiento de recaudos'
       pageHeaderAction={
         <div className='flex flex-wrap items-center gap-2'>
           <Link
             href='/dashboard/ventas/listado/nueva'
-            className={cn(buttonVariants({ variant: 'outline' }), 'text-xs md:text-sm')}
+            className={cn(buttonVariants({ variant: 'outline' }), 'bg-white text-xs md:text-sm')}
           >
             <IconFileInvoice className='mr-1.5 h-4 w-4' /> Nueva Factura
           </Link>
@@ -83,11 +82,13 @@ export default async function VentasHubPage() {
         </div>
       }
     >
-      <div className='space-y-8'>
+      <div className='space-y-6'>
         <section className='space-y-3'>
           <div className='flex items-center justify-between'>
-            <h2 className='text-base font-semibold'>Canales de Venta y Facturación</h2>
-            <Badge variant='outline' className='text-xs'>
+            <h2 className='text-base font-semibold text-slate-900'>
+              Canales de Venta y Facturación
+            </h2>
+            <Badge variant='outline' className='border-emerald-950/10 bg-white text-xs text-slate-600'>
               ERPNext Selling
             </Badge>
           </div>
@@ -97,26 +98,25 @@ export default async function VentasHubPage() {
               return (
                 <Card
                   key={mod.href}
-                  className='flex flex-col justify-between transition hover:border-emerald-500/40 hover:shadow-md'
+                  className='flex flex-col justify-between rounded-xl border border-emerald-950/10 bg-white shadow-xs transition hover:border-emerald-500/40 hover:shadow-md'
                 >
-                  <CardHeader className='space-y-2 pb-3'>
+                  <CardHeader className='space-y-2.5 pb-3'>
                     <div className='flex items-center justify-between'>
                       <Icon className={cn('h-5 w-5', mod.color)} />
                       <Badge variant='secondary' className='text-[11px]'>
                         {mod.step}
                       </Badge>
                     </div>
-                    <CardTitle className='text-base'>{mod.title}</CardTitle>
-                    <CardDescription className='text-xs leading-relaxed'>
-                      {mod.description}
-                    </CardDescription>
+                    <CardTitle className='text-base font-semibold text-slate-900'>
+                      {mod.title}
+                    </CardTitle>
                   </CardHeader>
                   <CardContent className='pt-0'>
                     <Link
                       href={mod.href}
                       className={cn(
                         buttonVariants({ variant: 'outline', size: 'sm' }),
-                        'w-full justify-between'
+                        'w-full justify-between border-slate-200 bg-white text-slate-700 hover:bg-emerald-50 hover:text-emerald-800'
                       )}
                     >
                       <span>Abrir módulo</span>
@@ -130,23 +130,28 @@ export default async function VentasHubPage() {
         </section>
 
         <section className='space-y-3'>
-          <h2 className='text-base font-semibold'>Soporte Comercial y Abastecimiento</h2>
+          <h2 className='text-base font-semibold text-slate-900'>
+            Soporte Comercial y Abastecimiento
+          </h2>
           <div className='grid grid-cols-1 gap-4 md:grid-cols-2'>
             {commercialSupportLinks.map((item) => {
               const Icon = item.icon;
               return (
-                <Card key={item.href} className='transition hover:shadow-sm'>
-                  <CardHeader className='flex flex-row items-center justify-between gap-4 pb-3'>
-                    <div className='space-y-1'>
-                      <CardTitle className='flex items-center gap-2 text-sm font-semibold'>
-                        <Icon className='h-4 w-4 text-emerald-600' />
-                        {item.title}
-                      </CardTitle>
-                      <CardDescription className='text-xs'>{item.description}</CardDescription>
-                    </div>
+                <Card
+                  key={item.href}
+                  className='rounded-xl border border-emerald-950/10 bg-white shadow-xs transition hover:border-emerald-500/40 hover:shadow-sm'
+                >
+                  <CardHeader className='flex flex-row items-center justify-between gap-4 py-4'>
+                    <CardTitle className='flex items-center gap-2 text-sm font-semibold text-slate-900'>
+                      <Icon className='h-4 w-4 text-emerald-600' />
+                      {item.title}
+                    </CardTitle>
                     <Link
                       href={item.href}
-                      className={cn(buttonVariants({ variant: 'outline', size: 'sm' }))}
+                      className={cn(
+                        buttonVariants({ variant: 'outline', size: 'sm' }),
+                        'border-slate-200 bg-white text-xs text-slate-700 hover:bg-emerald-50 hover:text-emerald-800'
+                      )}
                     >
                       Abrir
                     </Link>

@@ -212,7 +212,22 @@ export class UserManagementService {
       }
     }
 
-    // 2. Revisar caché en memoria para consultas externas
+    // 2. Evitar consultas externas a dominios de prueba o internos (evita 404 en consola)
+    const emailDomain = cleanEmail.split('@')[1] || '';
+    if (
+      !emailDomain ||
+      emailDomain === 'localhost' ||
+      emailDomain === 'example.com' ||
+      emailDomain === 'example.org' ||
+      emailDomain === 'example.net' ||
+      emailDomain.endsWith('.local') ||
+      emailDomain.endsWith('.test') ||
+      emailDomain.endsWith('.invalid')
+    ) {
+      return { found: false, url: null, source: 'none' };
+    }
+
+    // 3. Revisar caché en memoria para consultas externas
     const cached = this.avatarCache.get(cleanEmail);
     if (cached && cached.expiresAt > Date.now()) {
       return cached.result;

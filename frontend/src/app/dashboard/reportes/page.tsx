@@ -204,28 +204,48 @@ export default function CentroReportesPage() {
   const loadMetrics = useCallback(async () => {
     setLoading(true);
     try {
-      const [poRes, prRes, qiRes, supRes, woRes, batchRes, siRes] =
+      const q = (fields: string[], filters?: Array<[string, string, unknown]>) => {
+        const p = new URLSearchParams({
+          limit_page_length: '200',
+          fields: JSON.stringify(fields),
+        });
+        if (filters && filters.length > 0) p.set('filters', JSON.stringify(filters));
+        return `?${p.toString()}`;
+      };
+
+      const [poRes, prRes, qiRes, supRes, woRes, batchRes, siRes, posRes] =
         await Promise.allSettled([
           canCompras
-            ? fetchClient<any>('/api/resource/purchase-order?limit_page_length=200')
+            ? fetchClient<any>(`/api/resource/Purchase%20Order${q(['name', 'docstatus'])}`)
             : Promise.resolve({ data: [] }),
           canCompras
-            ? fetchClient<any>('/api/resource/purchase-receipt?limit_page_length=200')
+            ? fetchClient<any>(`/api/resource/Purchase%20Receipt${q(['name', 'docstatus'])}`)
             : Promise.resolve({ data: [] }),
           canCompras || canProduccion
-            ? fetchClient<any>('/api/resource/quality-inspection?limit_page_length=200')
+            ? fetchClient<any>(`/api/resource/Quality%20Inspection${q(['name', 'docstatus'])}`)
             : Promise.resolve({ data: [] }),
           canCompras
-            ? fetchClient<any>('/api/resource/supplier?limit_page_length=200')
+            ? fetchClient<any>(
+                `/api/resource/Supplier${q(['name', 'disabled'], [['disabled', '=', 0]])}`,
+              )
             : Promise.resolve({ data: [] }),
           canProduccion
-            ? fetchClient<any>('/api/resource/work-order?limit_page_length=200')
+            ? fetchClient<any>(`/api/resource/Work%20Order${q(['name', 'status', 'docstatus'])}`)
             : Promise.resolve({ data: [] }),
           canInventario
-            ? fetchClient<any>('/api/resource/batch?limit_page_length=200')
+            ? fetchClient<any>(
+                `/api/resource/Batch${q(['name', 'disabled', 'expiry_date'])}`,
+              )
             : Promise.resolve({ data: [] }),
           canVentas
-            ? fetchClient<any>('/api/resource/sales-invoice?limit_page_length=200')
+            ? fetchClient<any>(
+                `/api/resource/Sales%20Invoice${q(['name', 'docstatus', 'grand_total', 'outstanding_amount'])}`,
+              )
+            : Promise.resolve({ data: [] }),
+          canVentas
+            ? fetchClient<any>(
+                `/api/resource/POS%20Invoice${q(['name', 'docstatus', 'grand_total', 'paid_amount'])}`,
+              )
             : Promise.resolve({ data: [] }),
         ]);
 
@@ -236,18 +256,28 @@ export default function CentroReportesPage() {
       const workOrders = extractList(woRes);
       const batches = extractList(batchRes);
       const salesInvoices = extractList(siRes);
+      const posInvoices = extractList(posRes);
 
       const submittedSales = salesInvoices.filter((inv) => Number(inv.docstatus) === 1);
-      const totalBilled = submittedSales.reduce(
-        (acc, inv) => acc + (Number(inv.grand_total) || 0),
-        0,
-      );
-      const pendingReceivable = submittedSales.reduce(
-        (acc, inv) => acc + Math.max(0, Number(inv.outstanding_amount) || 0),
-        0,
-      );
+      const submittedPos = posInvoices.filter((inv) => Number(inv.docstatus) === 1);
+
+      const totalBilled =
+        submittedSales.reduce((acc, inv) => acc + (Number(inv.grand_total) || 0), 0) +
+        submittedPos.reduce((acc, inv) => acc + (Number(inv.grand_total) || 0), 0);
+
+      const pendingReceivable =
+        submittedSales.reduce(
+          (acc, inv) => acc + Math.max(0, Number(inv.outstanding_amount) || 0),
+          0,
+        ) +
+        submittedPos.reduce(
+          (acc, inv) =>
+            acc + Math.max(0, (Number(inv.grand_total) || 0) - (Number(inv.paid_amount) || 0)),
+          0,
+        );
 
       const workOrdersActive = workOrders.filter((wo) => {
+        if (Number(wo.docstatus) !== 1) return false;
         const st = String(wo.status || '').toLowerCase();
         return st === 'in process' || st === 'not started';
       }).length;
@@ -261,7 +291,7 @@ export default function CentroReportesPage() {
       setMetrics({
         totalBilled,
         pendingReceivable,
-        salesCount: submittedSales.length,
+        salesCount: submittedSales.length + submittedPos.length,
         workOrdersTotal: workOrders.length,
         workOrdersActive,
         batchesTotal: activeBatches.length,
@@ -335,28 +365,26 @@ export default function CentroReportesPage() {
     <PageContainer
       scrollable={true}
       pageTitle='Centro de Reportes y Analítica'
-      pageDescription='Indicadores ejecutivos consolidados y reportes operativos filtrados según tu rol activo.'
       pageHeaderAction={
         <div className='flex flex-wrap items-center gap-2'>
-          {activeRole && (
-            <Badge
-              variant='outline'
-              className='border-emerald-500/40 bg-emerald-500/10 text-emerald-700'
-            >
-              Rol: {activeRole.name}
-            </Badge>
-          )}
           <Button
             variant='outline'
             size='sm'
             onClick={handleExportSummary}
             disabled={loading}
+            className='h-9 gap-1.5 whitespace-nowrap border-emerald-950/15 bg-white px-3 text-xs font-medium hover:bg-emerald-50/70'
           >
-            <IconDownload className='mr-1.5 h-4 w-4' />
+            <IconDownload className='h-4 w-4' />
             Exportar Resumen
           </Button>
-          <Button variant='outline' size='sm' onClick={loadMetrics} disabled={loading}>
-            <IconRefresh className={`mr-1.5 h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+          <Button
+            variant='outline'
+            size='sm'
+            onClick={loadMetrics}
+            disabled={loading}
+            className='h-9 gap-1.5 whitespace-nowrap border-emerald-950/15 bg-white px-3 text-xs font-medium hover:bg-emerald-50/70'
+          >
+            <IconRefresh className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
             Actualizar
           </Button>
         </div>
@@ -365,162 +393,110 @@ export default function CentroReportesPage() {
       <div className='space-y-6'>
         {/* Bloque 1: Indicadores Comerciales, Producción e Inventario */}
         {(canVentas || canProduccion || canInventario) && (
-          <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4'>
+          <div className='grid grid-cols-2 gap-3 lg:grid-cols-4'>
             {canVentas && (
               <>
-                <Card className='border-emerald-200/80 bg-emerald-50/30'>
-                  <CardHeader className='flex flex-row items-center justify-between space-y-0 pb-2'>
-                    <CardTitle className='text-sm font-medium text-emerald-900'>
-                      Total Facturado
-                    </CardTitle>
-                    <IconCash className='h-4 w-4 text-emerald-700' />
-                  </CardHeader>
-                  <CardContent>
-                    <div className='text-2xl font-bold text-emerald-900'>
-                      {loading ? '...' : formatCop(metrics.totalBilled)}
-                    </div>
-                    <p className='text-xs text-emerald-800/80'>
-                      {metrics.salesCount} venta(s) confirmada(s)
-                    </p>
-                  </CardContent>
-                </Card>
+                <div className='flex min-h-[76px] flex-col justify-center rounded-xl border border-emerald-200/80 bg-white px-4 py-3 shadow-xs dark:bg-card'>
+                  <p className='truncate text-[11px] font-semibold uppercase tracking-wide text-emerald-700'>
+                    Total Facturado
+                  </p>
+                  <p className='mt-1 truncate text-2xl font-bold leading-none tabular-nums text-emerald-700'>
+                    {loading ? '...' : formatCop(metrics.totalBilled)}
+                  </p>
+                </div>
 
-                <Card className='border-amber-200/80 bg-amber-50/30'>
-                  <CardHeader className='flex flex-row items-center justify-between space-y-0 pb-2'>
-                    <CardTitle className='text-sm font-medium text-amber-900'>
-                      Cartera Pendiente
-                    </CardTitle>
-                    <IconFileInvoice className='h-4 w-4 text-amber-700' />
-                  </CardHeader>
-                  <CardContent>
-                    <div className='text-2xl font-bold text-amber-900'>
-                      {loading ? '...' : formatCop(metrics.pendingReceivable)}
-                    </div>
-                    <p className='text-xs text-amber-800/80'>Saldo por recaudar en facturas</p>
-                  </CardContent>
-                </Card>
+                <div className='flex min-h-[76px] flex-col justify-center rounded-xl border border-amber-200/80 bg-white px-4 py-3 shadow-xs dark:bg-card'>
+                  <p className='truncate text-[11px] font-semibold uppercase tracking-wide text-amber-700'>
+                    Cartera Pendiente
+                  </p>
+                  <p className='mt-1 truncate text-2xl font-bold leading-none tabular-nums text-amber-700'>
+                    {loading ? '...' : formatCop(metrics.pendingReceivable)}
+                  </p>
+                </div>
               </>
             )}
 
             {canProduccion && (
-              <Card>
-                <CardHeader className='flex flex-row items-center justify-between space-y-0 pb-2'>
-                  <CardTitle className='text-sm font-medium text-muted-foreground'>
-                    Producción en Planta
-                  </CardTitle>
-                  <IconBuildingFactory className='h-4 w-4 text-orange-600' />
-                </CardHeader>
-                <CardContent>
-                  <div className='text-2xl font-bold'>
-                    {loading ? '...' : metrics.workOrdersActive}
-                  </div>
-                  <p className='text-xs text-muted-foreground'>
-                    Activas de {metrics.workOrdersTotal} órdenes registradas
-                  </p>
-                </CardContent>
-              </Card>
+              <div className='flex min-h-[76px] flex-col justify-center rounded-xl border border-emerald-950/10 bg-white px-4 py-3 shadow-xs dark:bg-card'>
+                <p className='truncate text-[11px] font-semibold uppercase tracking-wide text-muted-foreground'>
+                  Producción en Planta
+                </p>
+                <p className='mt-1 truncate text-2xl font-bold leading-none tabular-nums text-foreground'>
+                  {loading ? '...' : metrics.workOrdersActive}
+                </p>
+              </div>
             )}
 
             {canInventario && (
-              <Card
-                className={
-                  metrics.fefoAlertCount > 0 ? 'border-red-200/80 bg-red-50/30' : undefined
-                }
+              <div
+                className={`flex min-h-[76px] flex-col justify-center rounded-xl border bg-white px-4 py-3 shadow-xs dark:bg-card ${
+                  metrics.fefoAlertCount > 0 ? 'border-rose-200/80' : 'border-emerald-950/10'
+                }`}
               >
-                <CardHeader className='flex flex-row items-center justify-between space-y-0 pb-2'>
-                  <CardTitle className='text-sm font-medium text-muted-foreground'>
-                    Alertas FEFO (≤30d)
-                  </CardTitle>
-                  <IconAlertTriangle
-                    className={`h-4 w-4 ${
-                      metrics.fefoAlertCount > 0 ? 'text-red-600' : 'text-blue-600'
-                    }`}
-                  />
-                </CardHeader>
-                <CardContent>
-                  <div
-                    className={`text-2xl font-bold ${
-                      metrics.fefoAlertCount > 0 ? 'text-red-700' : ''
-                    }`}
-                  >
-                    {loading ? '...' : metrics.fefoAlertCount}
-                  </div>
-                  <p className='text-xs text-muted-foreground'>
-                    De {metrics.batchesTotal} lotes activos en inventario
-                  </p>
-                </CardContent>
-              </Card>
+                <p
+                  className={`text-[11px] font-semibold uppercase tracking-wide ${
+                    metrics.fefoAlertCount > 0 ? 'text-rose-700' : 'text-muted-foreground'
+                  }`}
+                >
+                  Alertas FEFO (≤30d)
+                </p>
+                <p
+                  className={`mt-1 text-2xl font-bold ${
+                    metrics.fefoAlertCount > 0 ? 'text-rose-700' : 'text-foreground'
+                  }`}
+                >
+                  {loading ? '...' : metrics.fefoAlertCount}
+                </p>
+              </div>
             )}
           </div>
         )}
 
         {/* Bloque 2: Indicadores de Abastecimiento y Calidad */}
         {canCompras && (
-          <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4'>
-            <Card>
-              <CardHeader className='flex flex-row items-center justify-between space-y-0 pb-2'>
-                <CardTitle className='text-sm font-medium text-muted-foreground'>
-                  Proveedores Registrados
-                </CardTitle>
-                <IconShoppingCart className='h-4 w-4 text-emerald-600' />
-              </CardHeader>
-              <CardContent>
-                <div className='text-2xl font-bold'>{loading ? '...' : metrics.suppliers}</div>
-                <p className='text-xs text-muted-foreground'>Directorio activo de abastecimiento</p>
-              </CardContent>
-            </Card>
+          <div className='grid grid-cols-2 gap-3 lg:grid-cols-4'>
+            <div className='flex min-h-[76px] flex-col justify-center rounded-xl border border-emerald-950/10 bg-white px-4 py-3 shadow-xs dark:bg-card'>
+              <p className='truncate text-[11px] font-semibold uppercase tracking-wide text-muted-foreground'>
+                Proveedores Activos
+              </p>
+              <p className='mt-1 truncate text-2xl font-bold leading-none tabular-nums text-foreground'>
+                {loading ? '...' : metrics.suppliers}
+              </p>
+            </div>
 
-            <Card>
-              <CardHeader className='flex flex-row items-center justify-between space-y-0 pb-2'>
-                <CardTitle className='text-sm font-medium text-muted-foreground'>
-                  Órdenes de Compra
-                </CardTitle>
-                <IconClipboardList className='h-4 w-4 text-blue-600' />
-              </CardHeader>
-              <CardContent>
-                <div className='text-2xl font-bold'>
-                  {loading ? '...' : metrics.purchaseOrders}
-                </div>
-                <p className='text-xs text-muted-foreground'>Documentos sincronizados</p>
-              </CardContent>
-            </Card>
+            <div className='flex min-h-[76px] flex-col justify-center rounded-xl border border-emerald-950/10 bg-white px-4 py-3 shadow-xs dark:bg-card'>
+              <p className='truncate text-[11px] font-semibold uppercase tracking-wide text-muted-foreground'>
+                Órdenes de Compra
+              </p>
+              <p className='mt-1 truncate text-2xl font-bold leading-none tabular-nums text-foreground'>
+                {loading ? '...' : metrics.purchaseOrders}
+              </p>
+            </div>
 
-            <Card>
-              <CardHeader className='flex flex-row items-center justify-between space-y-0 pb-2'>
-                <CardTitle className='text-sm font-medium text-muted-foreground'>
-                  Recepciones de Mercancía
-                </CardTitle>
-                <IconTruckDelivery className='h-4 w-4 text-amber-600' />
-              </CardHeader>
-              <CardContent>
-                <div className='text-2xl font-bold'>
-                  {loading ? '...' : metrics.purchaseReceipts}
-                </div>
-                <p className='text-xs text-muted-foreground'>Ingresos físicos a bodega</p>
-              </CardContent>
-            </Card>
+            <div className='flex min-h-[76px] flex-col justify-center rounded-xl border border-amber-200/80 bg-white px-4 py-3 shadow-xs dark:bg-card'>
+              <p className='truncate text-[11px] font-semibold uppercase tracking-wide text-amber-700'>
+                Recepciones de Mercancía
+              </p>
+              <p className='mt-1 truncate text-2xl font-bold leading-none tabular-nums text-amber-700'>
+                {loading ? '...' : metrics.purchaseReceipts}
+              </p>
+            </div>
 
-            <Card>
-              <CardHeader className='flex flex-row items-center justify-between space-y-0 pb-2'>
-                <CardTitle className='text-sm font-medium text-muted-foreground'>
-                  Inspecciones de Calidad
-                </CardTitle>
-                <IconChartBar className='h-4 w-4 text-green-700' />
-              </CardHeader>
-              <CardContent>
-                <div className='text-2xl font-bold'>
-                  {loading ? '...' : metrics.qualityInspections}
-                </div>
-                <p className='text-xs text-muted-foreground'>Controles MP y PT registrados</p>
-              </CardContent>
-            </Card>
+            <div className='flex min-h-[76px] flex-col justify-center rounded-xl border border-emerald-200/80 bg-white px-4 py-3 shadow-xs dark:bg-card'>
+              <p className='truncate text-[11px] font-semibold uppercase tracking-wide text-emerald-700'>
+                Inspecciones de Calidad
+              </p>
+              <p className='mt-1 truncate text-2xl font-bold leading-none tabular-nums text-emerald-700'>
+                {loading ? '...' : metrics.qualityInspections}
+              </p>
+            </div>
           </div>
         )}
 
         {/* Catálogo de Reportes habilitados por RBAC con filtro por área */}
         <div className='space-y-4'>
-          <div className='flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'>
-            <h2 className='text-base font-semibold'>Reportes y Consultas Disponibles</h2>
+          <div className='flex flex-col gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3 shadow-xs dark:bg-card sm:flex-row sm:items-center sm:justify-between'>
+            <h2 className='text-base font-bold'>Reportes y Consultas Disponibles</h2>
             {availableCategories.length > 2 && (
               <div className='flex flex-wrap items-center gap-1.5'>
                 {availableCategories.map((cat) => (
@@ -531,8 +507,8 @@ export default function CentroReportesPage() {
                     variant={selectedCategory === cat ? 'default' : 'outline'}
                     className={
                       selectedCategory === cat
-                        ? 'h-7 bg-emerald-700 px-2.5 text-xs text-white hover:bg-emerald-800'
-                        : 'h-7 px-2.5 text-xs'
+                        ? 'h-8 bg-emerald-700 px-3 text-xs text-white hover:bg-emerald-800'
+                        : 'h-8 bg-white px-3 text-xs'
                     }
                     onClick={() => setSelectedCategory(cat)}
                   >
@@ -544,7 +520,7 @@ export default function CentroReportesPage() {
           </div>
 
           {filteredReports.length === 0 ? (
-            <Card>
+            <Card className='rounded-xl border border-emerald-950/10 bg-white shadow-xs dark:bg-card'>
               <CardContent className='py-8 text-center text-sm text-muted-foreground'>
                 Tu rol actual no tiene módulos de reporte habilitados en esta categoría. Solicita
                 acceso a un Administrador si necesitas consultar reportes adicionales.
@@ -557,7 +533,7 @@ export default function CentroReportesPage() {
                 return (
                   <Card
                     key={report.href}
-                    className='flex flex-col justify-between transition hover:border-emerald-300/80 hover:shadow-md'
+                    className='flex flex-col justify-between rounded-xl border border-emerald-950/10 bg-white shadow-xs transition hover:border-emerald-300/80 hover:shadow-sm dark:bg-card'
                   >
                     <CardHeader className='space-y-2'>
                       <div className='flex items-center justify-between'>
@@ -568,19 +544,16 @@ export default function CentroReportesPage() {
                           </span>
                         </div>
                         {report.badgeText && (
-                          <Badge variant='secondary' className='text-[11px]'>
+                          <Badge variant='outline' className='bg-slate-50 text-[11px]'>
                             {report.badgeText}
                           </Badge>
                         )}
                       </div>
                       <CardTitle className='text-base'>{report.title}</CardTitle>
-                      <CardDescription className='text-xs leading-relaxed'>
-                        {report.description}
-                      </CardDescription>
                     </CardHeader>
                     <CardContent className='pt-0'>
                       <Link href={report.href}>
-                        <Button variant='outline' size='sm' className='w-full justify-between'>
+                        <Button variant='outline' size='sm' className='h-9 w-full justify-between bg-white text-xs'>
                           <span>Abrir reporte</span>
                           <IconArrowRight className='h-4 w-4' />
                         </Button>

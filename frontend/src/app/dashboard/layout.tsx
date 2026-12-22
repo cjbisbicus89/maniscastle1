@@ -37,7 +37,7 @@ export default async function DashboardLayout({
               <Suspense fallback={null}>
                 <AppSidebar />
               </Suspense>
-              <SidebarInset>
+              <SidebarInset className='min-w-0 overflow-x-clip'>
                 <Header />
                 {/* page main content */}
                 <RbacRouteGuard>{children}</RbacRouteGuard>

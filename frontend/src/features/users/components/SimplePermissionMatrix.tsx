@@ -66,7 +66,6 @@ export const SimplePermissionMatrix: React.FC<SimplePermissionMatrixProps> = ({
     if (!editingMode) return;
     
     // Simular toggle de permiso
-    console.log(`Toggle ${permission} for ${role} on ${doctype}`);
     onPermissionUpdate?.(role, doctype, { [permission]: true });
   };
 

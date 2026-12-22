@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
+import { FilterToggleButton } from '@/components/ui/filter-toggle-button';
+import { TablePagination } from '@/components/ui/table-pagination';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -12,6 +14,7 @@ import {
   IconChevronLeft,
   IconChevronRight,
   IconClipboardList,
+  IconDownload,
   IconEdit,
   IconEye,
   IconPlus,
@@ -46,6 +49,8 @@ import productionManagementService from '@/features/produccion/services/producti
 import { WorkOrder } from '@/features/produccion/types/production.types';
 import { useStatusTranslation } from '@/lib/utils/translation-utils';
 import { useDynamicMenu } from '@/hooks/use-dynamic-menu';
+import PageContainer from '@/components/layout/page-container';
+import { downloadCsv } from '@/lib/export-csv';
 
 const WO_CANCEL_PRESET_REASONS = [
   'Cambio en la programación de planta',
@@ -115,6 +120,7 @@ export default function OrdenesListadoPage() {
 
   // Filtros
   const [searchQuery, setSearchQuery] = useState('');
+  const [showFilters, setShowFilters] = useState(false);
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
 
   // Modal Liberar / Enviar Orden (Submit)
@@ -286,71 +292,158 @@ export default function OrdenesListadoPage() {
 
   const totalPages = Math.ceil(total / pageSize);
 
+  const woStats = useMemo(() => {
+    let inProgress = 0;
+    let completed = 0;
+    let totalMeta = 0;
+    for (const o of filteredOrders) {
+      if (o.status === 'In Process' || o.status === 'In Progress') inProgress++;
+      if (o.status === 'Completed') completed++;
+      if (o.docstatus !== 2) totalMeta += Number(o.qty || 0);
+    }
+    return { inProgress, completed, totalMeta };
+  }, [filteredOrders]);
+
+  const handleExportCsv = () => {
+    downloadCsv(
+      'ordenes-fabricacion',
+      ['ID Orden', 'Producto', 'Receta BOM', 'Meta', 'Producido', 'Merma', 'Inicio Planificado', 'Estado'],
+      filteredOrders.map((o) => [
+        o.name,
+        o.item_name || o.production_item || '',
+        o.bom_no || '',
+        o.qty ?? 0,
+        o.produced_qty ?? 0,
+        o.process_loss_qty ?? 0,
+        o.planned_start_date?.slice(0, 10) || '',
+        o.docstatus === 2 ? 'Anulada' : translateStatus(o.status || ''),
+      ]),
+    );
+  };
+
   return (
-    <div className='space-y-5 p-6'>
-      <div className='flex flex-col justify-between gap-4 sm:flex-row sm:items-center'>
-        <div>
-          <div className='flex flex-wrap items-center gap-2'>
-            <IconClipboardList className='h-6 w-6 text-blue-600' />
-            <h1 className='text-2xl font-bold'>Órdenes de Fabricación</h1>
-            {canCancel && (
-              <Badge
-                variant='outline'
-                className='gap-1 border-emerald-500/40 bg-emerald-500/10 text-xs text-emerald-700'
-              >
-                <IconShieldCheck className='h-3.5 w-3.5' />
-                Anulación habilitada ({activeRole?.name})
-              </Badge>
+    <PageContainer scrollable>
+      <div className='w-full min-w-0 space-y-4'>
+        <div className='flex flex-col justify-between gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3.5 shadow-xs dark:bg-card lg:flex-row lg:items-center'>
+          <div className='min-w-0'>
+            <div className='flex flex-wrap items-center gap-2'>
+              <span className='flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70'>
+                <IconClipboardList className='h-4 w-4' />
+              </span>
+              <h1 className='text-lg font-bold tracking-tight text-foreground sm:text-xl'>
+                Órdenes de Fabricación
+              </h1>
+            </div>
+          </div>
+
+          <div className='flex shrink-0 flex-wrap items-center gap-2'>
+            <Button onClick={handleExportCsv} variant='outline' size='sm' className='h-9 gap-1.5' disabled={filteredOrders.length === 0}>
+              <IconDownload className='h-4 w-4' /> Exportar CSV
+            </Button>
+            <Button onClick={() => loadOrders(currentPage)} variant='outline' size='sm' className='h-9 gap-1.5'>
+              <IconRefresh className='h-4 w-4' /> Actualizar
+            </Button>
+            {canCreate && (
+              <Link href='/dashboard/produccion/ordenes/nueva'>
+                <Button size='sm' className='h-9 gap-1.5 bg-emerald-700 text-white hover:bg-emerald-800'>
+                  <IconPlus className='h-4 w-4' /> Nueva Orden
+                </Button>
+              </Link>
             )}
           </div>
-          <p className='text-sm text-muted-foreground'>
-            Paso 3 de Producción — Liberación de órdenes a planta, seguimiento de avance y control de merma.
-          </p>
         </div>
 
-        <div className='flex flex-wrap gap-2'>
-          <Button onClick={() => loadOrders(currentPage)} variant='outline' size='sm'>
-            <IconRefresh className='mr-2 h-4 w-4' /> Actualizar
-          </Button>
-          {canCreate && (
-            <Link href='/dashboard/produccion/ordenes/nueva'>
-              <Button size='sm'>
-                <IconPlus className='mr-2 h-4 w-4' /> Nueva Orden
+        {/* 4 KPIs ejecutivos */}
+        <div className='grid grid-cols-2 gap-3 lg:grid-cols-4'>
+          <div className='flex min-h-[76px] flex-col justify-center rounded-xl border border-emerald-950/10 bg-white px-4 py-3 shadow-xs dark:bg-card'>
+            <p className='truncate text-[11px] font-semibold uppercase tracking-wide text-muted-foreground'>Total Órdenes</p>
+            <p className='mt-1 truncate text-2xl font-bold leading-none tabular-nums text-foreground'>{total}</p>
+          </div>
+          <div className='flex min-h-[76px] flex-col justify-center rounded-xl border border-blue-200/80 bg-white px-4 py-3 shadow-xs dark:bg-card'>
+            <p className='truncate text-[11px] font-semibold uppercase tracking-wide text-blue-800/80'>En Progreso</p>
+            <p className='mt-1 truncate text-2xl font-bold leading-none tabular-nums text-blue-700'>{woStats.inProgress}</p>
+          </div>
+          <div className='flex min-h-[76px] flex-col justify-center rounded-xl border border-emerald-200/80 bg-white px-4 py-3 shadow-xs dark:bg-card'>
+            <p className='truncate text-[11px] font-semibold uppercase tracking-wide text-emerald-800/80'>Completadas</p>
+            <p className='mt-1 truncate text-2xl font-bold leading-none tabular-nums text-emerald-700'>{woStats.completed}</p>
+          </div>
+          <div className='flex min-h-[76px] flex-col justify-center rounded-xl border border-amber-200/80 bg-white px-4 py-3 shadow-xs dark:bg-card'>
+            <p className='truncate text-[11px] font-semibold uppercase tracking-wide text-amber-800/80'>Meta en Página</p>
+            <p className='mt-1 truncate text-2xl font-bold leading-none tabular-nums text-amber-700'>{formatNumber(woStats.totalMeta)}</p>
+          </div>
+        </div>
+
+        {/* Búsqueda y filtros desplegables */}
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            loadOrders(1);
+          }}
+          className='flex flex-col gap-2.5 rounded-xl border border-emerald-950/10 bg-white p-3 shadow-xs dark:bg-card'
+        >
+          <div className='flex flex-wrap items-center justify-between gap-2'>
+            <div className='flex w-full items-center gap-2 sm:w-auto sm:flex-1'>
+              <div className='relative min-w-0 flex-1 sm:max-w-sm'>
+                <IconSearch className='pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground' />
+                <Input
+                  type='search'
+                  placeholder='Buscar por ID, producto o receta BOM...'
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className='h-9 bg-white pl-9 pr-8 text-xs'
+                />
+                {searchQuery && (
+                  <button
+                    type='button'
+                    onClick={() => setSearchQuery('')}
+                    title='Limpiar búsqueda'
+                    className='absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground'
+                  >
+                    <IconX className='h-3.5 w-3.5' />
+                  </button>
+                )}
+              </div>
+              <Button
+                type='submit'
+                size='sm'
+                className='h-9 shrink-0 gap-1.5 bg-emerald-700 px-3.5 text-xs text-white hover:bg-emerald-800'
+                disabled={loading}
+              >
+                <IconSearch className='h-3.5 w-3.5' />
+                Buscar
               </Button>
-            </Link>
+            </div>
+
+            <FilterToggleButton
+              open={showFilters}
+              onToggle={() => setShowFilters((v) => !v)}
+            hasSearch={Boolean(searchQuery.trim())}
+              activeCount={statusFilter !== 'ALL' ? 1 : 0}
+              onClear={() => { setSearchQuery(''); setStatusFilter('ALL'); }}
+            />
+          </div>
+
+          {showFilters && (
+            <div className='grid grid-cols-1 gap-2.5 border-t border-emerald-950/10 pt-2.5 sm:max-w-xs'>
+              <div className='flex flex-col gap-1'>
+                <span className='text-[11px] font-medium text-muted-foreground'>Estado</span>
+                <select
+                  className='flex h-9 w-full rounded-md border border-input bg-white px-2.5 py-1 text-xs font-medium'
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                >
+                  <option value='ALL'>Todos los estados</option>
+                  <option value='Draft'>Borrador</option>
+                  <option value='Not Started'>Sin Iniciar</option>
+                  <option value='In Progress'>En Progreso</option>
+                  <option value='Completed'>Completada</option>
+                  <option value='Stopped'>Detenida</option>
+                  <option value='Cancelled'>Anulada</option>
+                </select>
+              </div>
+            </div>
           )}
-        </div>
-      </div>
-
-      {/* Búsqueda y filtros */}
-      <div className='flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'>
-        <div className='relative w-full sm:w-80'>
-          <IconSearch className='absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground' />
-          <Input
-            placeholder='Buscar por ID, producto o receta BOM...'
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className='pl-9'
-          />
-        </div>
-
-        <div className='flex flex-wrap items-center gap-2'>
-          <span className='text-xs text-muted-foreground'>Estado:</span>
-          <select
-            className='flex h-9 rounded-md border border-input bg-background px-3 py-1 text-sm'
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-          >
-            <option value='ALL'>Todos los estados</option>
-            <option value='Draft'>Borrador</option>
-            <option value='Not Started'>Sin Iniciar</option>
-            <option value='In Progress'>En Progreso</option>
-            <option value='Completed'>Completada</option>
-            <option value='Stopped'>Detenida</option>
-            <option value='Cancelled'>Anulada</option>
-          </select>
-        </div>
-      </div>
+        </form>
 
       {successMsg && (
         <Alert className='border-emerald-300 bg-emerald-50 text-emerald-900'>
@@ -379,17 +472,17 @@ export default function OrdenesListadoPage() {
         <div className='py-8 text-center text-sm text-muted-foreground'>{t('common:loading')}</div>
       ) : (
         <>
-          <div className='overflow-x-auto rounded-md border'>
+          <div className='overflow-x-auto rounded-xl border border-emerald-950/10 bg-white shadow-xs dark:bg-card'>
             <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className='w-[170px]'>ID Orden</TableHead>
-                  <TableHead>Producto</TableHead>
-                  <TableHead className='text-right'>Meta</TableHead>
-                  <TableHead>Inicio Planificado</TableHead>
-                  <TableHead>Estado</TableHead>
-                  <TableHead className='text-right'>Avance / Merma</TableHead>
-                  <TableHead className='text-right'>Acciones</TableHead>
+              <TableHeader className='truncate text-[11px] font-semibold uppercase tracking-wide text-muted-foreground'>
+                <TableRow className='bg-muted/35'>
+                  <TableHead className='truncate text-[11px] font-semibold uppercase tracking-wide text-muted-foreground w-[170px]'>ID Orden</TableHead>
+                  <TableHead className='truncate text-[11px] font-semibold uppercase tracking-wide text-muted-foreground'>Producto</TableHead>
+                  <TableHead className='truncate text-[11px] font-semibold uppercase tracking-wide text-muted-foreground text-right'>Meta</TableHead>
+                  <TableHead className='truncate text-[11px] font-semibold uppercase tracking-wide text-muted-foreground'>Inicio Planificado</TableHead>
+                  <TableHead className='truncate text-[11px] font-semibold uppercase tracking-wide text-muted-foreground'>Estado</TableHead>
+                  <TableHead className='truncate text-[11px] font-semibold uppercase tracking-wide text-muted-foreground text-right'>Avance / Merma</TableHead>
+                  <TableHead className='truncate text-[11px] font-semibold uppercase tracking-wide text-muted-foreground text-right'>Acciones</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -410,7 +503,7 @@ export default function OrdenesListadoPage() {
                     const pct = qty > 0 ? Math.min(100, Math.round((produced / qty) * 100)) : 0;
 
                     return (
-                      <TableRow key={order.name} className={isCancelled ? 'opacity-60' : ''}>
+                      <TableRow key={order.name} className={isCancelled ? 'opacity-60' : 'hover:bg-emerald-50/30'}>
                         <TableCell className='font-mono text-xs font-semibold'>
                           {order.name}
                         </TableCell>
@@ -452,11 +545,11 @@ export default function OrdenesListadoPage() {
                           </div>
                         </TableCell>
                         <TableCell className='text-right'>
-                          <div className='flex flex-wrap items-center justify-end gap-1.5'>
+                          <div className='inline-flex items-center justify-end gap-1.5'>
                             <Link
                               href={`/dashboard/produccion/ordenes/detalle/${encodeURIComponent(order.name)}`}
                             >
-                              <Button variant='outline' size='sm' className='h-8 px-2.5'>
+                              <Button variant='outline' size='sm' className='h-7 border-emerald-950/15 bg-white px-2.5 text-xs hover:bg-emerald-50/70'>
                                 <IconEye className='mr-1 h-3.5 w-3.5' />
                                 Ver
                               </Button>
@@ -467,14 +560,14 @@ export default function OrdenesListadoPage() {
                                 <Link
                                   href={`/dashboard/produccion/ordenes/actualizar/${encodeURIComponent(order.name)}`}
                                 >
-                                  <Button variant='outline' size='sm' className='h-8 px-2.5'>
+                                  <Button variant='outline' size='sm' className='h-7 border-emerald-950/15 bg-white px-2.5 text-xs hover:bg-emerald-50/70'>
                                     <IconEdit className='mr-1 h-3.5 w-3.5' />
                                     Editar
                                   </Button>
                                 </Link>
                                 <Button
                                   size='sm'
-                                  className='h-8 px-2.5'
+                                  className='h-7 bg-emerald-700 px-2.5 text-xs text-white hover:bg-emerald-800'
                                   onClick={() => setSubmitTarget(order)}
                                   title='Liberar orden a planta (docstatus = 1)'
                                 >
@@ -486,9 +579,9 @@ export default function OrdenesListadoPage() {
 
                             {canCancel && isSubmitted && (
                               <Button
-                                variant='destructive'
+                                variant='outline'
                                 size='sm'
-                                className='h-8 px-2.5'
+                                className='h-7 border-red-200 bg-white px-2.5 text-xs text-red-700 hover:bg-red-50'
                                 onClick={() => openCancelModal(order)}
                                 title='Anular orden de fabricación (requiere motivo y confirmación)'
                               >
@@ -499,9 +592,9 @@ export default function OrdenesListadoPage() {
 
                             {canDeleteDraft && isDraft && (
                               <Button
-                                variant='destructive'
+                                variant='outline'
                                 size='sm'
-                                className='h-8 px-2.5'
+                                className='h-7 border-red-200 bg-white px-2.5 text-xs text-red-700 hover:bg-red-50'
                                 onClick={() => setDeleteTarget(order)}
                                 title='Eliminar borrador de orden'
                               >
@@ -520,33 +613,14 @@ export default function OrdenesListadoPage() {
           </div>
 
           {total > 0 && (
-            <div className='flex flex-col items-center justify-between gap-2 sm:flex-row'>
-              <div className='text-sm text-muted-foreground'>
-                Mostrando {(currentPage - 1) * pageSize + 1} a{' '}
-                {Math.min(currentPage * pageSize, total)} de {total} registros
-              </div>
-              <div className='flex items-center gap-2'>
-                <Button
-                  variant='outline'
-                  size='sm'
-                  onClick={() => handlePageChange(currentPage - 1)}
-                  disabled={currentPage === 1 || loading}
-                >
-                  <IconChevronLeft className='h-4 w-4' />
-                </Button>
-                <span className='text-sm'>
-                  Página {currentPage} de {totalPages}
-                </span>
-                <Button
-                  variant='outline'
-                  size='sm'
-                  onClick={() => handlePageChange(currentPage + 1)}
-                  disabled={currentPage >= totalPages || loading}
-                >
-                  <IconChevronRight className='h-4 w-4' />
-                </Button>
-              </div>
-            </div>
+            <TablePagination
+              page={currentPage}
+              totalPages={totalPages}
+              totalItems={total}
+              pageSize={pageSize}
+              onPageChange={handlePageChange}
+              loading={loading}
+            />
           )}
         </>
       )}
@@ -614,7 +688,7 @@ export default function OrdenesListadoPage() {
                 <Label htmlFor='wo-cancel-preset'>Motivo principal de anulación *</Label>
                 <select
                   id='wo-cancel-preset'
-                  className='flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm'
+                  className='flex h-9 w-full rounded-md border border-input bg-white px-3 py-1 text-sm'
                   value={cancelPreset}
                   onChange={(e) => setCancelPreset(e.target.value)}
                 >
@@ -708,6 +782,7 @@ export default function OrdenesListadoPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+      </div>
+    </PageContainer>
   );
 }

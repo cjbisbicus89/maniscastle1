@@ -16,8 +16,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
-import { Separator } from '@/components/ui/separator';
+import { LanguageSwitcher } from '@/components/layout/language-switcher';
 import { LoginSchema, type LoginFormData } from '../schemas/auth.schema';
 import { useAuth } from '../hooks/useAuth';
 import { authService } from '../services/authService';
@@ -31,7 +30,6 @@ import {
   EyeOff,
   CheckCircle2,
   ChevronRight,
-  Nut,
   ArrowLeft,
   KeyRound,
   ShieldAlert,
@@ -57,8 +55,8 @@ export const LoginForm = () => {
       { score: 1, label: t('passwordStrength.weak'), color: 'bg-red-500' },
       { score: 2, label: t('passwordStrength.fair'), color: 'bg-orange-500' },
       { score: 3, label: t('passwordStrength.good'), color: 'bg-yellow-500' },
-      { score: 4, label: t('passwordStrength.strong'), color: 'bg-green-500' },
-      { score: 5, label: t('passwordStrength.excellent'), color: 'bg-emerald-500' },
+      { score: 4, label: t('passwordStrength.strong'), color: 'bg-emerald-500' },
+      { score: 5, label: t('passwordStrength.excellent'), color: 'bg-emerald-600' },
     ];
     return levels[score];
   };
@@ -90,9 +88,10 @@ export const LoginForm = () => {
     mode: 'onChange',
   });
 
+  const emailRegister = register('email');
+  const passwordRegister = register('password');
   const watchedEmail = watch('email');
-  const watchedPassword = watch('password');
-  const passwordStrength = getPasswordStrength(watchedPassword || '');
+  const newPasswordStrength = getPasswordStrength(newPassword);
 
   const parsedLoginError = loginError as (ApiError & Error) | null;
   const loginErrorMessage = parsedLoginError?.message || null;
@@ -132,7 +131,7 @@ export const LoginForm = () => {
   const handleRequestCode = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!recoveryEmail.trim()) {
-      setRecoveryError('Ingresa tu correo electrónico o nombre de usuario.');
+      setRecoveryError(t('recovery.errors.emailRequired'));
       return;
     }
     setRecoveryLoading(true);
@@ -145,9 +144,7 @@ export const LoginForm = () => {
       if (res.devCode) setDevResetCode(res.devCode);
       setViewMode('forgot-step2');
     } catch (err: any) {
-      setRecoveryError(
-        err?.message || 'No se pudo enviar el código de recuperación. Verifica el correo.'
-      );
+      setRecoveryError(err?.message || t('recovery.errors.sendFailed'));
     } finally {
       setRecoveryLoading(false);
     }
@@ -158,15 +155,15 @@ export const LoginForm = () => {
     setRecoveryError(null);
 
     if (!/^\d{6}$/.test(recoveryCode.trim())) {
-      setRecoveryError('El código de verificación debe tener exactamente 6 dígitos.');
+      setRecoveryError(t('recovery.errors.invalidCode'));
       return;
     }
     if (newPassword.length < 6) {
-      setRecoveryError('La nueva contraseña debe tener al menos 6 caracteres.');
+      setRecoveryError(t('recovery.errors.minPassword'));
       return;
     }
     if (newPassword !== confirmNewPassword) {
-      setRecoveryError('Las contraseñas no coinciden. Verifica ambos campos.');
+      setRecoveryError(t('recovery.errors.passwordMismatch'));
       return;
     }
 
@@ -180,67 +177,59 @@ export const LoginForm = () => {
       setResetSuccessMessage(res.message);
       setViewMode('login');
     } catch (err: any) {
-      setRecoveryError(err?.message || 'No se pudo restablecer la contraseña.');
+      setRecoveryError(err?.message || t('recovery.errors.resetFailed'));
     } finally {
       setRecoveryLoading(false);
     }
   };
 
   return (
-    <div className="relative w-full max-w-md mx-auto">
+    <div className="relative mx-auto w-full max-w-md">
       {/* Glow effect behind card */}
-      <div className="absolute -inset-1 bg-gradient-to-r from-green-500/20 via-amber-500/20 to-orange-500/20 rounded-2xl blur-xl opacity-60" />
+      <div className="pointer-events-none absolute -inset-1 rounded-2xl bg-gradient-to-r from-emerald-500/15 via-amber-500/15 to-emerald-600/15 opacity-60 blur-xl" />
 
-      <Card className="relative border-0 shadow-2xl bg-card/95 backdrop-blur-md">
-        <CardHeader className="space-y-4 pb-6 text-center">
+      <Card className="relative border border-emerald-950/10 bg-white/95 shadow-2xl backdrop-blur-md dark:bg-card/95">
+        <div className="absolute top-3 right-3 z-10">
+          <LanguageSwitcher />
+        </div>
+
+        <CardHeader className="space-y-2.5 pt-5 pb-4 text-center sm:space-y-3 sm:pt-6 sm:pb-5">
           <div className="flex justify-center">
-            <div className="inline-flex items-center justify-center w-16 h-16 bg-gradient-to-br from-green-600 to-green-700 rounded-2xl shadow-lg">
-              {viewMode === 'login' ? (
-                <Nut className="h-8 w-8 text-white" />
-              ) : (
-                <KeyRound className="h-8 w-8 text-white" />
-              )}
-            </div>
+            {viewMode === 'login' ? (
+              <div className="inline-flex items-center justify-center rounded-xl border border-emerald-950/10 bg-white px-3.5 py-2 shadow-xs">
+                <img
+                  src="/logo-real.png"
+                  alt="Mani's Castle"
+                  className="h-11 w-auto object-contain sm:h-12"
+                />
+              </div>
+            ) : (
+              <div className="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-700 shadow-md">
+                <KeyRound className="h-6 w-6 text-white" />
+              </div>
+            )}
           </div>
 
-          <div className="space-y-2">
-            <CardTitle className="text-2xl font-bold text-green-800 dark:text-green-400">
-              {viewMode === 'login'
-                ? t('login.title')
-                : 'Recuperar Contraseña'}
+          <div className="space-y-1">
+            <CardTitle className="text-xl font-bold text-emerald-800 sm:text-2xl dark:text-emerald-400">
+              {viewMode === 'login' ? t('login.title') : t('recovery.title')}
             </CardTitle>
-            <CardDescription>
+            <CardDescription className="text-xs sm:text-sm">
               {viewMode === 'login'
                 ? t('login.subtitle')
                 : viewMode === 'forgot-step1'
-                  ? 'Ingresa tu correo electrónico para enviarte un código de verificación.'
-                  : 'Ingresa el código recibido en tu correo y define tu nueva contraseña.'}
+                  ? t('recovery.step1Subtitle')
+                  : t('recovery.step2Subtitle')}
             </CardDescription>
           </div>
-
-          {viewMode === 'login' && (
-            <div className="flex items-center justify-center gap-2">
-              <Badge
-                variant="outline"
-                className="border-emerald-300 bg-emerald-50 text-xs font-medium text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300"
-              >
-                <Lock className="h-3 w-3 mr-1" />
-                {t('login.securityBadge')}
-              </Badge>
-              <Badge variant="outline" className="text-xs font-normal">
-                <CheckCircle2 className="h-3 w-3 mr-1 text-emerald-600" />
-                {t('login.erpBadge')}
-              </Badge>
-            </div>
-          )}
         </CardHeader>
 
-        <CardContent className="space-y-5">
+        <CardContent className="space-y-4 pb-5 sm:pb-6">
           {/* ================================================================= */}
           {/* VISTA 1: LOGIN NORMAL                                             */}
           {/* ================================================================= */}
           {viewMode === 'login' && (
-            <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+            <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
               {resetSuccessMessage && (
                 <Alert className="border-emerald-300 bg-emerald-50 text-emerald-900">
                   <CheckCircle2 className="h-4 w-4 text-emerald-600" />
@@ -249,41 +238,49 @@ export const LoginForm = () => {
               )}
 
               {/* Email Field */}
-              <div className="space-y-2">
+              <div className="space-y-1.5">
                 <Label htmlFor="email" className="text-sm font-medium">
                   {t('login.emailLabel')}
                 </Label>
                 <div className="relative">
-                  <div className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none">
+                  <div className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2">
                     <Mail
                       className={cn(
                         'h-4 w-4 transition-colors duration-200',
-                        focusedField === 'email' ? 'text-primary' : 'text-muted-foreground'
+                        focusedField === 'email' ? 'text-emerald-700' : 'text-muted-foreground'
                       )}
                     />
                   </div>
                   <Input
                     id="email"
                     type="text"
+                    autoComplete="username"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    enterKeyHint="next"
                     placeholder={t('login.emailPlaceholder')}
-                    {...register('email')}
+                    {...emailRegister}
                     onFocus={() => setFocusedField('email')}
-                    onBlur={() => setFocusedField(null)}
+                    onBlur={(e) => {
+                      emailRegister.onBlur(e);
+                      setFocusedField(null);
+                    }}
                     disabled={isLoggingIn}
                     aria-invalid={!!errors.email}
                     aria-describedby={errors.email ? 'email-error' : undefined}
-                    className="pl-10 h-11 transition-all duration-200 focus:ring-2 focus:ring-primary/20"
+                    className="h-11 bg-white pr-9 pl-10 transition-all duration-200 focus:ring-2 focus:ring-emerald-600/20"
                   />
                   {watchedEmail && !errors.email && (
-                    <div className="absolute right-3 top-1/2 -translate-y-1/2">
-                      <CheckCircle2 className="h-4 w-4 text-green-500" />
+                    <div className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2">
+                      <CheckCircle2 className="h-4 w-4 text-emerald-600" />
                     </div>
                   )}
                 </div>
                 {errors.email && (
                   <p
                     id="email-error"
-                    className="text-sm text-destructive flex items-center gap-1"
+                    className="flex items-center gap-1 text-xs text-destructive"
                     role="alert"
                   >
                     <AlertCircle className="h-3.5 w-3.5 shrink-0" />
@@ -293,44 +290,49 @@ export const LoginForm = () => {
               </div>
 
               {/* Password Field */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
                   <Label htmlFor="password" className="text-sm font-medium">
                     {t('login.passwordLabel')}
                   </Label>
                   <button
                     type="button"
                     onClick={openForgotPassword}
-                    className="text-xs font-medium text-green-700 hover:text-green-800 hover:underline dark:text-green-400"
+                    className="text-xs font-medium text-emerald-700 hover:text-emerald-800 hover:underline dark:text-emerald-400"
                   >
-                    ¿Olvidaste tu contraseña?
+                    {t('login.forgotPassword')}
                   </button>
                 </div>
                 <div className="relative">
-                  <div className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none">
+                  <div className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2">
                     <Lock
                       className={cn(
                         'h-4 w-4 transition-colors duration-200',
-                        focusedField === 'password' ? 'text-primary' : 'text-muted-foreground'
+                        focusedField === 'password' ? 'text-emerald-700' : 'text-muted-foreground'
                       )}
                     />
                   </div>
                   <Input
                     id="password"
                     type={showPassword ? 'text' : 'password'}
+                    autoComplete="current-password"
+                    enterKeyHint="done"
                     placeholder={t('login.passwordPlaceholder')}
-                    {...register('password')}
+                    {...passwordRegister}
                     onFocus={() => setFocusedField('password')}
-                    onBlur={() => setFocusedField(null)}
+                    onBlur={(e) => {
+                      passwordRegister.onBlur(e);
+                      setFocusedField(null);
+                    }}
                     disabled={isLoggingIn}
                     aria-invalid={!!errors.password}
                     aria-describedby={errors.password ? 'password-error' : undefined}
-                    className="pl-10 pr-10 h-11 transition-all duration-200 focus:ring-2 focus:ring-primary/20"
+                    className="h-11 bg-white pr-10 pl-10 transition-all duration-200 focus:ring-2 focus:ring-emerald-600/20"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                    className="absolute top-1/2 right-3 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
                     aria-label={showPassword ? t('password.hide') : t('password.show')}
                     tabIndex={-1}
                   >
@@ -338,40 +340,10 @@ export const LoginForm = () => {
                   </button>
                 </div>
 
-                {/* Password Strength */}
-                {watchedPassword && watchedPassword.length > 0 && (
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs text-muted-foreground">
-                        {t('passwordStrength.label')}
-                      </span>
-                      <span
-                        className={cn(
-                          'text-xs font-medium',
-                          passwordStrength.score >= 3
-                            ? 'text-green-600 dark:text-green-400'
-                            : 'text-orange-600 dark:text-orange-400'
-                        )}
-                      >
-                        {passwordStrength.label}
-                      </span>
-                    </div>
-                    <div className="h-1 bg-muted rounded-full overflow-hidden">
-                      <div
-                        className={cn(
-                          'h-full rounded-full transition-all duration-500',
-                          passwordStrength.color
-                        )}
-                        style={{ width: `${(passwordStrength.score / 5) * 100}%` }}
-                      />
-                    </div>
-                  </div>
-                )}
-
                 {errors.password && (
                   <p
                     id="password-error"
-                    className="text-sm text-destructive flex items-center gap-1"
+                    className="flex items-center gap-1 text-xs text-destructive"
                     role="alert"
                   >
                     <AlertCircle className="h-3.5 w-3.5 shrink-0" />
@@ -385,7 +357,7 @@ export const LoginForm = () => {
                 <div
                   role="alert"
                   className={cn(
-                    'w-full rounded-xl border p-3.5 text-sm shadow-2xs',
+                    'w-full rounded-xl border p-3 text-sm shadow-2xs',
                     isAccountLocked
                       ? 'border-red-500 bg-red-50 text-red-900 dark:bg-red-950/50 dark:text-red-200'
                       : isServerConnectionError
@@ -404,14 +376,14 @@ export const LoginForm = () => {
                     <div className="min-w-0 flex-1 space-y-1.5 leading-snug">
                       <p className="font-semibold">
                         {isAccountLocked
-                          ? 'Acceso bloqueado temporalmente'
+                          ? t('login.alerts.lockedTitle')
                           : isServerConnectionError
-                            ? 'Servidor iniciando o sin conexión'
-                            : 'Contraseña o usuario incorrectos'}
+                            ? t('login.alerts.serverTitle')
+                            : t('login.alerts.invalidTitle')}
                       </p>
                       <p className="text-xs opacity-90">
                         {isServerConnectionError
-                          ? 'El servicio central se está iniciando o no responde aún. Espera unos segundos y vuelve a pulsar Iniciar Sesión.'
+                          ? t('login.alerts.serverDescription')
                           : loginErrorMessage}
                       </p>
 
@@ -421,9 +393,11 @@ export const LoginForm = () => {
                           <div className="space-y-1 pt-1">
                             <div className="flex justify-between text-xs font-medium">
                               <span>
-                                Intentos fallidos: {failedAttempts} / {maxAttempts}
+                                {t('login.alerts.failedAttempts')}: {failedAttempts} / {maxAttempts}
                               </span>
-                              <span>Restantes: {remainingAttempts}</span>
+                              <span>
+                                {t('login.alerts.remaining')}: {remainingAttempts}
+                              </span>
                             </div>
                             <div className="h-1.5 w-full overflow-hidden rounded-full bg-amber-200">
                               <div
@@ -445,7 +419,7 @@ export const LoginForm = () => {
                           className="mt-1 h-8 border-red-300 bg-white text-red-800 hover:bg-red-100"
                         >
                           <Mail className="mr-1.5 h-3.5 w-3.5" />
-                          Recuperar contraseña por correo
+                          {t('login.alerts.recoverByEmail')}
                         </Button>
                       )}
                     </div>
@@ -454,47 +428,29 @@ export const LoginForm = () => {
               )}
 
               {/* Submit Button */}
-              <div className="space-y-2">
-                <Button
-                  type="submit"
-                  className={cn(
-                    'w-full h-11 font-medium transition-all duration-200',
-                    isValid && !isLoggingIn
-                      ? 'shadow-lg hover:shadow-xl hover:scale-[1.01] active:scale-[0.99]'
-                      : 'opacity-60 cursor-not-allowed'
-                  )}
-                  style={{
-                    background:
-                      isValid && !isLoggingIn
-                        ? 'linear-gradient(135deg, #4CAF50 0%, #66BB6A 100%)'
-                        : 'linear-gradient(135deg, #A5D6A7 0%, #C8E6C9 100%)',
-                    color: 'white',
-                  }}
-                  disabled={!isValid || isLoggingIn}
-                  aria-label={t('login.aria.submit')}
-                >
-                  {isLoggingIn ? (
-                    <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      {t('login.submittingButton')}
-                    </>
-                  ) : (
-                    <>
-                      {t('login.submitButton')}
-                      <ChevronRight className="ml-2 h-4 w-4" />
-                    </>
-                  )}
-                </Button>
-                {!isValid && (
-                  <p className="text-xs text-center text-muted-foreground">
-                    {!watchedEmail && !watchedPassword
-                      ? t('login.validationHint.complete')
-                      : !watchedEmail
-                        ? t('login.validationHint.email')
-                        : t('login.validationHint.password')}
-                  </p>
+              <Button
+                type="submit"
+                className={cn(
+                  'h-11 w-full bg-emerald-700 font-semibold text-white shadow-sm transition-all duration-200 hover:bg-emerald-800',
+                  isValid && !isLoggingIn
+                    ? 'active:scale-[0.99]'
+                    : 'cursor-not-allowed opacity-55'
                 )}
-              </div>
+                disabled={!isValid || isLoggingIn}
+                aria-label={t('login.aria.submit')}
+              >
+                {isLoggingIn ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    {t('login.submittingButton')}
+                  </>
+                ) : (
+                  <>
+                    {t('login.submitButton')}
+                    <ChevronRight className="ml-2 h-4 w-4" />
+                  </>
+                )}
+              </Button>
             </form>
           )}
 
@@ -503,18 +459,21 @@ export const LoginForm = () => {
           {/* ================================================================= */}
           {viewMode === 'forgot-step1' && (
             <form onSubmit={handleRequestCode} className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="recovery-email">Correo electrónico o usuario del ERP</Label>
+              <div className="space-y-1.5">
+                <Label htmlFor="recovery-email">{t('recovery.emailLabel')}</Label>
                 <div className="relative">
-                  <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Mail className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                   <Input
                     id="recovery-email"
                     type="text"
-                    placeholder="tu-correo@empresa.com o Administrator"
+                    autoComplete="username"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    placeholder={t('recovery.emailPlaceholder')}
                     value={recoveryEmail}
                     onChange={(e) => setRecoveryEmail(e.target.value)}
                     disabled={recoveryLoading}
-                    className="pl-10 h-11"
+                    className="h-11 bg-white pl-10"
                     required
                   />
                 </div>
@@ -529,19 +488,18 @@ export const LoginForm = () => {
 
               <Button
                 type="submit"
-                className="w-full h-11 text-white"
-                style={{ background: 'linear-gradient(135deg, #4CAF50 0%, #66BB6A 100%)' }}
+                className="h-11 w-full bg-emerald-700 font-semibold text-white hover:bg-emerald-800"
                 disabled={recoveryLoading}
               >
                 {recoveryLoading ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Enviando código...
+                    {t('recovery.sendingCode')}
                   </>
                 ) : (
                   <>
                     <Mail className="mr-2 h-4 w-4" />
-                    Enviar código de recuperación
+                    {t('recovery.sendCode')}
                   </>
                 )}
               </Button>
@@ -553,7 +511,7 @@ export const LoginForm = () => {
                 onClick={() => setViewMode('login')}
               >
                 <ArrowLeft className="mr-2 h-4 w-4" />
-                Volver a iniciar sesión
+                {t('recovery.backToLogin')}
               </Button>
             </form>
           )}
@@ -566,11 +524,11 @@ export const LoginForm = () => {
               {recoveryInfo && (
                 <Alert className="border-emerald-300 bg-emerald-50 text-emerald-900">
                   <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                  <AlertDescription className="text-xs space-y-1">
+                  <AlertDescription className="space-y-1 text-xs">
                     <p>{recoveryInfo}</p>
                     {devResetCode && (
                       <p className="font-mono font-bold text-emerald-800">
-                        Código modo local: {devResetCode}
+                        {t('recovery.localCode')}: {devResetCode}
                       </p>
                     )}
                   </AlertDescription>
@@ -578,53 +536,84 @@ export const LoginForm = () => {
               )}
 
               <div className="space-y-1.5">
-                <Label htmlFor="recovery-code">Código de 6 dígitos enviado al correo</Label>
+                <Label htmlFor="recovery-code">{t('recovery.codeLabel')}</Label>
                 <Input
                   id="recovery-code"
                   type="text"
                   inputMode="numeric"
+                  autoComplete="one-time-code"
                   maxLength={6}
                   placeholder="123456"
                   value={recoveryCode}
                   onChange={(e) => setRecoveryCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                  className="h-11 text-center font-mono text-lg tracking-[0.4em]"
+                  className="h-11 bg-white text-center font-mono text-lg tracking-[0.4em]"
                   required
                 />
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="new-password">Nueva contraseña</Label>
+                <Label htmlFor="new-password">{t('recovery.newPasswordLabel')}</Label>
                 <div className="relative">
-                  <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Lock className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                   <Input
                     id="new-password"
                     type={showNewPassword ? 'text' : 'password'}
-                    placeholder="Mínimo 6 caracteres"
+                    autoComplete="new-password"
+                    placeholder={t('recovery.newPasswordPlaceholder')}
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
-                    className="pl-10 pr-10 h-11"
+                    className="h-11 bg-white pr-10 pl-10"
                     required
                   />
                   <button
                     type="button"
                     onClick={() => setShowNewPassword(!showNewPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                    className="absolute top-1/2 right-3 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                    aria-label={showNewPassword ? t('password.hide') : t('password.show')}
                     tabIndex={-1}
                   >
                     {showNewPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
                 </div>
+
+                {newPassword.length > 0 && (
+                  <div className="space-y-1 pt-0.5">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-muted-foreground">{t('passwordStrength.label')}</span>
+                      <span
+                        className={cn(
+                          'font-medium',
+                          newPasswordStrength.score >= 3
+                            ? 'text-emerald-600 dark:text-emerald-400'
+                            : 'text-orange-600 dark:text-orange-400'
+                        )}
+                      >
+                        {newPasswordStrength.label}
+                      </span>
+                    </div>
+                    <div className="h-1 overflow-hidden rounded-full bg-muted">
+                      <div
+                        className={cn(
+                          'h-full rounded-full transition-all duration-300',
+                          newPasswordStrength.color
+                        )}
+                        style={{ width: `${(newPasswordStrength.score / 5) * 100}%` }}
+                      />
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="confirm-new-password">Confirmar nueva contraseña</Label>
+                <Label htmlFor="confirm-new-password">{t('recovery.confirmPasswordLabel')}</Label>
                 <Input
                   id="confirm-new-password"
                   type={showNewPassword ? 'text' : 'password'}
-                  placeholder="Repite la nueva contraseña"
+                  autoComplete="new-password"
+                  placeholder={t('recovery.confirmPasswordPlaceholder')}
                   value={confirmNewPassword}
                   onChange={(e) => setConfirmNewPassword(e.target.value)}
-                  className="h-11"
+                  className="h-11 bg-white"
                   required
                 />
               </div>
@@ -638,19 +627,18 @@ export const LoginForm = () => {
 
               <Button
                 type="submit"
-                className="w-full h-11 text-white"
-                style={{ background: 'linear-gradient(135deg, #4CAF50 0%, #66BB6A 100%)' }}
+                className="h-11 w-full bg-emerald-700 font-semibold text-white hover:bg-emerald-800"
                 disabled={recoveryLoading}
               >
                 {recoveryLoading ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Actualizando contraseña...
+                    {t('recovery.updatingPassword')}
                   </>
                 ) : (
                   <>
                     <CheckCircle2 className="mr-2 h-4 w-4" />
-                    Guardar nueva contraseña
+                    {t('recovery.savePassword')}
                   </>
                 )}
               </Button>
@@ -662,7 +650,7 @@ export const LoginForm = () => {
                   size="sm"
                   onClick={() => setViewMode('forgot-step1')}
                 >
-                  Reenviar código
+                  {t('recovery.resendCode')}
                 </Button>
                 <Button
                   type="button"
@@ -671,16 +659,11 @@ export const LoginForm = () => {
                   onClick={() => setViewMode('login')}
                 >
                   <ArrowLeft className="mr-1 h-4 w-4" />
-                  Volver al Login
+                  {t('recovery.backToLogin')}
                 </Button>
               </div>
             </form>
           )}
-
-          <Separator />
-          <p className="text-[11px] text-center text-muted-foreground">
-            Protección activa: máximo 5 intentos fallidos antes de bloqueo temporal de 15 minutos.
-          </p>
         </CardContent>
       </Card>
     </div>

@@ -2,9 +2,11 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { toast } from 'sonner';
 import PageContainer from '@/components/layout/page-container';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { FilterToggleButton } from '@/components/ui/filter-toggle-button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
@@ -19,12 +21,14 @@ import {
 import {
   IconCash,
   IconCreditCard,
+  IconDownload,
   IconEye,
   IconFileInvoice,
   IconPlus,
   IconRefresh,
   IconSearch,
   IconWallet,
+  IconX,
 } from '@tabler/icons-react';
 import ventasManagementService from '@/features/ventas/services/ventas-management.service';
 import type { POSInvoice, PaymentEntry, SalesInvoice } from '@/features/ventas/types/ventas.types';
@@ -79,15 +83,27 @@ export default function FacturacionCentroPage() {
   // Filtros
   const [searchQuery, setSearchQuery] = useState('');
   const [channelFilter, setChannelFilter] = useState<'ALL' | 'POS' | 'VENTA'>('ALL');
+  const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
+  const [showFilters, setShowFilters] = useState(false);
 
   const loadBillingData = async () => {
     setLoading(true);
     try {
       const [siRes, posRes, payRes] = await Promise.allSettled([
-        ventasManagementService.getSalesInvoices({ page: 1, page_size: 100, order_by: 'creation', order: 'desc' }),
-        ventasManagementService.getPOSInvoices({ page: 1, page_size: 100, order_by: 'creation', order: 'desc' }),
+        ventasManagementService.getSalesInvoices({
+          page: 1,
+          page_size: 100,
+          order_by: 'creation',
+          order: 'desc',
+        }),
+        ventasManagementService.getPOSInvoices({
+          page: 1,
+          page_size: 100,
+          order_by: 'creation',
+          order: 'desc',
+        }),
         ventasManagementService.getPaymentEntries({ page: 1, page_size: 100 }),
       ]);
 
@@ -166,15 +182,25 @@ export default function FacturacionCentroPage() {
     return unifiedRows.filter((row) => {
       if (channelFilter !== 'ALL' && row.kind !== channelFilter) return false;
       if (!inRange(row.date)) return false;
+      if (statusFilter !== 'ALL') {
+        const isCancelled = row.docstatus === 2 || row.status === 'Cancelled';
+        const isDraft = row.docstatus === 0 || row.status === 'Draft';
+        if (statusFilter === 'Cancelled' && !isCancelled) return false;
+        else if (statusFilter === 'Draft' && !isDraft) return false;
+        else if (
+          statusFilter !== 'Cancelled' &&
+          statusFilter !== 'Draft' &&
+          (isCancelled || isDraft || row.status !== statusFilter)
+        ) {
+          return false;
+        }
+      }
       const q = searchQuery.trim().toLowerCase();
       if (!q) return true;
-      return (
-        row.id.toLowerCase().includes(q) ||
-        row.customer.toLowerCase().includes(q)
-      );
+      return row.id.toLowerCase().includes(q) || row.customer.toLowerCase().includes(q);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [unifiedRows, channelFilter, dateFrom, dateTo, searchQuery]);
+  }, [unifiedRows, channelFilter, statusFilter, dateFrom, dateTo, searchQuery]);
 
   const activeRows = useMemo(
     () => filteredRows.filter((r) => r.docstatus !== 2 && r.status !== 'Cancelled'),
@@ -202,29 +228,92 @@ export default function FacturacionCentroPage() {
     [payments, dateFrom, dateTo]
   );
 
+  const hasActiveFilters = Boolean(
+    searchQuery || channelFilter !== 'ALL' || statusFilter !== 'ALL' || dateFrom || dateTo
+  );
+
+  const clearFilters = () => {
+    setSearchQuery('');
+    setChannelFilter('ALL');
+    setStatusFilter('ALL');
+    setDateFrom('');
+    setDateTo('');
+  };
+
+  const handleExportCsv = () => {
+    if (filteredRows.length === 0) {
+      toast.info('No hay documentos para exportar con los filtros actuales.');
+      return;
+    }
+    const headers = ['ID Documento', 'Canal', 'Cliente', 'Fecha', 'Total', 'Pagado', 'Pendiente', 'Estado'];
+    const csvRows = [
+      headers.join(','),
+      ...filteredRows.map((r) =>
+        [
+          r.id,
+          r.kind === 'POS' ? 'POS' : 'Factura',
+          r.customer,
+          r.date || '',
+          r.total,
+          r.paid,
+          r.pending,
+          r.docstatus === 2 ? 'Anulada' : translateStatus(r.status),
+        ]
+          .map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`)
+          .join(',')
+      ),
+    ];
+    const blob = new Blob(['\uFEFF' + csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `libro-facturacion-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success(`Exportados ${filteredRows.length} documentos de facturación.`);
+  };
+
   return (
     <PageContainer
       scrollable={true}
       pageTitle='Centro de Facturación y Cartera'
-      pageDescription='Consolidado financiero de facturas de venta, ventas POS, recaudos y cuentas por cobrar sincronizadas con ERPNext'
       pageHeaderAction={
         <div className='flex flex-wrap items-center gap-2'>
-          <Button variant='outline' size='sm' onClick={loadBillingData} disabled={loading}>
-            <IconRefresh className='mr-2 h-4 w-4' />
+          <Button
+            variant='outline'
+            size='sm'
+            onClick={handleExportCsv}
+            disabled={loading || filteredRows.length === 0}
+            className='h-9 gap-1.5 bg-white text-xs'
+          >
+            <IconDownload className='h-4 w-4' />
+            Exportar CSV
+          </Button>
+          <Button
+            variant='outline'
+            size='sm'
+            onClick={loadBillingData}
+            disabled={loading}
+            className='h-9 gap-1.5 bg-white text-xs'
+          >
+            <IconRefresh className='h-4 w-4' />
             Actualizar
           </Button>
           {canCreatePos && (
             <Link href='/dashboard/ventas/pos/nueva'>
-              <Button variant='outline' size='sm'>
-                <IconCash className='mr-1.5 h-4 w-4' />
+              <Button variant='outline' size='sm' className='h-9 gap-1.5 bg-white text-xs'>
+                <IconCash className='h-4 w-4' />
                 Nueva Venta POS
               </Button>
             </Link>
           )}
           {canCreateInvoice && (
             <Link href='/dashboard/ventas/listado/nueva'>
-              <Button size='sm'>
-                <IconPlus className='mr-1.5 h-4 w-4' />
+              <Button
+                size='sm'
+                className='h-9 gap-1.5 bg-emerald-700 px-3.5 text-xs font-semibold text-white hover:bg-emerald-800'
+              >
+                <IconPlus className='h-4 w-4' />
                 Nueva Factura
               </Button>
             </Link>
@@ -232,148 +321,177 @@ export default function FacturacionCentroPage() {
         </div>
       }
     >
-      <div className='space-y-6'>
-        {/* KPIs Financieros */}
-        <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4'>
-          <Card>
-            <CardHeader className='flex flex-row items-center justify-between space-y-0 pb-2'>
-              <CardTitle className='text-sm font-medium text-muted-foreground'>
-                Total Facturado
-              </CardTitle>
-              <IconFileInvoice className='h-4 w-4 text-blue-600' />
-            </CardHeader>
-            <CardContent>
-              <div className='text-2xl font-bold'>
-                {loading ? '...' : `$${totalBilled.toLocaleString('es-CO')}`}
-              </div>
-              <p className='text-xs text-muted-foreground'>
-                {activeRows.length} documento(s) activos
-              </p>
-            </CardContent>
-          </Card>
+      <div className='space-y-5'>
+        {/* KPIs Financieros compactos */}
+        <div className='grid grid-cols-2 gap-3 lg:grid-cols-4'>
+          <div className='flex min-h-[76px] flex-col justify-center rounded-xl border border-emerald-950/10 bg-white px-4 py-3 shadow-xs dark:bg-card'>
+            <p className='truncate text-[11px] font-semibold uppercase tracking-wide text-muted-foreground'>
+              Total Facturado
+            </p>
+            <p className='mt-1 truncate text-2xl font-bold leading-none tabular-nums text-foreground'>
+              {loading ? '...' : `$${totalBilled.toLocaleString('es-CO')}`}
+            </p>
+          </div>
 
-          <Card>
-            <CardHeader className='flex flex-row items-center justify-between space-y-0 pb-2'>
-              <CardTitle className='text-sm font-medium text-muted-foreground'>
-                Total Recaudado
-              </CardTitle>
-              <IconCash className='h-4 w-4 text-emerald-600' />
-            </CardHeader>
-            <CardContent>
-              <div className='text-2xl font-bold text-emerald-700'>
-                {loading ? '...' : `$${totalCollected.toLocaleString('es-CO')}`}
-              </div>
-              <p className='text-xs text-muted-foreground'>
-                {filteredPayments.length} pago(s) registrados
-              </p>
-            </CardContent>
-          </Card>
+          <div className='flex min-h-[76px] flex-col justify-center rounded-xl border border-emerald-200/80 bg-white px-4 py-3 shadow-xs dark:bg-card'>
+            <p className='truncate text-[11px] font-semibold uppercase tracking-wide text-emerald-700'>
+              Total Recaudado
+            </p>
+            <p className='mt-1 truncate text-2xl font-bold leading-none tabular-nums text-emerald-700'>
+              {loading ? '...' : `$${totalCollected.toLocaleString('es-CO')}`}
+            </p>
+          </div>
 
-          <Card>
-            <CardHeader className='flex flex-row items-center justify-between space-y-0 pb-2'>
-              <CardTitle className='text-sm font-medium text-muted-foreground'>
-                Cartera Pendiente
-              </CardTitle>
-              <IconWallet className='h-4 w-4 text-amber-600' />
-            </CardHeader>
-            <CardContent>
-              <div className='text-2xl font-bold text-amber-700'>
-                {loading ? '...' : `$${totalPending.toLocaleString('es-CO')}`}
-              </div>
-              <p className='text-xs text-muted-foreground'>Saldo por cobrar en facturas</p>
-            </CardContent>
-          </Card>
+          <div className='flex min-h-[76px] flex-col justify-center rounded-xl border border-amber-200/80 bg-white px-4 py-3 shadow-xs dark:bg-card'>
+            <p className='truncate text-[11px] font-semibold uppercase tracking-wide text-amber-700'>
+              Cartera Pendiente
+            </p>
+            <p className='mt-1 truncate text-2xl font-bold leading-none tabular-nums text-amber-700'>
+              {loading ? '...' : `$${totalPending.toLocaleString('es-CO')}`}
+            </p>
+          </div>
 
-          <Card>
-            <CardHeader className='flex flex-row items-center justify-between space-y-0 pb-2'>
-              <CardTitle className='text-sm font-medium text-muted-foreground'>
-                Distribución Canal
-              </CardTitle>
-              <IconCreditCard className='h-4 w-4 text-indigo-600' />
-            </CardHeader>
-            <CardContent>
-              <div className='text-2xl font-bold'>
-                {loading ? '...' : `${posInvoices.length} POS / ${salesInvoices.length} Fac`}
-              </div>
-              <p className='text-xs text-muted-foreground'>Contado POS vs Factura comercial</p>
-            </CardContent>
-          </Card>
+          <div className='flex min-h-[76px] flex-col justify-center rounded-xl border border-emerald-950/10 bg-white px-4 py-3 shadow-xs dark:bg-card'>
+            <p className='truncate text-[11px] font-semibold uppercase tracking-wide text-muted-foreground'>
+              Distribución Canal
+            </p>
+            <p className='mt-1 truncate text-2xl font-bold leading-none tabular-nums text-foreground'>
+              {loading ? '...' : `${posInvoices.length} POS / ${salesInvoices.length} Fac`}
+            </p>
+          </div>
         </div>
 
-        {/* Filtros */}
-        <Card>
-          <CardHeader className='pb-3'>
-            <CardTitle className='text-base'>Libro Consolidado de Facturación</CardTitle>
-            <CardDescription>
-              Filtra por canal, rango de fechas, cliente o número de factura.
-            </CardDescription>
+        {/* Libro Consolidado de Facturación */}
+        <Card className='rounded-xl border border-emerald-950/10 bg-white shadow-xs dark:bg-card'>
+          <CardHeader className='border-b border-emerald-950/10 pb-3.5'>
+            <CardTitle className='text-base font-bold'>Libro Consolidado de Facturación</CardTitle>
           </CardHeader>
-          <CardContent className='space-y-4'>
-            <div className='grid grid-cols-1 gap-3 md:grid-cols-4'>
-              <div className='relative md:col-span-2'>
-                <Label className='mb-1 block text-xs text-muted-foreground'>Buscar</Label>
-                <div className='relative'>
-                  <IconSearch className='absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground' />
-                  <Input
-                    placeholder='ID de factura o cliente...'
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    className='pl-9'
-                  />
+          <CardContent className='space-y-4 pt-4'>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                loadBillingData();
+              }}
+              className='flex flex-col gap-2.5'
+            >
+              <div className='flex flex-wrap items-center justify-between gap-2'>
+                <div className='flex w-full items-center gap-2 sm:w-auto sm:flex-1'>
+                  <div className='relative min-w-0 flex-1 sm:max-w-sm'>
+                    <IconSearch className='pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground' />
+                    <Input
+                      placeholder='Buscar por ID de factura o cliente...'
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      className='h-9 bg-white pl-9 pr-8 text-xs'
+                    />
+                    {searchQuery && (
+                      <button
+                        type='button'
+                        onClick={() => setSearchQuery('')}
+                        aria-label='Limpiar búsqueda'
+                        className='absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground'
+                      >
+                        <IconX className='h-3.5 w-3.5' />
+                      </button>
+                    )}
+                  </div>
+                  <Button
+                    type='submit'
+                    size='sm'
+                    className='h-9 shrink-0 gap-1.5 bg-emerald-700 px-3.5 text-xs font-semibold text-white hover:bg-emerald-800'
+                  >
+                    <IconSearch className='h-3.5 w-3.5' />
+                    Buscar
+                  </Button>
                 </div>
+
+                <FilterToggleButton
+                  open={showFilters}
+                  onToggle={() => setShowFilters((v) => !v)}
+                  hasSearch={Boolean(searchQuery.trim())}
+                  activeCount={
+                    (channelFilter !== 'ALL' ? 1 : 0) +
+                    (statusFilter !== 'ALL' ? 1 : 0) +
+                    (dateFrom ? 1 : 0) +
+                    (dateTo ? 1 : 0)
+                  }
+                  onClear={clearFilters}
+                />
               </div>
 
-              <div>
-                <Label className='mb-1 block text-xs text-muted-foreground'>Canal</Label>
-                <select
-                  className='flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm'
-                  value={channelFilter}
-                  onChange={(e) => setChannelFilter(e.target.value as 'ALL' | 'POS' | 'VENTA')}
-                >
-                  <option value='ALL'>Todos los canales</option>
-                  <option value='POS'>Punto de Venta (POS)</option>
-                  <option value='VENTA'>Facturas de Venta</option>
-                </select>
-              </div>
+              {showFilters && (
+                <div className='grid grid-cols-1 gap-2.5 border-t border-emerald-950/10 pt-2.5 sm:grid-cols-2 lg:grid-cols-4'>
+                  <div className='flex flex-col gap-1'>
+                    <Label className='text-[11px] font-medium text-muted-foreground'>Canal</Label>
+                    <select
+                      className='flex h-9 w-full rounded-md border border-input bg-white px-2.5 py-1 text-xs font-medium'
+                      value={channelFilter}
+                      onChange={(e) => setChannelFilter(e.target.value as 'ALL' | 'POS' | 'VENTA')}
+                    >
+                      <option value='ALL'>Todos los canales</option>
+                      <option value='POS'>Punto de Venta (POS)</option>
+                      <option value='VENTA'>Facturas de Venta</option>
+                    </select>
+                  </div>
 
-              <div className='grid grid-cols-2 gap-2'>
-                <div>
-                  <Label className='mb-1 block text-xs text-muted-foreground'>Desde</Label>
-                  <Input
-                    type='date'
-                    value={dateFrom}
-                    onChange={(e) => setDateFrom(e.target.value)}
-                  />
+                  <div className='flex flex-col gap-1'>
+                    <Label className='text-[11px] font-medium text-muted-foreground'>Estado</Label>
+                    <select
+                      className='flex h-9 w-full rounded-md border border-input bg-white px-2.5 py-1 text-xs font-medium'
+                      value={statusFilter}
+                      onChange={(e) => setStatusFilter(e.target.value)}
+                    >
+                      <option value='ALL'>Todos los estados</option>
+                      <option value='Paid'>Pagada</option>
+                      <option value='Partly Paid'>Pago Parcial</option>
+                      <option value='Unpaid'>Pendiente</option>
+                      <option value='Overdue'>Vencida</option>
+                      <option value='Draft'>Borrador</option>
+                      <option value='Cancelled'>Anulada</option>
+                    </select>
+                  </div>
+
+                  <div className='flex flex-col gap-1'>
+                    <Label className='text-[11px] font-medium text-muted-foreground'>Desde</Label>
+                    <Input
+                      type='date'
+                      value={dateFrom}
+                      onChange={(e) => setDateFrom(e.target.value)}
+                      className='h-9 bg-white text-xs'
+                    />
+                  </div>
+
+                  <div className='flex flex-col gap-1'>
+                    <Label className='text-[11px] font-medium text-muted-foreground'>Hasta</Label>
+                    <Input
+                      type='date'
+                      value={dateTo}
+                      onChange={(e) => setDateTo(e.target.value)}
+                      className='h-9 bg-white text-xs'
+                    />
+                  </div>
                 </div>
-                <div>
-                  <Label className='mb-1 block text-xs text-muted-foreground'>Hasta</Label>
-                  <Input
-                    type='date'
-                    value={dateTo}
-                    onChange={(e) => setDateTo(e.target.value)}
-                  />
-                </div>
-              </div>
-            </div>
+              )}
+            </form>
 
             {loading ? (
-              <div className='py-8 text-center text-sm text-muted-foreground'>
+              <div className='py-10 text-center text-sm text-muted-foreground'>
                 Cargando documentos de facturación...
               </div>
             ) : (
-              <div className='overflow-x-auto rounded-md border'>
+              <div className='overflow-x-auto rounded-lg border border-emerald-950/10'>
                 <Table>
-                  <TableHeader>
+                  <TableHeader className='bg-muted/35'>
                     <TableRow>
-                      <TableHead>ID Documento</TableHead>
-                      <TableHead>Canal</TableHead>
-                      <TableHead>Cliente</TableHead>
-                      <TableHead>Fecha</TableHead>
-                      <TableHead className='text-right'>Total</TableHead>
-                      <TableHead className='text-right'>Pagado</TableHead>
-                      <TableHead className='text-right'>Pendiente</TableHead>
-                      <TableHead>Estado</TableHead>
-                      <TableHead className='text-right'>Acción</TableHead>
+                      <TableHead className='text-[11px] font-semibold uppercase'>ID Documento</TableHead>
+                      <TableHead className='text-[11px] font-semibold uppercase'>Canal</TableHead>
+                      <TableHead className='text-[11px] font-semibold uppercase'>Cliente</TableHead>
+                      <TableHead className='text-[11px] font-semibold uppercase'>Fecha</TableHead>
+                      <TableHead className='text-right text-[11px] font-semibold uppercase'>Total</TableHead>
+                      <TableHead className='text-right text-[11px] font-semibold uppercase'>Pagado</TableHead>
+                      <TableHead className='text-right text-[11px] font-semibold uppercase'>Pendiente</TableHead>
+                      <TableHead className='text-[11px] font-semibold uppercase'>Estado</TableHead>
+                      <TableHead className='text-right text-[11px] font-semibold uppercase'>Acción</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -424,7 +542,7 @@ export default function FacturacionCentroPage() {
                             </TableCell>
                             <TableCell className='text-right'>
                               <Link href={row.href}>
-                                <Button variant='outline' size='sm' className='h-8 px-2.5'>
+                                <Button variant='outline' size='sm' className='h-8 bg-white px-2.5 text-xs'>
                                   <IconEye className='mr-1 h-3.5 w-3.5' />
                                   Ver
                                 </Button>

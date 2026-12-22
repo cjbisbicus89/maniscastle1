@@ -19,6 +19,7 @@ import { ArrowLeft, Loader2 } from 'lucide-react';
 import purchaseManagementService from '@/features/compras/services/purchase-management.service';
 import type { Batch, BatchFormData } from '@/features/compras/types/purchase.types';
 import RelatedSelect from '@/features/compras/components/RelatedSelect';
+import UOMSelect from '@/components/produccion/uom-select';
 
 export default function ActualizarLotePage() {
   const params = useParams();
@@ -115,30 +116,33 @@ export default function ActualizarLotePage() {
   }
 
   return (
-    <div className="p-6">
-      <div className="mb-6">
-        <Button 
-          variant="ghost" 
-          onClick={() => router.push(`/dashboard/compras/lotes/detalle/${params.id}`)}
-          className="mb-4"
-        >
-          <ArrowLeft className="h-4 w-4 mr-2" />
-          Volver
-        </Button>
-        <h1 className="text-2xl font-bold mb-2">Actualizar Lote</h1>
-        <p className="text-muted-foreground">Modificar lote existente</p>
+    <div className="w-full space-y-4 p-6">
+      <div className="flex flex-col gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3 shadow-xs dark:bg-card sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-3">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => router.push(`/dashboard/compras/lotes/detalle/${params.id}`)}
+            className="h-9 gap-1.5 whitespace-nowrap"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Volver
+          </Button>
+          <h1 className="text-base font-bold tracking-tight text-foreground sm:text-lg">
+            Actualizar Lote: {String(params.id || '')}
+          </h1>
+        </div>
       </div>
 
       {error && (
-        <Alert variant="destructive" className="mb-6">
+        <Alert variant="destructive">
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
 
-      <Card>
+      <Card className="rounded-xl border-emerald-950/10 bg-white shadow-xs dark:bg-card">
         <CardHeader>
           <CardTitle>Información del Lote</CardTitle>
-          <CardDescription>Modifique los campos requeridos</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -208,11 +212,10 @@ export default function ActualizarLotePage() {
 
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <Label htmlFor="stock_uom">Unidad de Medida</Label>
-                <Input
-                  id="stock_uom"
-                  value={formData.stock_uom}
-                  onChange={(e) => handleInputChange('stock_uom', e.target.value)}
+                <UOMSelect
+                  label="Unidad de Medida (UOM)"
+                  value={formData.stock_uom || 'Kg'}
+                  onChange={(value) => handleInputChange('stock_uom', value)}
                 />
               </div>
               <div className="flex items-center space-x-2 mt-6">

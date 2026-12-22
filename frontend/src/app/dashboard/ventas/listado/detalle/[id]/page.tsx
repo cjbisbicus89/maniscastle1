@@ -36,7 +36,6 @@ export default function FacturaDetallePage({ params }: { params: Promise<{ id: s
         setLoading(true);
         setError(null);
         const response = await ventasManagementService.getSalesInvoice(resolvedParams.id);
-        console.log('Sales Invoice response:', response);
         
         if (response.success && response.data) {
           setInvoice(response.data);
@@ -124,16 +123,30 @@ export default function FacturaDetallePage({ params }: { params: Promise<{ id: s
         signatureSlots={signatureSlots}
       />
 
-      <div className="max-w-4xl mx-auto print:hidden">
-        <div className="flex justify-between items-center mb-6">
-          <div>
+      <div className="w-full space-y-4 print:hidden">
+        {/* Cabecera ejecutiva blanca */}
+        <div className="flex flex-col gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3.5 shadow-xs dark:bg-card sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-wrap items-center gap-3">
             <Link href="/dashboard/ventas/listado">
-              <Button variant="ghost" size="sm">
-                <IconArrowLeft className="mr-2 h-4 w-4" /> Volver
+              <Button variant="outline" size="sm" className="h-9 gap-1.5 whitespace-nowrap bg-white">
+                <IconArrowLeft className="h-4 w-4" /> Volver
               </Button>
             </Link>
-            <h1 className="text-2xl font-bold mt-2">Detalle Factura de Venta</h1>
-            <p className="text-muted-foreground">{invoice.name}</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-base font-bold tracking-tight text-foreground sm:text-lg">
+                Factura de Venta: {invoice.name}
+              </h1>
+              <Badge
+                variant="outline"
+                className={
+                  invoice.status === 'Paid'
+                    ? 'border-emerald-300 bg-emerald-100 text-emerald-800'
+                    : 'border-slate-300 bg-slate-100 text-slate-700'
+                }
+              >
+                {invoice.status || '-'}
+              </Badge>
+            </div>
           </div>
           <div className="flex items-center gap-2">
             <PrintWithSignaturesButton
@@ -141,70 +154,68 @@ export default function FacturaDetallePage({ params }: { params: Promise<{ id: s
               signatureLabels={signatureLabels}
               slots={signatureSlots}
               onChangeSlots={setSignatureSlots}
+              className="h-9 bg-white"
             />
-            <Badge variant={invoice.status === 'Paid' ? 'default' : invoice.status === 'Unpaid' ? 'secondary' : 'outline'}>
-              {invoice.status || '-'}
-            </Badge>
           </div>
         </div>
 
-        <div className="space-y-6">
-          <div className="grid grid-cols-2 gap-4">
+        <div className="space-y-6 rounded-xl border border-emerald-950/10 bg-white p-5 shadow-xs dark:bg-card sm:p-6">
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
             <div>
-              <h3 className="font-semibold">Cliente</h3>
-              <p>{invoice.customer_name}</p>
+              <h3 className="text-xs font-semibold uppercase text-muted-foreground">Cliente</h3>
+              <p className="mt-1 font-semibold">{invoice.customer_name}</p>
             </div>
             <div>
-              <h3 className="font-semibold">Fecha</h3>
-              <p>{invoice.posting_date}</p>
+              <h3 className="text-xs font-semibold uppercase text-muted-foreground">Fecha</h3>
+              <p className="mt-1 font-medium">{invoice.posting_date}</p>
             </div>
             <div>
-              <h3 className="font-semibold">Vencimiento</h3>
-              <p>{invoice.due_date}</p>
+              <h3 className="text-xs font-semibold uppercase text-muted-foreground">Vencimiento</h3>
+              <p className="mt-1 font-medium">{invoice.due_date || '-'}</p>
             </div>
             <div>
-              <h3 className="font-semibold">Total</h3>
-              <p>{invoice.grand_total.toLocaleString()}</p>
+              <h3 className="text-xs font-semibold uppercase text-muted-foreground">Estado Doc</h3>
+              <p className="mt-1 font-medium">{invoice.docstatus === 1 ? 'Confirmado' : 'Borrador'}</p>
             </div>
             <div>
-              <h3 className="font-semibold">Pagado</h3>
-              <p>{invoice.paid_amount.toLocaleString()}</p>
+              <h3 className="text-xs font-semibold uppercase text-muted-foreground">Total</h3>
+              <p className="mt-1 font-bold text-emerald-700">${invoice.grand_total.toLocaleString('es-CO')}</p>
             </div>
             <div>
-              <h3 className="font-semibold">Pendiente</h3>
-              <p>{invoice.outstanding_amount.toLocaleString()}</p>
+              <h3 className="text-xs font-semibold uppercase text-muted-foreground">Pagado</h3>
+              <p className="mt-1 font-medium">${invoice.paid_amount.toLocaleString('es-CO')}</p>
             </div>
             <div>
-              <h3 className="font-semibold">Estado Doc</h3>
-              <p>{invoice.docstatus === 1 ? 'Confirmado' : 'Borrador'}</p>
+              <h3 className="text-xs font-semibold uppercase text-muted-foreground">Pendiente</h3>
+              <p className="mt-1 font-medium">${invoice.outstanding_amount.toLocaleString('es-CO')}</p>
             </div>
             <div>
-              <h3 className="font-semibold">Cuenta Débito</h3>
-              <p>{invoice.debit_to}</p>
+              <h3 className="text-xs font-semibold uppercase text-muted-foreground">Cuenta Débito</h3>
+              <p className="mt-1 text-sm font-medium">{invoice.debit_to || '-'}</p>
             </div>
           </div>
 
           <div>
-            <h3 className="font-semibold mb-4">Items</h3>
-            <div className="border rounded">
-              <table className="w-full">
-                <thead>
+            <h3 className="mb-3 text-sm font-semibold">Ítems</h3>
+            <div className="overflow-x-auto rounded-lg border border-emerald-950/10">
+              <table className="w-full text-sm">
+                <thead className="bg-muted/35 text-[11px] font-semibold uppercase text-muted-foreground">
                   <tr className="border-b">
-                    <th className="text-left p-3">Código</th>
-                    <th className="text-left p-3">Nombre</th>
-                    <th className="text-right p-3">Cantidad</th>
-                    <th className="text-right p-3">Precio</th>
-                    <th className="text-right p-3">Total</th>
+                    <th className="p-3 text-left">Código</th>
+                    <th className="p-3 text-left">Nombre</th>
+                    <th className="p-3 text-right">Cantidad</th>
+                    <th className="p-3 text-right">Precio</th>
+                    <th className="p-3 text-right">Total</th>
                   </tr>
                 </thead>
                 <tbody>
                   {invoice.items?.map((item, index) => (
-                    <tr key={index} className="border-b">
-                      <td className="p-3">{item.item_code}</td>
-                      <td className="p-3">{item.item_name}</td>
-                      <td className="text-right p-3">{formatNumber(item.qty)}</td>
-                      <td className="text-right p-3">{formatNumber(item.rate)}</td>
-                      <td className="text-right p-3">{formatNumber(item.amount)}</td>
+                    <tr key={index} className="border-b last:border-b-0">
+                      <td className="p-3 font-mono text-xs">{item.item_code}</td>
+                      <td className="p-3 font-medium">{item.item_name}</td>
+                      <td className="p-3 text-right">{formatNumber(item.qty)}</td>
+                      <td className="p-3 text-right">${formatNumber(item.rate)}</td>
+                      <td className="p-3 text-right font-semibold">${formatNumber(item.amount)}</td>
                     </tr>
                   ))}
                 </tbody>

@@ -308,8 +308,8 @@ export const UserForm: React.FC<UserFormProps> = ({
               u.email.toLowerCase() === nameLower
           );
           if (match && match.roles.length > 0) {
-            const ids = match.roles.map((r) => r.roleId);
-            const primary = match.roles.find((r) => r.isPrimary)?.roleId || ids[0];
+            const ids = match.roles.map((r) => r.id);
+            const primary = match.roles.find((r) => r.isPrimary)?.id || ids[0];
             setSelectedRbacRoleIds(ids);
             setPrimaryRbacRoleId(primary);
           } else {
@@ -600,7 +600,7 @@ export const UserForm: React.FC<UserFormProps> = ({
               </div>
             )}
 
-            <TabsList className='grid h-12 w-full grid-cols-4 rounded-none bg-transparent p-1'>
+            <TabsList className='grid h-auto min-h-12 w-full grid-cols-2 rounded-none bg-transparent p-1 sm:h-12 sm:grid-cols-4'>
               <TabsTrigger
                 value='basic'
                 type='button'

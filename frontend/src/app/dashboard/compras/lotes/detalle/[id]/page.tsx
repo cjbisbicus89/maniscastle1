@@ -422,50 +422,50 @@ export default function DetalleLotePage() {
             </Alert>
           )}
 
-          {/* Dos Cards corporativas blancas lado a lado (7 / 5) */}
-          <div className='grid grid-cols-1 items-stretch gap-4 xl:grid-cols-12'>
-            {/* Card izquierda — Información del Lote */}
-            <Card className='flex flex-col rounded-xl border-emerald-950/10 bg-white shadow-xs dark:bg-card xl:col-span-7'>
-              <CardHeader className='px-4 py-3'>
-                <CardTitle className='flex items-center gap-2 text-sm font-semibold text-foreground'>
+          {/* Cinta única ejecutiva: Información del Lote + Etiqueta QR */}
+          <div className='rounded-xl border border-emerald-950/10 bg-white shadow-xs dark:bg-card'>
+            <div className='grid grid-cols-1 divide-y divide-emerald-950/10 xl:grid-cols-12 xl:divide-x xl:divide-y-0'>
+              {/* Izquierda (7 cols) — Información del Lote */}
+              <div className='space-y-3.5 p-4 xl:col-span-7'>
+                <div className='flex items-center gap-2 border-b border-emerald-950/10 pb-2'>
                   <span className='flex h-6 w-6 items-center justify-center rounded-md bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70'>
                     <IconKey className='h-3.5 w-3.5' />
                   </span>
-                  {t('batch.information')}
-                </CardTitle>
-              </CardHeader>
-              <Separator />
-              <CardContent className='flex-1 space-y-4 p-4'>
+                  <span className='text-xs font-bold uppercase tracking-wide text-foreground'>
+                    {t('batch.information')}
+                  </span>
+                </div>
+
                 {/* KPI destacado de existencias del lote */}
-                <div className='flex items-center justify-between gap-3 rounded-lg border border-emerald-200/80 bg-emerald-50/50 px-4 py-3'>
+                <div className='flex items-center justify-between gap-3 rounded-lg border border-emerald-200/80 bg-emerald-50/50 px-3.5 py-2.5'>
                   <div>
-                    <p className='text-[11px] font-medium uppercase tracking-wide text-emerald-800/80'>
+                    <p className='text-[10px] font-semibold uppercase tracking-wide text-emerald-800/80'>
                       {t('batch.batch_qty')}
                     </p>
                     <div className='flex items-baseline gap-2'>
                       <p className='text-2xl font-bold tracking-tight text-emerald-950'>
                         {formatNumber(batch.batch_qty ?? 0)}
                       </p>
-                      <span className='text-sm font-medium text-emerald-900/80'>
+                      <span className='text-xs font-semibold text-emerald-900/80'>
                         {batch.stock_uom || 'Und'}
                       </span>
                     </div>
                   </div>
                   <div className='text-right'>
-                    <p className='text-[11px] font-medium uppercase tracking-wide text-emerald-800/80'>
+                    <p className='text-[10px] font-semibold uppercase tracking-wide text-emerald-800/80'>
                       Disponibilidad
                     </p>
                     {Number(batch.batch_qty || 0) > 0 ? (
                       <Badge
                         variant='outline'
-                        className='mt-1 border-emerald-300 bg-white text-xs font-semibold text-emerald-800'
+                        className='mt-0.5 border-emerald-300 bg-white text-xs font-semibold text-emerald-800'
                       >
                         {t('batch.in_stock')}
                       </Badge>
                     ) : (
                       <Badge
                         variant='outline'
-                        className='mt-1 border-slate-300 bg-white text-xs text-slate-600'
+                        className='mt-0.5 border-slate-300 bg-white text-xs text-slate-600'
                       >
                         Sin stock
                       </Badge>
@@ -474,63 +474,63 @@ export default function DetalleLotePage() {
                 </div>
 
                 {/* Cuadrícula de campos */}
-                <div className='grid grid-cols-2 gap-x-5 gap-y-3 sm:grid-cols-3'>
+                <div className='grid grid-cols-2 gap-x-5 gap-y-2.5 sm:grid-cols-3'>
                   <div className='col-span-2'>
-                    <p className='text-[11px] font-medium uppercase tracking-wide text-muted-foreground'>
+                    <p className='text-[10px] font-semibold uppercase tracking-wide text-muted-foreground'>
                       {t('batch.batch_id')}
                     </p>
-                    <p className='font-mono text-sm font-semibold text-foreground'>
+                    <p className='font-mono text-xs font-bold text-foreground'>
                       {batch.batch_id || batch.name}
                     </p>
                   </div>
                   <div>
-                    <p className='text-[11px] font-medium uppercase tracking-wide text-muted-foreground'>
+                    <p className='text-[10px] font-semibold uppercase tracking-wide text-muted-foreground'>
                       {t('batch.item_code')}
                     </p>
-                    <p className='font-mono text-sm font-semibold text-foreground'>{batch.item}</p>
+                    <p className='font-mono text-xs font-semibold text-foreground'>{batch.item}</p>
                   </div>
                   <div className='col-span-2'>
-                    <p className='text-[11px] font-medium uppercase tracking-wide text-muted-foreground'>
+                    <p className='text-[10px] font-semibold uppercase tracking-wide text-muted-foreground'>
                       {t('batch.item_name')}
                     </p>
-                    <p className='text-sm font-medium text-foreground'>{batch.item_name || '—'}</p>
+                    <p className='text-xs font-semibold text-foreground'>{batch.item_name || '—'}</p>
                   </div>
                   <div>
-                    <p className='text-[11px] font-medium uppercase tracking-wide text-muted-foreground'>
+                    <p className='text-[10px] font-semibold uppercase tracking-wide text-muted-foreground'>
                       {t('batch.supplier')}
                     </p>
-                    <p className='text-sm font-medium text-foreground'>{batch.supplier || '—'}</p>
+                    <p className='text-xs font-medium text-foreground'>{batch.supplier || '—'}</p>
                   </div>
                   <div>
-                    <p className='text-[11px] font-medium uppercase tracking-wide text-muted-foreground'>
+                    <p className='text-[10px] font-semibold uppercase tracking-wide text-muted-foreground'>
                       {t('batch.manufacturing_date')}
                     </p>
-                    <p className='text-sm font-medium text-foreground'>
+                    <p className='text-xs font-medium text-foreground'>
                       {batch.manufacturing_date || '—'}
                     </p>
                   </div>
                   <div>
-                    <p className='text-[11px] font-medium uppercase tracking-wide text-muted-foreground'>
+                    <p className='text-[10px] font-semibold uppercase tracking-wide text-muted-foreground'>
                       {t('batch.expiry_date')}
                     </p>
-                    <p className='text-sm font-medium text-foreground'>
+                    <p className='text-xs font-medium text-foreground'>
                       {batch.expiry_date || 'Sin vencimiento'}
                     </p>
                   </div>
                   {batch.reference_name && (
                     <div>
-                      <p className='text-[11px] font-medium uppercase tracking-wide text-muted-foreground'>
+                      <p className='text-[10px] font-semibold uppercase tracking-wide text-muted-foreground'>
                         {t('batch.reference')}
                       </p>
                       {referenceHref ? (
                         <Link
                           href={referenceHref}
-                          className='font-mono text-sm font-semibold text-emerald-700 underline-offset-2 hover:underline'
+                          className='font-mono text-xs font-semibold text-emerald-700 underline-offset-2 hover:underline'
                         >
                           {batch.reference_name}
                         </Link>
                       ) : (
-                        <p className='font-mono text-sm font-medium text-foreground'>
+                        <p className='font-mono text-xs font-medium text-foreground'>
                           {batch.reference_name}
                         </p>
                       )}
@@ -539,28 +539,25 @@ export default function DetalleLotePage() {
                 </div>
 
                 {batch.description && (
-                  <div className='rounded-lg border bg-muted/25 px-3 py-2.5'>
-                    <p className='text-[11px] font-medium uppercase tracking-wide text-muted-foreground'>
+                  <div className='rounded-md border bg-muted/25 px-2.5 py-2'>
+                    <p className='text-[10px] font-semibold uppercase tracking-wide text-muted-foreground'>
                       {t('batch.description')}
                     </p>
-                    <p className='mt-0.5 text-sm text-foreground'>{batch.description}</p>
+                    <p className='mt-0.5 text-xs text-foreground'>{batch.description}</p>
                   </div>
                 )}
-              </CardContent>
-            </Card>
+              </div>
 
-            {/* Card derecha — Código QR Personalizado por Cliente + Lector Láser (+/-) */}
-            <Card className='flex flex-col rounded-xl border-emerald-950/10 bg-white shadow-xs dark:bg-card xl:col-span-5'>
-              <CardHeader className='px-4 py-3'>
-                <CardTitle className='flex items-center gap-2 text-sm font-semibold text-foreground'>
+              {/* Derecha (5 cols) — Código QR Personalizado por Cliente + Lector Láser (+/-) */}
+              <div className='p-4 xl:col-span-5'>
+                <div className='mb-3 flex items-center gap-2 border-b border-emerald-950/10 pb-2'>
                   <span className='flex h-6 w-6 items-center justify-center rounded-md bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70'>
                     <IconQrcode className='h-3.5 w-3.5' />
                   </span>
-                  Etiqueta QR del Lote y Control de Stock (+/-)
-                </CardTitle>
-              </CardHeader>
-              <Separator />
-              <CardContent className='flex-1 p-4'>
+                  <span className='text-xs font-bold uppercase tracking-wide text-foreground'>
+                    Etiqueta QR del Lote y Control de Stock (+/-)
+                  </span>
+                </div>
                 <QrProductLabel
                   itemCode={batch.item}
                   itemName={batch.item_name}
@@ -568,8 +565,8 @@ export default function DetalleLotePage() {
                   defaultClient={batch.supplier || ''}
                   quantity={Number(batch.batch_qty || 0)}
                 />
-              </CardContent>
-            </Card>
+              </div>
+            </div>
           </div>
 
           {/* Franja compacta de Trazabilidad */}

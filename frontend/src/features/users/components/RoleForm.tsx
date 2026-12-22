@@ -192,7 +192,7 @@ export const RoleForm: React.FC<RoleFormProps> = ({
         <Form {...form} form={form} onSubmit={form.handleSubmit(handleSubmit, onError)}>
           <form onSubmit={form.handleSubmit(handleSubmit, onError)} className="space-y-6">
             <Tabs defaultValue="basic" className="w-full">
-              <TabsList className="grid w-full grid-cols-3">
+              <TabsList className="grid h-auto w-full grid-cols-1 sm:h-9 sm:grid-cols-3">
                 <TabsTrigger value="basic">Basic Info</TabsTrigger>
                 <TabsTrigger value="permissions">Permissions</TabsTrigger>
                 <TabsTrigger value="ui">UI Configuration</TabsTrigger>

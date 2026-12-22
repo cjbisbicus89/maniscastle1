@@ -24,6 +24,8 @@ export interface StockEntry {
   posting_date: string;
   posting_time?: string;
   company: string;
+  from_warehouse?: string;
+  to_warehouse?: string;
   status: 'Draft' | 'Submitted' | 'Completed' | 'Cancelled';
   docstatus: 0 | 1 | 2;
   module_name?: string;
@@ -53,6 +55,8 @@ export interface StockEntryItem {
   item_group?: string;
   item_type?: string;
   uom?: string;
+  stock_uom?: string;
+  batch_no?: string;
   presentation?: number;
   qty: number;
   s_warehouse?: string;

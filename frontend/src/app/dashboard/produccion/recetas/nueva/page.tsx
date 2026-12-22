@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input';
 import { NumberInput } from '@/components/ui/number-input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { IconArrowLeft, IconPlus, IconTrash, IconLoader } from '@tabler/icons-react';
+import { IconArrowLeft, IconCheck, IconFileText, IconPlus, IconTrash, IconLoader } from '@tabler/icons-react';
 import Link from 'next/link';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -28,6 +28,8 @@ export default function RecetasNuevaPage() {
   const { t } = useTranslation(['production', 'common']);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [highlightedIndex, setHighlightedIndex] = useState<number | null>(null);
+  const itemRowRefs = useRef<Array<HTMLDivElement | null>>([]);
   
   const [formData, setFormData] = useState<BOMFormData>({
     item: '',
@@ -49,20 +51,38 @@ export default function RecetasNuevaPage() {
   });
 
   const addItem = () => {
-    setFormData({
-      ...formData,
-      items: [...formData.items, { 
-        item_code: '', 
-        item_name: '', 
-        qty: 1, 
-        uom: '',
-        stock_qty: 1,
-        rate: 0,
-        do_not_explode: 0,
-        allow_alternative_item: 0,
-        include_item_in_manufacturing: 1
-      } as BOMItem]
-    });
+    const nextIndex = formData.items.length;
+    setFormData((prev) => ({
+      ...prev,
+      items: [
+        ...prev.items,
+        {
+          item_code: '',
+          item_name: '',
+          qty: 1,
+          uom: '',
+          stock_qty: 1,
+          rate: 0,
+          do_not_explode: 0,
+          allow_alternative_item: 0,
+          include_item_in_manufacturing: 1,
+        } as BOMItem,
+      ],
+    }));
+    setHighlightedIndex(nextIndex);
+    window.setTimeout(() => {
+      const targetRow = itemRowRefs.current[nextIndex];
+      if (targetRow) {
+        targetRow.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        const firstFocusable = targetRow.querySelector<HTMLElement>(
+          'button[role="combobox"], input:not([type="hidden"])',
+        );
+        firstFocusable?.focus();
+      }
+    }, 80);
+    window.setTimeout(() => {
+      setHighlightedIndex((curr) => (curr === nextIndex ? null : curr));
+    }, 1800);
   };
 
   const removeItem = (index: number) => {
@@ -103,7 +123,6 @@ export default function RecetasNuevaPage() {
       return;
     }
     
-    console.log('Form data before submit:', JSON.stringify(formData, null, 2));
     
     try {
       setLoading(true);
@@ -162,12 +181,11 @@ export default function RecetasNuevaPage() {
       delete (submitData as any).must_be_whole_number;
       delete (submitData as any).stock_uom;
 
-      console.log('Submitting data (Architectural Root Cause Fix):', JSON.stringify(submitData, null, 2));
       const response = await productionManagementService.createBOM(submitData);
       
       if (response.success) {
         toast.success(t('common:saved_successfully'));
-        router.push('/dashboard/produccion/recetas');
+        router.push('/dashboard/produccion/recetas/listado');
       } else {
         setError(response.message || t('common:error'));
       }
@@ -181,355 +199,421 @@ export default function RecetasNuevaPage() {
 
   return (
     <PageContainer scrollable>
-      <div className="max-w-6xl mx-auto space-y-4">
+      <div className="w-full min-w-0 space-y-3">
+        <form onSubmit={handleSubmit} className="space-y-3">
+          {/* Encabezado corporativo compacto con acciones rápidas */}
+          <div className="flex flex-col justify-between gap-2.5 rounded-xl border border-emerald-950/10 bg-white px-4 py-2.5 shadow-xs dark:bg-card sm:flex-row sm:items-center">
+            <div className="flex items-center gap-3">
+              <Link href="/dashboard/produccion/recetas/listado">
+                <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5 px-2.5 text-xs">
+                  <IconArrowLeft className="h-3.5 w-3.5" />
+                  {t('common:back')}
+                </Button>
+              </Link>
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70">
+                <IconFileText className="h-4 w-4" />
+              </span>
+              <div>
+                <h1 className="text-base font-bold leading-tight tracking-tight text-foreground">
+                  {t('production:bom.new_title')}
+                </h1>
+              </div>
+            </div>
 
-        {/* Navegación */}
-        <div className="flex items-center gap-2">
-          <Link href="/dashboard/produccion/recetas">
-            <Button variant="ghost" size="sm" className="min-h-[44px]">
-              <IconArrowLeft className="mr-2 h-4 w-4" />
-              {t('common:back')}
-            </Button>
-          </Link>
-        </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <Link href="/dashboard/produccion/recetas/listado">
+                <Button type="button" variant="outline" size="sm" className="h-8 px-3 text-xs">
+                  {t('common:cancel')}
+                </Button>
+              </Link>
+              <Button
+                type="submit"
+                size="sm"
+                disabled={loading || formData.items.length === 0}
+                className="h-8 gap-1.5 bg-emerald-700 px-4 text-xs text-white hover:bg-emerald-800"
+              >
+                {loading ? (
+                  <>
+                    <IconLoader className="h-3.5 w-3.5 animate-spin" />
+                    {t('common:saving')}
+                  </>
+                ) : (
+                  <>
+                    <IconCheck className="h-3.5 w-3.5" />
+                    Guardar Receta
+                  </>
+                )}
+              </Button>
+            </div>
+          </div>
 
-        {/* Card única — formulario compacto */}
-        <Card>
-          <CardHeader>
-            <CardTitle>{t('production:bom.new_title')}</CardTitle>
-            <p className="text-sm text-muted-foreground">{t('production:bom.new_description')}</p>
-          </CardHeader>
-          <Separator />
-          <CardContent className="p-4 sm:p-5 lg:p-6">
-            <form onSubmit={handleSubmit} className="space-y-8">
-            {error && (
-              <Alert variant="destructive">
-                <AlertDescription>{error}</AlertDescription>
-              </Alert>
-            )}
+          {error && (
+            <Alert variant="destructive">
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
 
-              {/* Dos secciones lado a lado: Información General y Configuración de Producción */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          {/* Cinta única compacta a ancho completo: Información General + Configuración de Producción */}
+          <div className="rounded-xl border border-emerald-950/10 bg-white px-4 py-3.5 shadow-xs dark:bg-card">
+            {/* Fila 1: Producto, Cantidad, UOM, Empresa, Moneda */}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
+              <div className="lg:col-span-4 [&_button]:w-full">
+                <ItemSelect
+                  value={formData.item}
+                  onChange={(value, item) => {
+                    setFormData((prev) => ({
+                      ...prev,
+                      item: value,
+                      uom: item?.stock_uom || prev.uom,
+                      stock_uom: item?.stock_uom || prev.stock_uom,
+                      description: item?.item_name || prev.description,
+                    }));
+                  }}
+                  label="Producto Terminado (Ítem)"
+                  placeholder={t('common:select_item')}
+                  required
+                />
+              </div>
 
-                {/* Card izquierda — Sección General */}
-                <Card>
-                  <CardHeader className="pb-3">
-                    <CardTitle className="text-base">{t('production:bom.section_general')}</CardTitle>
-                  </CardHeader>
-                  <Separator />
-                  <CardContent className="p-4 sm:p-5 lg:p-6 space-y-4">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <div className="sm:col-span-2 space-y-2">
+              <div className="space-y-1.5 lg:col-span-2">
+                <Label htmlFor="quantity" className="text-xs font-semibold text-foreground">
+                  {t('production:bom.quantity')} <span className="text-red-500">*</span>
+                </Label>
+                <NumberInput
+                  id="quantity"
+                  value={formData.quantity}
+                  onChange={(value) => setFormData({ ...formData, quantity: value })}
+                  decimals={2}
+                  className="h-9 w-full bg-white"
+                  required
+                />
+              </div>
+
+              <div className="lg:col-span-2 [&_button]:w-full">
+                <UOMSelect
+                  value={formData.uom || ''}
+                  onChange={(value, uomData) =>
+                    setFormData({
+                      ...formData,
+                      uom: value,
+                      must_be_whole_number: uomData?.must_be_whole_number === 1,
+                    })
+                  }
+                  label={t('production:bom.uom')}
+                  placeholder={t('common:select_uom')}
+                />
+              </div>
+
+              <div className="lg:col-span-2 [&_button]:w-full">
+                <CompanySelect
+                  value={formData.company || ''}
+                  onChange={(value) => setFormData({ ...formData, company: value })}
+                  label="Empresa"
+                  placeholder="Seleccionar..."
+                />
+              </div>
+
+              <div className="lg:col-span-2 [&_button]:w-full">
+                <CurrencySelect
+                  value={formData.currency || ''}
+                  onChange={(value) => setFormData({ ...formData, currency: value })}
+                  label="Moneda"
+                  placeholder="Seleccionar..."
+                />
+              </div>
+            </div>
+
+            {/* Fila 2: Lista de Precios, % Merma, Cant. Merma, Descripción */}
+            <div className="mt-3 grid grid-cols-1 gap-3 border-t border-emerald-950/10 pt-3 sm:grid-cols-2 lg:grid-cols-12">
+              <div className="lg:col-span-3 [&_button]:w-full">
+                <PriceListSelect
+                  value={formData.buying_price_list || ''}
+                  onChange={(value) => setFormData({ ...formData, buying_price_list: value })}
+                  label={t('production:bom.price_list')}
+                  placeholder={t('common:select_price_list')}
+                />
+              </div>
+
+              <div className="space-y-1.5 lg:col-span-2">
+                <Label
+                  htmlFor="process_loss_percentage"
+                  className="text-xs font-semibold text-foreground"
+                >
+                  % Merma
+                </Label>
+                <NumberInput
+                  id="process_loss_percentage"
+                  value={formData.process_loss_percentage || 0}
+                  onChange={(value) =>
+                    setFormData({ ...formData, process_loss_percentage: value })
+                  }
+                  decimals={2}
+                  className="h-9 w-full bg-white"
+                />
+              </div>
+
+              <div className="space-y-1.5 lg:col-span-2">
+                <Label
+                  htmlFor="process_loss_qty"
+                  className="text-xs font-semibold text-foreground"
+                >
+                  Cant. Merma
+                </Label>
+                <NumberInput
+                  id="process_loss_qty"
+                  value={formData.process_loss_qty || 0}
+                  onChange={(value) => setFormData({ ...formData, process_loss_qty: value })}
+                  decimals={2}
+                  className="h-9 w-full bg-white"
+                />
+              </div>
+
+              <div className="space-y-1.5 lg:col-span-5">
+                <Label htmlFor="description" className="text-xs font-semibold text-foreground">
+                  {t('common:description')}
+                </Label>
+                <Input
+                  id="description"
+                  value={formData.description || ''}
+                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                  placeholder={t('common:description_placeholder')}
+                  className="h-9 w-full bg-white"
+                />
+              </div>
+            </div>
+
+            {/* Fila 3: Cinta horizontal compacta de opciones */}
+            <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-emerald-950/10 pt-2.5">
+              <label
+                htmlFor="is_active"
+                className="flex cursor-pointer items-center gap-2 text-xs font-medium text-foreground"
+              >
+                <Checkbox
+                  id="is_active"
+                  checked={formData.is_active === 1 || formData.is_active === true}
+                  onCheckedChange={(checked) =>
+                    setFormData({ ...formData, is_active: checked ? 1 : 0 })
+                  }
+                />
+                <span>{t('production:bom.is_active')}</span>
+              </label>
+
+              <label
+                htmlFor="is_default"
+                className="flex cursor-pointer items-center gap-2 text-xs font-medium text-foreground"
+              >
+                <Checkbox
+                  id="is_default"
+                  checked={formData.is_default === 1 || formData.is_default === true}
+                  onCheckedChange={(checked) =>
+                    setFormData({ ...formData, is_default: checked ? 1 : 0 })
+                  }
+                />
+                <span>{t('production:bom.is_default')}</span>
+              </label>
+
+              <label
+                htmlFor="with_operations"
+                className="flex cursor-pointer items-center gap-2 text-xs font-medium text-foreground"
+              >
+                <Checkbox
+                  id="with_operations"
+                  checked={formData.with_operations === 1 || formData.with_operations === true}
+                  onCheckedChange={(checked) =>
+                    setFormData({ ...formData, with_operations: checked ? 1 : 0 })
+                  }
+                />
+                <span>{t('production:bom.with_operations')}</span>
+              </label>
+
+              <label
+                htmlFor="allow_alternative_item"
+                className="flex cursor-pointer items-center gap-2 text-xs font-medium text-foreground"
+              >
+                <Checkbox
+                  id="allow_alternative_item"
+                  checked={
+                    formData.allow_alternative_item === 1 ||
+                    formData.allow_alternative_item === true
+                  }
+                  onCheckedChange={(checked) =>
+                    setFormData({ ...formData, allow_alternative_item: checked ? 1 : 0 })
+                  }
+                />
+                <span>{t('production:bom.allow_alternative_item')}</span>
+              </label>
+            </div>
+          </div>
+
+          {/* Sección: Materias Primas — Tarjeta blanca compacta a ancho completo */}
+          <div className="rounded-xl border border-emerald-950/10 bg-white shadow-xs dark:bg-card">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-950/10 px-4 py-2.5">
+              <div className="flex items-center gap-2">
+                <h2 className="text-sm font-bold text-foreground">
+                  {t('production:bom.section_items')}
+                </h2>
+                <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
+                  {formData.items.length} {formData.items.length === 1 ? 'insumo' : 'insumos'}
+                </span>
+              </div>
+              <Button
+                type="button"
+                onClick={addItem}
+                size="sm"
+                className="h-8 gap-1.5 bg-emerald-700 px-3 text-xs text-white hover:bg-emerald-800"
+              >
+                <IconPlus className="h-3.5 w-3.5" /> Agregar Materia Prima
+              </Button>
+            </div>
+
+            <div className="space-y-2.5 p-3.5">
+              {formData.items.length === 0 ? (
+                <div className="rounded-lg border border-dashed border-emerald-950/15 bg-muted/20 px-4 py-6 text-center text-xs text-muted-foreground">
+                  Aún no has agregado materias primas. Haz clic en <strong>+ Agregar Materia Prima</strong> para añadir los insumos de la receta.
+                </div>
+              ) : (
+                formData.items.map((item, index) => (
+                  <div
+                    key={index}
+                    ref={(el) => {
+                      itemRowRefs.current[index] = el;
+                    }}
+                    className={
+                      highlightedIndex === index
+                        ? 'rounded-lg border border-emerald-500 bg-emerald-50/30 p-3 shadow-xs ring-2 ring-emerald-400/40 transition-all'
+                        : 'rounded-lg border border-emerald-950/10 bg-white p-3 shadow-2xs transition-all'
+                    }
+                  >
+                    {/* Fila compacta principal en 12 columnas */}
+                    <div className="grid grid-cols-1 items-end gap-2.5 sm:grid-cols-2 lg:grid-cols-12">
+                      <div className="space-y-1 lg:col-span-4 [&_button]:w-full">
+                        <Label className="text-[11px] font-semibold text-foreground">
+                          Insumo #{index + 1} ({t('production:bom.item_code')}){' '}
+                          <span className="text-red-500">*</span>
+                        </Label>
                         <ItemSelect
-                          value={formData.item}
-                          onChange={(value, item) => {
-                            setFormData(prev => ({ 
-                              ...prev, 
-                              item: value,
-                              uom: item?.stock_uom || prev.uom,
-                              stock_uom: item?.stock_uom || prev.stock_uom,
-                              description: item?.item_name || prev.description
-                            }));
+                          value={item.item_code}
+                          onChange={(value, selectedItem) => {
+                            const updates: Partial<BOMItem> = { item_code: value };
+                            if (selectedItem) {
+                              updates.item_name = selectedItem.item_name;
+                              updates.uom = selectedItem.stock_uom || item.uom;
+                            }
+                            updateMultipleItemFields(index, updates);
                           }}
-                          label={t('production:bom.item')}
-                          placeholder={t('common:select_item')}
+                          placeholder={t('production:bom.select_item')}
                           required
                         />
                       </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="quantity">{t('production:bom.quantity')} <span className="text-destructive">*</span></Label>
+
+                      <div className="space-y-1 lg:col-span-1">
+                        <Label className="text-[11px] font-semibold text-foreground">
+                          Cant. <span className="text-red-500">*</span>
+                        </Label>
                         <NumberInput
-                          id="quantity"
-                          value={formData.quantity}
-                          onChange={(value) => setFormData({ ...formData, quantity: value })}
+                          value={item.qty}
+                          onChange={(value) => updateItem(index, 'qty', value)}
                           decimals={2}
-                          className="min-h-[44px]"
+                          className="h-9 w-full bg-white"
                           required
                         />
                       </div>
-                      <div className="space-y-2">
+
+                      <div className="space-y-1 lg:col-span-2 [&_button]:w-full">
+                        <Label className="text-[11px] font-semibold text-foreground">UOM</Label>
                         <UOMSelect
-                          value={formData.uom || ''}
-                          onChange={(value, uomData) => setFormData({ 
-                            ...formData, 
-                            uom: value,
-                            must_be_whole_number: uomData?.must_be_whole_number === 1
-                          })}
-                          label={t('production:bom.uom')}
+                          value={item.uom || ''}
+                          onChange={(value) => updateItem(index, 'uom', value)}
                           placeholder={t('common:select_uom')}
                         />
                       </div>
-                      <div className="sm:col-span-2 space-y-2">
-                        <Label htmlFor="description">{t('common:description')}</Label>
+
+                      <div className="space-y-1 lg:col-span-2">
+                        <Label className="text-[11px] font-semibold text-foreground">
+                          {t('production:bom.rate')}
+                        </Label>
+                        <NumberInput
+                          value={item.rate || 0}
+                          onChange={(value) => updateItem(index, 'rate', value)}
+                          decimals={2}
+                          className="h-9 w-full bg-white"
+                        />
+                      </div>
+
+                      <div className="space-y-1 lg:col-span-2">
+                        <Label className="text-[11px] font-semibold text-foreground">
+                          {t('common:description')}
+                        </Label>
                         <Input
-                          id="description"
-                          value={formData.description || ''}
-                          onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                          placeholder={t('common:description_placeholder')}
-                          className="min-h-[44px]"
+                          value={item.description || ''}
+                          onChange={(e) => updateItem(index, 'description', e.target.value)}
+                          placeholder="Nota..."
+                          className="h-9 w-full bg-white text-xs"
                         />
                       </div>
-                      <div className="space-y-2">
-                        <CompanySelect
-                          value={formData.company || ''}
-                          onChange={(value) => setFormData({ ...formData, company: value })}
-                          label={t('common:company')}
-                          placeholder={t('common:select_company')}
-                        />
-                      </div>
-                      <div className="space-y-2">
-                        <CurrencySelect
-                          value={formData.currency || ''}
-                          onChange={(value) => setFormData({ ...formData, currency: value })}
-                          label={t('common:currency')}
-                          placeholder={t('common:select_currency')}
-                        />
+
+                      <div className="flex justify-end lg:col-span-1">
+                        <Button
+                          type="button"
+                          onClick={() => removeItem(index)}
+                          variant="outline"
+                          size="sm"
+                          title="Quitar materia prima"
+                          className="h-9 w-9 border-red-300 p-0 text-red-700 hover:bg-red-50"
+                        >
+                          <IconTrash className="h-4 w-4" />
+                        </Button>
                       </div>
                     </div>
-                  </CardContent>
-                </Card>
 
-                {/* Card derecha — Sección Configuración de Producción */}
-                <Card>
-                  <CardHeader className="pb-3">
-                    <CardTitle className="text-base">{t('production:bom.section_production')}</CardTitle>
-                  </CardHeader>
-                  <Separator />
-                  <CardContent className="p-4 sm:p-5 lg:p-6 space-y-4">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <div className="sm:col-span-2 space-y-2">
-                        <PriceListSelect
-                          value={formData.buying_price_list || ''}
-                          onChange={(value) => setFormData({ ...formData, buying_price_list: value })}
-                          label={t('production:bom.price_list')}
-                          placeholder={t('common:select_price_list')}
+                    {/* Opciones compactas en línea */}
+                    <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-emerald-950/5 pt-2">
+                      <label
+                        htmlFor={`do_not_explode_${index}`}
+                        className="flex cursor-pointer items-center gap-1.5 text-[11px] text-muted-foreground"
+                      >
+                        <Checkbox
+                          id={`do_not_explode_${index}`}
+                          checked={!!item.do_not_explode}
+                          onCheckedChange={(checked) =>
+                            updateItem(index, 'do_not_explode', checked ? 1 : 0)
+                          }
                         />
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="process_loss_percentage">{t('production:bom.process_loss_percentage')}</Label>
-                        <NumberInput
-                          id="process_loss_percentage"
-                          value={formData.process_loss_percentage || 0}
-                          onChange={(value) => setFormData({ ...formData, process_loss_percentage: value })}
-                          decimals={2}
-                          className="min-h-[44px]"
+                        <span>{t('production:bom.do_not_explode')}</span>
+                      </label>
+                      <label
+                        htmlFor={`allow_alt_${index}`}
+                        className="flex cursor-pointer items-center gap-1.5 text-[11px] text-muted-foreground"
+                      >
+                        <Checkbox
+                          id={`allow_alt_${index}`}
+                          checked={!!item.allow_alternative_item}
+                          onCheckedChange={(checked) =>
+                            updateItem(index, 'allow_alternative_item', checked ? 1 : 0)
+                          }
                         />
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="process_loss_qty">{t('production:bom.process_loss_qty')}</Label>
-                        <NumberInput
-                          id="process_loss_qty"
-                          value={formData.process_loss_qty || 0}
-                          onChange={(value) => setFormData({ ...formData, process_loss_qty: value })}
-                          decimals={2}
-                          className="min-h-[44px]"
+                        <span>{t('production:bom.allow_alternative_item')}</span>
+                      </label>
+                      <label
+                        htmlFor={`include_mfg_${index}`}
+                        className="flex cursor-pointer items-center gap-1.5 text-[11px] text-muted-foreground"
+                      >
+                        <Checkbox
+                          id={`include_mfg_${index}`}
+                          checked={!!item.include_item_in_manufacturing}
+                          onCheckedChange={(checked) =>
+                            updateItem(index, 'include_item_in_manufacturing', checked ? 1 : 0)
+                          }
                         />
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="is_active">{t('production:bom.is_active')}</Label>
-                        <div className="flex items-center space-x-2">
-                          <Checkbox
-                            id="is_active"
-                            checked={formData.is_active === 1 || formData.is_active === true}
-                            onCheckedChange={(checked) => setFormData({ ...formData, is_active: checked ? 1 : 0 })}
-                          />
-                        </div>
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="is_default">{t('production:bom.is_default')}</Label>
-                        <div className="flex items-center space-x-2">
-                          <Checkbox
-                            id="is_default"
-                            checked={formData.is_default === 1 || formData.is_default === true}
-                            onCheckedChange={(checked) => setFormData({ ...formData, is_default: checked ? 1 : 0 })}
-                          />
-                        </div>
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="with_operations">{t('production:bom.with_operations')}</Label>
-                        <div className="flex items-center space-x-2">
-                          <Checkbox
-                            id="with_operations"
-                            checked={formData.with_operations === 1 || formData.with_operations === true}
-                            onCheckedChange={(checked) => setFormData({ ...formData, with_operations: checked ? 1 : 0 })}
-                          />
-                        </div>
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="allow_alternative_item">{t('production:bom.allow_alternative_item')}</Label>
-                        <div className="flex items-center space-x-2">
-                          <Checkbox
-                            id="allow_alternative_item"
-                            checked={formData.allow_alternative_item === 1 || formData.allow_alternative_item === true}
-                            onCheckedChange={(checked) => setFormData({ ...formData, allow_alternative_item: checked ? 1 : 0 })}
-                          />
-                        </div>
-                      </div>
+                        <span>{t('production:bom.include_item_in_manufacturing')}</span>
+                      </label>
                     </div>
-                  </CardContent>
-                </Card>
-
-              </div>
-
-              {/* Sección: Materias Primas — Card completa debajo */}
-              <Card>
-                <CardHeader className="pb-3">
-                  <div className="flex justify-between items-center">
-                    <CardTitle className="text-base">{t('production:bom.section_items')}</CardTitle>
-                    <Button type="button" onClick={addItem} size="sm" className="min-h-[44px]">
-                      <IconPlus className="mr-2 h-4 w-4" /> {t('common:add')}
-                    </Button>
                   </div>
-                </CardHeader>
-                <Separator />
-                <CardContent className="p-4 sm:p-5 lg:p-6 space-y-4">
-                  {formData.items.map((item, index) => (
-                    <Card key={index} className="border border-border">
-                      <CardContent className="p-4 sm:p-5">
-                        {/* Cabecera del Item con botón eliminar */}
-                        <div className="flex justify-between items-center mb-4">
-                          <span className="text-sm font-semibold text-muted-foreground">
-                            {t('production:bom.item')} {index + 1}
-                          </span>
-                          <Button 
-                            type="button" 
-                            onClick={() => removeItem(index)}
-                            variant="ghost" 
-                            size="sm" 
-                            className="min-h-[44px] text-destructive hover:bg-destructive/10"
-                          >
-                            <IconTrash className="h-4 w-4" />
-                          </Button>
-                        </div>
-
-                        {/* Fila 1: Identificación (Códigos y Descripciones) */}
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
-                          <div className="sm:col-span-2 lg:col-span-2 space-y-2">
-                            <Label>{t('production:bom.item_code')} <span className="text-destructive">*</span></Label>
-                            <ItemSelect
-                              value={item.item_code}
-                              onChange={(value, selectedItem) => {
-                                const updates: Partial<BOMItem> = { item_code: value };
-                                if (selectedItem) {
-                                  updates.item_name = selectedItem.item_name;
-                                  updates.uom = selectedItem.stock_uom || item.uom;
-                                }
-                                updateMultipleItemFields(index, updates);
-                              }}
-                              placeholder={t('production:bom.select_item')}
-                              required
-                            />
-                          </div>
-                          <div className="space-y-2">
-                            <Label>{t('production:bom.qty')} <span className="text-destructive">*</span></Label>
-                            <NumberInput
-                              value={item.qty}
-                              onChange={(value) => updateItem(index, 'qty', value)}
-                              decimals={2}
-                              className="min-h-[44px]"
-                              required
-                            />
-                          </div>
-                          <div className="space-y-2">
-                            <Label>{t('production:bom.stock_qty')}</Label>
-                            <NumberInput
-                              value={item.stock_qty || item.qty}
-                              onChange={(value) => updateItem(index, 'stock_qty', value)}
-                              decimals={2}
-                              className="min-h-[44px]"
-                            />
-                          </div>
-                        </div>
-
-                        {/* Fila 2: Logística */}
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
-                          <div className="space-y-2">
-                            <Label>{t('production:bom.uom')}</Label>
-                            <UOMSelect
-                              value={item.uom || ''}
-                              onChange={(value) => updateItem(index, 'uom', value)}
-                              placeholder={t('common:select_uom')}
-                            />
-                          </div>
-                          <div className="space-y-2">
-                            <Label>{t('production:bom.rate')}</Label>
-                            <NumberInput
-                              value={item.rate || 0}
-                              onChange={(value) => updateItem(index, 'rate', value)}
-                              decimals={2}
-                              className="min-h-[44px]"
-                            />
-                          </div>
-                          <div className="sm:col-span-2 space-y-2">
-                            <Label>{t('common:description')}</Label>
-                            <Input
-                              value={item.description || ''}
-                              onChange={(e) => updateItem(index, 'description', e.target.value)}
-                              placeholder={t('common:description_placeholder')}
-                              className="min-h-[44px]"
-                            />
-                          </div>
-                        </div>
-
-                        {/* Fila 3: Opciones */}
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                          <div className="space-y-2">
-                            <Label htmlFor={`do_not_explode_${index}`}>{t('production:bom.do_not_explode')}</Label>
-                            <div className="flex items-center space-x-2">
-                              <Checkbox
-                                id={`do_not_explode_${index}`}
-                                checked={!!item.do_not_explode}
-                                onCheckedChange={(checked) => updateItem(index, 'do_not_explode', checked ? 1 : 0)}
-                              />
-                            </div>
-                          </div>
-                          <div className="space-y-2">
-                            <Label htmlFor={`allow_alt_${index}`}>{t('production:bom.allow_alternative_item')}</Label>
-                            <div className="flex items-center space-x-2">
-                              <Checkbox
-                                id={`allow_alt_${index}`}
-                                checked={!!item.allow_alternative_item}
-                                onCheckedChange={(checked) => updateItem(index, 'allow_alternative_item', checked ? 1 : 0)}
-                              />
-                            </div>
-                          </div>
-                          <div className="space-y-2">
-                            <Label htmlFor={`include_mfg_${index}`}>{t('production:bom.include_item_in_manufacturing')}</Label>
-                            <div className="flex items-center space-x-2">
-                              <Checkbox
-                                id={`include_mfg_${index}`}
-                                checked={!!item.include_item_in_manufacturing}
-                                onCheckedChange={(checked) => updateItem(index, 'include_item_in_manufacturing', checked ? 1 : 0)}
-                              />
-                            </div>
-                          </div>
-                        </div>
-
-                      </CardContent>
-                    </Card>
-                  ))}
-
-                </CardContent>
-              </Card>
-
-              {/* Botones */}
-              <div className="flex justify-end gap-4 pt-2">
-                <Link href="/dashboard/produccion/recetas">
-                  <Button type="button" variant="outline" className="min-h-[44px]">
-                    {t('common:cancel')}
-                  </Button>
-                </Link>
-                <Button type="submit" disabled={loading || formData.items.length === 0} className="min-h-[44px]">
-                  {loading ? (
-                    <><IconLoader className="mr-2 h-4 w-4 animate-spin" />{t('common:saving')}</>
-                  ) : t('common:save')}
-                </Button>
-              </div>
-
-            </form>
-          </CardContent>
-        </Card>
-
+                ))
+              )}
+            </div>
+          </div>
+        </form>
       </div>
     </PageContainer>
   );

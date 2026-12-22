@@ -437,237 +437,235 @@ export default function DetalleCalidadPage({ params }: { params: Promise<{ id: s
         )}
 
         {inspection && (
-          <div className='grid grid-cols-1 gap-6 lg:grid-cols-3 print:hidden'>
-            {/* Columna Izquierda: Datos Principales */}
-            <div className='space-y-4 lg:col-span-2'>
-              <Card className='rounded-xl border-emerald-950/10 bg-white shadow-xs dark:bg-card'>
-                <CardHeader className='flex flex-row items-center justify-between space-y-0 pb-3'>
-                  <div className='space-y-1'>
-                    <CardTitle className='text-xl font-bold'>
-                      {t('quality_inspection.detail_title')}
-                    </CardTitle>
-                    <p className='font-mono text-sm text-muted-foreground'>{inspection.name}</p>
+          <div className='space-y-4 print:hidden'>
+            {/* Cinta única ejecutiva: Datos de Inspección + Auditoría y Plantilla */}
+            <div className='rounded-xl border border-emerald-950/10 bg-white shadow-xs dark:bg-card'>
+              <div className='grid grid-cols-1 divide-y divide-emerald-950/10 xl:grid-cols-12 xl:divide-x xl:divide-y-0'>
+                {/* Izquierda (8 cols): Datos Principales */}
+                <div className='p-4 xl:col-span-8'>
+                  <div className='mb-3 flex items-center justify-between gap-2 border-b border-emerald-950/10 pb-2'>
+                    <div className='flex items-center gap-2'>
+                      <span className='text-xs font-bold uppercase tracking-wide text-foreground'>
+                        {t('quality_inspection.detail_title')}
+                      </span>
+                      <span className='font-mono text-xs text-muted-foreground'>{inspection.name}</span>
+                    </div>
+                    <Badge
+                      variant='outline'
+                      className={getStatusBadgeClass(inspection.status, inspection.docstatus)}
+                    >
+                      {isCancelled ? 'Anulada' : translateStatus(inspection.status)}
+                    </Badge>
                   </div>
-                  <Badge
-                    variant='outline'
-                    className={getStatusBadgeClass(inspection.status, inspection.docstatus)}
-                  >
-                    {isCancelled ? 'Anulada' : translateStatus(inspection.status)}
-                  </Badge>
-                </CardHeader>
-                <Separator />
-                <CardContent className='p-6'>
-                  <div className='grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2'>
-                    <div className='space-y-1'>
-                      <p className='text-xs uppercase tracking-wider text-muted-foreground'>
+
+                  <div className='grid grid-cols-2 gap-x-5 gap-y-2.5 sm:grid-cols-4'>
+                    <div className='col-span-2'>
+                      <p className='text-[10px] font-semibold uppercase tracking-wide text-muted-foreground'>
+                        {t('quality_inspection.item_name')}
+                      </p>
+                      <p className='text-sm font-bold text-foreground'>
+                        {inspection.item_name || inspection.item_code || '-'}
+                      </p>
+                    </div>
+                    <div>
+                      <p className='text-[10px] font-semibold uppercase tracking-wide text-muted-foreground'>
+                        {t('quality_inspection.item_code')}
+                      </p>
+                      <p className='font-mono text-xs font-semibold text-foreground'>
+                        {inspection.item_code}
+                      </p>
+                    </div>
+                    <div>
+                      <p className='text-[10px] font-semibold uppercase tracking-wide text-muted-foreground'>
+                        {t('quality_inspection.report_date')}
+                      </p>
+                      <p className='text-xs font-semibold text-foreground'>
+                        {inspection.report_date}
+                      </p>
+                    </div>
+
+                    <div>
+                      <p className='text-[10px] font-semibold uppercase tracking-wide text-muted-foreground'>
                         {t('quality_inspection.inspection_type')}
                       </p>
-                      <p className='text-sm font-semibold'>
+                      <p className='text-xs font-semibold text-foreground'>
                         {translateInspectionType(inspection.inspection_type)}
                       </p>
                     </div>
-                    <div className='space-y-1'>
-                      <p className='text-xs uppercase tracking-wider text-muted-foreground'>
+                    <div>
+                      <p className='text-[10px] font-semibold uppercase tracking-wide text-muted-foreground'>
                         {t('quality_inspection.reference_type')}
                       </p>
-                      <p className='text-sm font-semibold'>{inspection.reference_type}</p>
+                      <p className='text-xs font-semibold text-foreground'>
+                        {inspection.reference_type}
+                      </p>
                     </div>
-                    <div className='space-y-1'>
-                      <p className='text-xs uppercase tracking-wider text-muted-foreground'>
+                    <div>
+                      <p className='text-[10px] font-semibold uppercase tracking-wide text-muted-foreground'>
                         {t('quality_inspection.reference_name')}
                       </p>
                       {inspection.reference_type === 'Purchase Receipt' &&
                       inspection.reference_name ? (
                         <Link
                           href={`/dashboard/compras/recepciones/detalle/${encodeURIComponent(inspection.reference_name)}`}
-                          className='font-mono text-sm font-semibold text-primary underline-offset-2 hover:underline'
+                          className='font-mono text-xs font-semibold text-emerald-700 underline-offset-2 hover:underline'
                         >
                           {inspection.reference_name}
                         </Link>
                       ) : (
-                        <p className='font-mono text-sm font-semibold text-primary'>
+                        <p className='font-mono text-xs font-semibold text-foreground'>
                           {inspection.reference_name}
                         </p>
                       )}
                     </div>
-                    <div className='space-y-1'>
-                      <p className='text-xs uppercase tracking-wider text-muted-foreground'>
-                        {t('quality_inspection.report_date')}
-                      </p>
-                      <p className='text-sm font-semibold'>{inspection.report_date}</p>
-                    </div>
-                    <div className='space-y-1'>
-                      <p className='text-xs uppercase tracking-wider text-muted-foreground'>
-                        {t('quality_inspection.item_code')}
-                      </p>
-                      <p className='font-mono text-sm font-semibold'>{inspection.item_code}</p>
-                    </div>
-                    <div className='space-y-1'>
-                      <p className='text-xs uppercase tracking-wider text-muted-foreground'>
-                        {t('quality_inspection.item_name')}
-                      </p>
-                      <p className='text-sm font-semibold'>{inspection.item_name || '-'}</p>
-                    </div>
-                    <div className='space-y-1'>
-                      <p className='text-xs uppercase tracking-wider text-muted-foreground'>
+                    <div>
+                      <p className='text-[10px] font-semibold uppercase tracking-wide text-muted-foreground'>
                         {t('quality_inspection.sample_size')}
                       </p>
-                      <p className='text-sm font-semibold'>
+                      <p className='text-xs font-semibold text-foreground'>
                         {formatNumber(inspection.sample_size)}
                       </p>
                     </div>
-                    <div className='space-y-1'>
-                      <p className='text-xs uppercase tracking-wider text-muted-foreground'>
-                        {t('quality_inspection.inspected_by')}
-                      </p>
-                      <p className='text-sm font-semibold'>{inspection.inspected_by}</p>
-                    </div>
                   </div>
-                </CardContent>
-              </Card>
+                </div>
 
-              {/* Sección de Lecturas (Readings) */}
-              <Card>
-                <CardHeader>
-                  <CardTitle className='text-lg font-semibold'>
-                    {t('quality_inspection.readings')}
-                  </CardTitle>
-                </CardHeader>
-                <Separator />
-                <CardContent className='p-0'>
-                  {inspection.readings && inspection.readings.length > 0 ? (
-                    <div className='divide-y'>
-                      {inspection.readings.map((reading, index) => (
-                        <div key={index} className='space-y-4 p-6'>
-                          <div className='flex items-center justify-between'>
-                            <span className='text-xs font-bold uppercase text-muted-foreground'>
-                              {t('quality_inspection.reading')} {index + 1}
-                            </span>
-                            <Badge
-                              variant='outline'
-                              className={
-                                reading.status === 'Accepted'
-                                  ? 'border-emerald-300 bg-emerald-100 text-emerald-800'
-                                  : 'border-rose-300 bg-rose-100 text-rose-800'
-                              }
-                            >
-                              {reading.status === 'Accepted'
-                                ? t('quality_inspection.accepted')
-                                : t('quality_inspection.rejected')}
-                            </Badge>
+                {/* Derecha (4 cols): Inspector, Plantilla y Auditoría */}
+                <div className='flex flex-col justify-between gap-2.5 p-4 xl:col-span-4'>
+                  <div className='space-y-2.5'>
+                    <div className='flex items-center gap-2 border-b border-emerald-950/10 pb-2'>
+                      <IconHistory className='h-4 w-4 text-emerald-700' />
+                      <span className='text-xs font-bold uppercase tracking-wide text-foreground'>
+                        {t('quality_inspection.audit_info')}
+                      </span>
+                    </div>
+
+                    <div className='grid grid-cols-2 gap-x-3 gap-y-2 text-xs'>
+                      <div>
+                        <p className='text-[10px] uppercase text-muted-foreground'>
+                          {t('quality_inspection.inspected_by')}
+                        </p>
+                        <p className='font-semibold text-foreground'>{inspection.inspected_by}</p>
+                      </div>
+                      <div>
+                        <p className='text-[10px] uppercase text-muted-foreground'>
+                          {t('quality_inspection.owner')}
+                        </p>
+                        <p className='font-medium text-foreground'>{inspection.owner}</p>
+                      </div>
+                      <div>
+                        <p className='text-[10px] uppercase text-muted-foreground'>
+                          {t('quality_inspection.creation')}
+                        </p>
+                        <p className='font-medium text-foreground'>
+                          {formatDateTime(inspection.creation || '')}
+                        </p>
+                      </div>
+                      <div>
+                        <p className='text-[10px] uppercase text-muted-foreground'>
+                          {t('quality_inspection.modified')}
+                        </p>
+                        <p className='font-medium text-foreground'>
+                          {formatDateTime(inspection.modified || '')}
+                        </p>
+                      </div>
+                    </div>
+
+                    {inspection.quality_inspection_template && (
+                      <div className='rounded-md border border-emerald-200/70 bg-emerald-50/40 px-2.5 py-1.5'>
+                        <p className='text-[10px] font-semibold uppercase text-emerald-800/80'>
+                          {t('quality_inspection.quality_inspection_template')}
+                        </p>
+                        <p className='text-xs font-semibold text-emerald-950'>
+                          {inspection.quality_inspection_template}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Sección de Lecturas (Readings) en tarjeta blanca a ancho completo */}
+            <Card className='rounded-xl border border-emerald-950/10 bg-white shadow-xs dark:bg-card'>
+              <CardHeader className='border-b border-emerald-950/10 px-4 py-3'>
+                <CardTitle className='text-sm font-bold'>
+                  {t('quality_inspection.readings')}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className='p-0'>
+                {inspection.readings && inspection.readings.length > 0 ? (
+                  <div className='divide-y'>
+                    {inspection.readings.map((reading, index) => (
+                      <div key={index} className='space-y-2.5 p-4'>
+                        <div className='flex items-center justify-between'>
+                          <span className='text-xs font-bold uppercase text-muted-foreground'>
+                            {t('quality_inspection.reading')} {index + 1}
+                          </span>
+                          <Badge
+                            variant='outline'
+                            className={
+                              reading.status === 'Accepted'
+                                ? 'border-emerald-300 bg-emerald-100 text-emerald-800'
+                                : 'border-rose-300 bg-rose-100 text-rose-800'
+                            }
+                          >
+                            {reading.status === 'Accepted'
+                              ? t('quality_inspection.accepted')
+                              : t('quality_inspection.rejected')}
+                          </Badge>
+                        </div>
+                        <div className='grid grid-cols-2 gap-3 sm:grid-cols-5'>
+                          <div className='col-span-2 sm:col-span-1'>
+                            <p className='text-[10px] uppercase text-muted-foreground'>
+                              {t('quality_inspection.specification')}
+                            </p>
+                            <p className='text-xs font-semibold'>{reading.specification}</p>
                           </div>
-                          <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3'>
-                            <div className='col-span-full space-y-1 sm:col-span-2 lg:col-span-1'>
-                              <p className='text-xs text-muted-foreground'>
-                                {t('quality_inspection.specification')}
-                              </p>
-                              <p className='text-sm font-medium'>{reading.specification}</p>
-                            </div>
-                            <div className='space-y-1'>
-                              <p className='text-xs text-muted-foreground'>
-                                {t('quality_inspection.value')}
-                              </p>
-                              <p className='text-sm font-medium'>{reading.value || '-'}</p>
-                            </div>
-                            <div className='space-y-1'>
-                              <p className='text-xs text-muted-foreground'>
-                                {t('quality_inspection.numeric')}
-                              </p>
-                              <p className='text-sm font-medium'>
-                                {reading.numeric !== undefined ? formatNumber(reading.numeric) : '-'}
-                              </p>
-                            </div>
-                            <div className='space-y-1'>
-                              <p className='text-xs text-muted-foreground'>
-                                {t('quality_inspection.min_value')}
-                              </p>
-                              <p className='text-sm font-medium'>
-                                {reading.min_value !== undefined
-                                  ? formatNumber(reading.min_value)
-                                  : '-'}
-                              </p>
-                            </div>
-                            <div className='space-y-1'>
-                              <p className='text-xs text-muted-foreground'>
-                                {t('quality_inspection.max_value')}
-                              </p>
-                              <p className='text-sm font-medium'>
-                                {reading.max_value !== undefined
-                                  ? formatNumber(reading.max_value)
-                                  : '-'}
-                              </p>
-                            </div>
+                          <div>
+                            <p className='text-[10px] uppercase text-muted-foreground'>
+                              {t('quality_inspection.value')}
+                            </p>
+                            <p className='text-xs font-medium'>{reading.value || '-'}</p>
+                          </div>
+                          <div>
+                            <p className='text-[10px] uppercase text-muted-foreground'>
+                              {t('quality_inspection.numeric')}
+                            </p>
+                            <p className='text-xs font-medium'>
+                              {reading.numeric !== undefined ? formatNumber(reading.numeric) : '-'}
+                            </p>
+                          </div>
+                          <div>
+                            <p className='text-[10px] uppercase text-muted-foreground'>
+                              {t('quality_inspection.min_value')}
+                            </p>
+                            <p className='text-xs font-medium'>
+                              {reading.min_value !== undefined
+                                ? formatNumber(reading.min_value)
+                                : '-'}
+                            </p>
+                          </div>
+                          <div>
+                            <p className='text-[10px] uppercase text-muted-foreground'>
+                              {t('quality_inspection.max_value')}
+                            </p>
+                            <p className='text-xs font-medium'>
+                              {reading.max_value !== undefined
+                                ? formatNumber(reading.max_value)
+                                : '-'}
+                            </p>
                           </div>
                         </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <div className='p-8 text-center italic text-muted-foreground'>
-                      {t('quality_inspection.no_readings')}
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-            </div>
-
-            {/* Columna Derecha: Auditoría y Plantilla */}
-            <div className='space-y-6'>
-              <Card>
-                <CardHeader className='flex flex-row items-center gap-2 space-y-0 pb-3'>
-                  <IconHistory className='h-4 w-4 text-muted-foreground' />
-                  <CardTitle className='text-sm font-semibold'>
-                    {t('quality_inspection.audit_info')}
-                  </CardTitle>
-                </CardHeader>
-                <Separator />
-                <CardContent className='space-y-4 p-4'>
-                  <div className='space-y-1'>
-                    <p className='text-[10px] uppercase text-muted-foreground'>
-                      {t('quality_inspection.creation')}
-                    </p>
-                    <p className='text-xs font-medium'>
-                      {formatDateTime(inspection.creation || '')}
-                    </p>
+                      </div>
+                    ))}
                   </div>
-                  <div className='space-y-1'>
-                    <p className='text-[10px] uppercase text-muted-foreground'>
-                      {t('quality_inspection.modified')}
-                    </p>
-                    <p className='text-xs font-medium'>
-                      {formatDateTime(inspection.modified || '')}
-                    </p>
+                ) : (
+                  <div className='p-6 text-center text-xs italic text-muted-foreground'>
+                    {t('quality_inspection.no_readings')}
                   </div>
-                  <div className='space-y-1'>
-                    <p className='text-[10px] uppercase text-muted-foreground'>
-                      {t('quality_inspection.owner')}
-                    </p>
-                    <p className='text-xs font-medium'>{inspection.owner}</p>
-                  </div>
-                  <div className='space-y-1'>
-                    <p className='text-[10px] uppercase text-muted-foreground'>
-                      {t('quality_inspection.modified_by')}
-                    </p>
-                    <p className='text-xs font-medium'>{inspection.modified_by}</p>
-                  </div>
-                </CardContent>
-              </Card>
-
-              {inspection.quality_inspection_template && (
-                <Card>
-                  <CardHeader className='pb-3'>
-                    <CardTitle className='text-sm font-semibold'>
-                      {t('quality_inspection.quality_inspection_template')}
-                    </CardTitle>
-                  </CardHeader>
-                  <Separator />
-                  <CardContent className='p-4'>
-                    <p className='text-xs font-medium text-primary'>
-                      {inspection.quality_inspection_template}
-                    </p>
-                  </CardContent>
-                </Card>
-              )}
-            </div>
+                )}
+              </CardContent>
+            </Card>
           </div>
         )}
       </div>
@@ -693,7 +691,7 @@ export default function DetalleCalidadPage({ params }: { params: Promise<{ id: s
                 <Label htmlFor='detail-qi-cancel-preset'>Motivo principal de anulación *</Label>
                 <select
                   id='detail-qi-cancel-preset'
-                  className='flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm'
+                  className='flex h-9 w-full rounded-md border border-input bg-white px-3 py-1 text-sm'
                   value={cancelPreset}
                   onChange={(e) => setCancelPreset(e.target.value)}
                 >

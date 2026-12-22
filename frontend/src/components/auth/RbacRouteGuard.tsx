@@ -76,7 +76,7 @@ export function RbacRouteGuard({ children }: RbacRouteGuardProps) {
 
   return (
     <div className='flex min-h-[70vh] items-center justify-center p-6'>
-      <Card className='w-full max-w-lg border-red-200 shadow-lg'>
+      <Card className='w-full max-w-lg rounded-2xl border border-red-200/80 bg-white shadow-sm dark:bg-card'>
         <CardHeader className='space-y-3 text-center'>
           <div className='mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-red-100 text-red-600'>
             <IconLock className='h-7 w-7' />
@@ -95,7 +95,7 @@ export function RbacRouteGuard({ children }: RbacRouteGuardProps) {
         </CardHeader>
 
         <CardContent className='space-y-4'>
-          <div className='rounded-lg border bg-muted/40 p-3 text-xs space-y-1'>
+          <div className='space-y-1 rounded-xl border border-emerald-950/10 bg-slate-50/70 p-3.5 text-xs'>
             <div className='flex justify-between gap-2'>
               <span className='text-muted-foreground'>Rol activo:</span>
               <span className='font-semibold'>{activeRole?.name || 'Sin rol asignado'}</span>
@@ -109,6 +109,7 @@ export function RbacRouteGuard({ children }: RbacRouteGuardProps) {
           <div className='flex flex-col gap-2 sm:flex-row sm:justify-center'>
             <Button
               variant='default'
+              className='h-9 bg-emerald-700 text-xs font-semibold text-white hover:bg-emerald-800'
               onClick={() => router.push('/dashboard/overview')}
             >
               <IconArrowLeft className='mr-1.5 h-4 w-4' />
@@ -118,6 +119,7 @@ export function RbacRouteGuard({ children }: RbacRouteGuardProps) {
             {isAdmin && adminRole && activeRole?.id !== adminRole.id && (
               <Button
                 variant='outline'
+                className='h-9 bg-white text-xs'
                 onClick={() => switchActiveRole(adminRole.id)}
               >
                 <IconShieldCheck className='mr-1.5 h-4 w-4 text-emerald-600' />

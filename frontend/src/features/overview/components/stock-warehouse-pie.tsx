@@ -47,7 +47,7 @@ export function StockWarehousePie({ data }: StockWarehousePieProps) {
   const trend = 2.3;
 
   return (
-    <Card className='flex h-full flex-col'>
+    <Card className='flex h-full flex-col rounded-xl border border-emerald-950/10 bg-white shadow-xs dark:bg-card'>
       <CardHeader className='items-center pb-0'>
         <CardTitle>
           Stock por Almacén

@@ -307,7 +307,7 @@ export default function NuevaRecepcionPage() {
                             entityType="supplier"
                             placeholder={t('purchase_receipt.select_supplier')}
                             required
-                            className="h-9 w-full bg-white text-xs dark:bg-background"
+                            className="h-9 w-full bg-white text-xs dark:bg-white"
                           />
                         </div>
                         <div className="space-y-1">
@@ -322,7 +322,7 @@ export default function NuevaRecepcionPage() {
                               value={formData.posting_date}
                               onChange={(e) => setFormData({ ...formData, posting_date: e.target.value })}
                               required
-                              className="h-9 bg-white pl-8 text-xs dark:bg-background"
+                              className="h-9 bg-white pl-8 text-xs dark:bg-white"
                             />
                           </div>
                         </div>
@@ -337,7 +337,7 @@ export default function NuevaRecepcionPage() {
                               type="time"
                               value={formData.posting_time}
                               onChange={(e) => setFormData({ ...formData, posting_time: e.target.value })}
-                              className="h-9 bg-white pl-8 text-xs dark:bg-background"
+                              className="h-9 bg-white pl-8 text-xs dark:bg-white"
                             />
                           </div>
                         </div>
@@ -351,7 +351,7 @@ export default function NuevaRecepcionPage() {
                               id="currency"
                               value={formData.currency}
                               onChange={(e) => setFormData({ ...formData, currency: e.target.value })}
-                              className="h-9 bg-white pl-8 text-xs dark:bg-background"
+                              className="h-9 bg-white pl-8 text-xs dark:bg-white"
                             />
                           </div>
                         </div>
@@ -440,7 +440,7 @@ export default function NuevaRecepcionPage() {
                               placeholder="Buscar ítem..."
                               required
                               useCombobox={true}
-                              className="h-9 w-full bg-white text-xs dark:bg-background"
+                              className="h-9 w-full bg-white text-xs dark:bg-white"
                             />
                           </div>
                           <div className="space-y-1 md:col-span-3">
@@ -452,7 +452,7 @@ export default function NuevaRecepcionPage() {
                               value={item.item_name}
                               onChange={(e) => updateItem(index, 'item_name', e.target.value)}
                               required
-                              className="h-9 bg-white text-xs dark:bg-background"
+                              className="h-9 bg-white text-xs dark:bg-white"
                             />
                           </div>
                           <div className="space-y-1 md:col-span-3">
@@ -463,7 +463,7 @@ export default function NuevaRecepcionPage() {
                               entityType="warehouse"
                               placeholder={t('purchase_receipt.select_warehouse')}
                               required
-                              className="h-9 w-full bg-white text-xs dark:bg-background"
+                              className="h-9 w-full bg-white text-xs dark:bg-white"
                             />
                           </div>
                           <div className="space-y-1 md:col-span-3">
@@ -474,7 +474,7 @@ export default function NuevaRecepcionPage() {
                               entityType="batch"
                               filters={{ item_code: item.item_code }}
                               placeholder="Seleccionar o crear lote..."
-                              className="h-9 w-full bg-white text-xs dark:bg-background"
+                              className="h-9 w-full bg-white text-xs dark:bg-white"
                             />
                           </div>
                         </div>
@@ -551,7 +551,7 @@ export default function NuevaRecepcionPage() {
                               value={item.description || ''}
                               onChange={(e) => updateItem(index, 'description', e.target.value)}
                               placeholder="Nota del ítem..."
-                              className="h-9 bg-white text-xs dark:bg-background"
+                              className="h-9 bg-white text-xs dark:bg-white"
                             />
                           </div>
                         </div>

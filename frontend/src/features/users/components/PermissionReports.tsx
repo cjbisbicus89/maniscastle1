@@ -539,7 +539,6 @@ export function PermissionReports({
   const handleGenerateReport = async (type: string) => {
     try {
       // Simulación de llamada API
-      console.log('Generating report:', type);
       await loadReports();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to generate report');
@@ -550,7 +549,6 @@ export function PermissionReports({
   const handleExportReport = async (reportId: string, format: 'pdf' | 'excel' | 'csv') => {
     try {
       // Simulación de llamada API
-      console.log(`Exporting report ${reportId} in ${format} format`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to export report');
     }
@@ -890,7 +888,7 @@ export function PermissionReports({
                           <span>Period: {format(parseISO(module.period.startDate), 'MMM d')} - {format(parseISO(module.period.endDate), 'MMM d')}</span>
                         </div>
                         
-                        <div className="grid grid-cols-4 gap-4 text-xs">
+                        <div className="grid grid-cols-2 gap-4 text-xs sm:grid-cols-4">
                           <div>
                             <span className="font-medium">Users:</span>
                             <span className="ml-1">{module.data.totalUsers}</span>

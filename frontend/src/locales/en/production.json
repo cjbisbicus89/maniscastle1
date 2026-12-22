@@ -1,4 +1,8 @@
 {
   "title": "Production",
-  "list": "List"
+  "list": "List",
+  "bom": {
+    "qty": "Quantity"
+  },
+  "no_items": "No items registered"
 }

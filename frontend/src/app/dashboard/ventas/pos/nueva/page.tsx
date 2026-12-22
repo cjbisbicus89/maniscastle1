@@ -119,7 +119,7 @@ function ItemAutocomplete({
         autoComplete='off'
       />
       {open && (
-        <div className='absolute z-50 mt-1 max-h-56 w-full overflow-y-auto rounded-md border bg-background shadow-lg'>
+        <div className='absolute z-50 mt-1 max-h-56 w-full overflow-y-auto rounded-md border bg-white shadow-lg'>
           {loading && <div className='px-3 py-2 text-sm text-muted-foreground'>Buscando...</div>}
           {!loading && options.length === 0 && query && (
             <div className='px-3 py-2 text-sm text-muted-foreground'>
@@ -368,22 +368,22 @@ export default function NuevaPOSPage() {
   }
 
   return (
-    <div className='p-6'>
-      <div className='mx-auto max-w-4xl'>
-        <div className='mb-6 flex items-center justify-between'>
-          <div>
-            <Link href='/dashboard/ventas/pos'>
-              <Button variant='ghost' size='sm'>
-                <IconArrowLeft className='mr-2 h-4 w-4' /> Volver
-              </Button>
-            </Link>
-            <h1 className='mt-2 text-2xl font-bold'>Nueva Venta al Contado (POS)</h1>
-            <p className='text-sm text-muted-foreground'>
-              Descuenta automáticamente las existencias de la bodega seleccionada (con selección FEFO si usa lotes)
-            </p>
-          </div>
+    <div className='w-full space-y-4 p-6'>
+      {/* Cabecera ejecutiva blanca */}
+      <div className='flex flex-col gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3.5 shadow-xs dark:bg-card sm:flex-row sm:items-center sm:justify-between'>
+        <div className='flex items-center gap-3'>
+          <Link href='/dashboard/ventas/pos'>
+            <Button variant='outline' size='sm' className='h-9 gap-1.5 whitespace-nowrap bg-white'>
+              <IconArrowLeft className='h-4 w-4' /> Volver
+            </Button>
+          </Link>
+          <h1 className='text-base font-bold tracking-tight text-foreground sm:text-lg'>
+            Nueva Venta al Contado (POS)
+          </h1>
         </div>
+      </div>
 
+      <div className='rounded-xl border border-emerald-950/10 bg-white p-5 shadow-xs dark:bg-card sm:p-6'>
         {error && (
           <Alert variant='destructive' className='mb-4'>
             <AlertDescription>{error}</AlertDescription>

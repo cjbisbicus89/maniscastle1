@@ -10,6 +10,7 @@ import {
   type ErpUserRoleRow,
 } from '@/services/api/rbac-menu.api';
 import { notifyRbacMenuUpdated } from '@/hooks/use-dynamic-menu';
+import { FilterToggleButton } from '@/components/ui/filter-toggle-button';
 import {
   Table,
   TableHeader,
@@ -103,6 +104,7 @@ export const UserList: React.FC<UserListProps> = ({
   const [searchInput, setSearchInput] = useState<string>('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [roleFilterCode, setRoleFilterCode] = useState<string>('all');
+  const [showFilters, setShowFilters] = useState(false);
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [pageSize, setPageSize] = useState<number>(10);
   const [debouncedSearch, setDebouncedSearch] = useState<string>('');
@@ -402,97 +404,134 @@ export const UserList: React.FC<UserListProps> = ({
       </Badge>
     );
 
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const next = searchInput.trim();
+    if (next === debouncedSearch && currentPage === 1) {
+      loadUsers();
+    } else {
+      setDebouncedSearch(next);
+      setCurrentPage(1);
+    }
+  };
+
   return (
     <div className={`space-y-4 ${className}`}>
-      <div className='flex flex-col items-center justify-between gap-4 rounded-lg border border-border/50 bg-muted/30 p-4 md:flex-row'>
-        <div className='relative w-full md:w-80'>
-          <Search className='absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground' />
-          <Input
-            type='text'
-            name='user-list-search'
-            autoComplete='off'
-            value={searchInput}
-            placeholder='Buscar por email, nombre o usuario...'
-            onChange={(e) => setSearchInput(e.target.value)}
-            className='bg-background pl-9 pr-8'
-            data-testid='email-search-input'
-          />
-          {searchInput && (
-            <button
-              type='button'
-              onClick={() => setSearchInput('')}
-              aria-label='Limpiar búsqueda'
-              className='absolute right-2.5 top-2.5 text-muted-foreground hover:text-foreground'
+      <div className='flex flex-col gap-2.5 rounded-xl border border-emerald-950/10 bg-white p-3 shadow-xs'>
+        <div className='flex flex-wrap items-center justify-between gap-2'>
+          <form onSubmit={handleSearchSubmit} className='flex w-full items-center gap-2 sm:w-auto sm:flex-1'>
+            <div className='relative min-w-0 flex-1 sm:max-w-sm'>
+              <Search className='pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400' />
+              <Input
+                type='text'
+                name='user-list-search'
+                autoComplete='off'
+                value={searchInput}
+                placeholder='Buscar por email, nombre o usuario...'
+                onChange={(e) => setSearchInput(e.target.value)}
+                className='h-9 border-slate-200 bg-white pl-9 pr-8 text-xs'
+                data-testid='email-search-input'
+              />
+              {searchInput && (
+                <button
+                  type='button'
+                  onClick={() => {
+                    setSearchInput('');
+                    setDebouncedSearch('');
+                    setCurrentPage(1);
+                  }}
+                  aria-label='Limpiar búsqueda'
+                  className='absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700'
+                >
+                  <X className='h-4 w-4' />
+                </button>
+              )}
+            </div>
+            <Button
+              type='submit'
+              size='sm'
+              disabled={loading}
+              className='h-9 shrink-0 gap-1.5 bg-emerald-700 px-3.5 text-xs font-semibold text-white hover:bg-emerald-800'
             >
-              <X className='h-4 w-4' />
-            </button>
-          )}
-        </div>
-
-        <div className='flex w-full flex-wrap items-center gap-2 md:w-auto'>
-          <Select value={statusFilter} onValueChange={handleStatusFilter}>
-            <SelectTrigger className='w-[130px] bg-background'>
-              <Filter className='mr-2 h-3 w-3' />
-              <SelectValue placeholder='Estado' />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value='all'>Todos</SelectItem>
-              <SelectItem value='enabled'>Activos</SelectItem>
-              <SelectItem value='disabled'>Inactivos</SelectItem>
-            </SelectContent>
-          </Select>
-
-          <Select value={roleFilterCode} onValueChange={handleRoleFilter}>
-            <SelectTrigger className='w-[175px] bg-background'>
-              <SelectValue placeholder='Rol RBAC' />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value='all'>Todos los Roles</SelectItem>
-              {rbacRoles.map((role) => (
-                <SelectItem key={role.id} value={role.code}>
-                  {role.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-
-          {hasActiveFilters && (
-            <Button variant='ghost' size='sm' onClick={handleClearFilters} className='h-9 text-xs'>
-              <X className='mr-1 h-3.5 w-3.5' />
-              Limpiar
+              <Search className='h-3.5 w-3.5' />
+              Buscar
             </Button>
-          )}
+          </form>
 
-          <Button
-            type='button'
-            variant='outline'
-            size='sm'
-            className='h-9 gap-1.5 text-xs'
-            disabled={loading || visibleUsers.length === 0}
-            onClick={() => {
-              const headers = ['Nombre', 'Correo', 'Usuario', 'Estado', 'Roles Asignados'];
-              const rows = visibleUsers.map((u) => {
-                const roles = getRbacRolesForUser(u)
-                  .map((r) => r.name)
-                  .join(', ');
-                return [
-                  `${u.first_name || ''} ${u.last_name || ''}`.trim() || u.full_name || u.email,
-                  u.email,
-                  u.username || '',
-                  u.enabled ? 'Activo' : 'Inactivo',
-                  roles || 'Sin rol',
-                ];
-              });
-              const stamp = new Date().toISOString().slice(0, 10);
-              downloadCsv(`usuarios-manis-castle-${stamp}.csv`, headers, rows);
-              toast.success(`Exportados ${visibleUsers.length} usuario(s) a Excel (CSV)`);
-            }}
-            title='Descargar listado actual de usuarios en Excel (CSV)'
-          >
-            <Download className='h-3.5 w-3.5' />
-            Exportar CSV
-          </Button>
+          <div className='flex flex-wrap items-center gap-1.5'>
+            <FilterToggleButton
+              open={showFilters}
+              onToggle={() => setShowFilters((v) => !v)}
+              hasSearch={Boolean(searchInput.trim())}
+              activeCount={(statusFilter !== 'all' ? 1 : 0) + (roleFilterCode !== 'all' ? 1 : 0)}
+              onClear={handleClearFilters}
+            />
+            <Button
+              type='button'
+              variant='outline'
+              size='sm'
+              className='h-9 gap-1.5 border-slate-200 bg-white text-xs text-slate-700 hover:bg-slate-50'
+              disabled={loading || visibleUsers.length === 0}
+              onClick={() => {
+                const headers = ['Nombre', 'Correo', 'Usuario', 'Estado', 'Roles Asignados'];
+                const rows = visibleUsers.map((u) => {
+                  const roles = getRbacRolesForUser(u)
+                    .map((r) => r.name)
+                    .join(', ');
+                  return [
+                    `${u.first_name || ''} ${u.last_name || ''}`.trim() || u.full_name || u.email,
+                    u.email,
+                    u.username || '',
+                    u.enabled ? 'Activo' : 'Inactivo',
+                    roles || 'Sin rol',
+                  ];
+                });
+                const stamp = new Date().toISOString().slice(0, 10);
+                downloadCsv(`usuarios-manis-castle-${stamp}.csv`, headers, rows);
+                toast.success(`Exportados ${visibleUsers.length} usuario(s) a Excel (CSV)`);
+              }}
+              title='Descargar listado actual de usuarios en Excel (CSV)'
+            >
+              <Download className='h-3.5 w-3.5' />
+              Exportar CSV
+            </Button>
+          </div>
         </div>
+
+        {showFilters && (
+          <div className='grid grid-cols-1 gap-2.5 border-t border-emerald-950/10 pt-2.5 sm:grid-cols-2 lg:max-w-xl'>
+            <div className='flex flex-col gap-1'>
+              <span className='text-[11px] font-medium text-muted-foreground'>Estado</span>
+              <Select value={statusFilter} onValueChange={handleStatusFilter}>
+                <SelectTrigger className='h-9 w-full border-slate-200 bg-white text-xs'>
+                  <SelectValue placeholder='Estado' />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value='all'>Todos</SelectItem>
+                  <SelectItem value='enabled'>Activos</SelectItem>
+                  <SelectItem value='disabled'>Inactivos</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className='flex flex-col gap-1'>
+              <span className='text-[11px] font-medium text-muted-foreground'>Rol RBAC</span>
+              <Select value={roleFilterCode} onValueChange={handleRoleFilter}>
+                <SelectTrigger className='h-9 w-full border-slate-200 bg-white text-xs'>
+                  <SelectValue placeholder='Rol RBAC' />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value='all'>Todos los Roles</SelectItem>
+                  {rbacRoles.map((role) => (
+                    <SelectItem key={role.id} value={role.code}>
+                      {role.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+        )}
       </div>
 
       {error && (
@@ -501,7 +540,7 @@ export const UserList: React.FC<UserListProps> = ({
         </Alert>
       )}
 
-      <div className='overflow-x-auto rounded-md border bg-card text-card-foreground shadow-sm'>
+      <div className='overflow-x-auto rounded-xl border border-emerald-950/10 bg-white text-card-foreground shadow-xs'>
         {loading ? (
           <div className='flex justify-center py-20' data-testid='loading-spinner'>
             <LoadingSpinner size='lg' />
@@ -670,7 +709,7 @@ export const UserList: React.FC<UserListProps> = ({
       </div>
 
       {effectiveTotal > 0 && (
-        <div className='flex flex-col items-center justify-between gap-3 rounded-lg border bg-card px-4 py-3 sm:flex-row'>
+        <div className='flex flex-col items-center justify-between gap-2.5 rounded-xl border border-emerald-950/10 bg-white px-3 py-2.5 shadow-xs sm:flex-row sm:px-4 dark:bg-card'>
           <div className='flex flex-wrap items-center gap-3 text-xs text-muted-foreground'>
             <span>
               Mostrando{' '}

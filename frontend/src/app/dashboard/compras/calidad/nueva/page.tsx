@@ -212,9 +212,6 @@ export default function NuevaCalidadPage() {
               <h1 className="text-base font-bold tracking-tight text-foreground sm:text-lg">
                 {t('quality_inspection.new_title')}
               </h1>
-              <p className="text-xs text-muted-foreground">
-                Registra los parámetros de control de calidad de materia prima.
-              </p>
             </div>
           </div>
         </div>
@@ -262,10 +259,9 @@ export default function NuevaCalidadPage() {
         )}
 
         {/* Card única — formulario compacto (Patrón 6.1) */}
-        <Card className="relative z-10">
+        <Card className="relative z-10 rounded-xl border border-emerald-950/10 bg-white shadow-xs">
           <CardHeader>
-            <CardTitle>{t('quality_inspection.new_title')}</CardTitle>
-            <p className="text-sm text-muted-foreground">{t('quality_inspection.new_description')}</p>
+            <CardTitle className="text-base font-bold">{t('quality_inspection.new_title')}</CardTitle>
           </CardHeader>
           <Separator />
           <CardContent className="p-4 sm:p-5 lg:p-6 overflow-visible">
@@ -293,13 +289,13 @@ export default function NuevaCalidadPage() {
                     </Button>
                   </div>
                   
-                  <div className="border rounded-md">
+                  <div className="overflow-hidden rounded-xl border border-slate-200/80 bg-white">
                     <Table>
                       <TableHeader>
-                        <TableRow>
+                        <TableRow className="bg-slate-50/80">
                           <TableHead className="w-[50px]"></TableHead>
-                          <TableHead>{t('quality_inspection.item_code')}</TableHead>
-                          <TableHead>{t('quality_inspection.item_name')}</TableHead>
+                          <TableHead className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{t('quality_inspection.item_code')}</TableHead>
+                          <TableHead className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{t('quality_inspection.item_name')}</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>

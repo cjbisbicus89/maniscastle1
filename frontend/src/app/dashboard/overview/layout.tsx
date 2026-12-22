@@ -14,28 +14,17 @@ export default function OverViewLayout({
   area_stats: React.ReactNode;
 }) {
   return (
-    <PageContainer>
-      <div className='flex flex-1 flex-col space-y-4'>
-        <div className='flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between'>
-          <div>
-            <h2 className='text-2xl font-bold tracking-tight text-emerald-900 dark:text-emerald-400'>
-              Mani&apos;s Castle · Panel Ejecutivo
-            </h2>
-            <p className='text-xs text-muted-foreground'>
-              Indicadores en tiempo real de ventas, compras, producción e inventario.
-            </p>
-          </div>
-        </div>
-
+    <PageContainer pageTitle="Mani's Castle · Panel Ejecutivo">
+      <div className='flex min-w-0 flex-1 flex-col space-y-4'>
         <KPICards />
         <div className='grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-7'>
-          <div className='col-span-4'>{bar_stats}</div>
-          <div className='col-span-4 md:col-span-3'>
-            {/* sales arallel routes */}
+          <div className='col-span-1 min-w-0 md:col-span-2 lg:col-span-4'>{bar_stats}</div>
+          <div className='col-span-1 min-w-0 md:col-span-2 lg:col-span-3'>
+            {/* sales parallel routes */}
             {sales}
           </div>
-          <div className='col-span-4'>{area_stats}</div>
-          <div className='col-span-4 min-h-0 md:col-span-3'>{pie_stats}</div>
+          <div className='col-span-1 min-w-0 md:col-span-2 lg:col-span-4'>{area_stats}</div>
+          <div className='col-span-1 min-h-0 min-w-0 md:col-span-2 lg:col-span-3'>{pie_stats}</div>
         </div>
       </div>
     </PageContainer>

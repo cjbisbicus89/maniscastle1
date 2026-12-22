@@ -1,9 +1,10 @@
 import PageContainer from '@/components/layout/page-container';
 import { buttonVariants } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import {
+  IconArrowRight,
   IconBuildingStore,
   IconChartBar,
   IconClipboardList,
@@ -24,7 +25,6 @@ const purchaseFlowSteps = [
   {
     step: 'Paso 1',
     title: 'Proveedores',
-    description: 'Directorio de proveedores de materia prima, registro y consulta conectada a ERPNext.',
     href: '/dashboard/compras/proveedores',
     icon: IconBuildingStore,
     color: 'text-emerald-600',
@@ -32,7 +32,6 @@ const purchaseFlowSteps = [
   {
     step: 'Paso 2',
     title: 'Órdenes de Compra',
-    description: 'Creación, aprobación, envío y seguimiento de órdenes de compra a proveedores.',
     href: '/dashboard/compras/ordenes/listado',
     icon: IconClipboardList,
     color: 'text-blue-600',
@@ -40,7 +39,6 @@ const purchaseFlowSteps = [
   {
     step: 'Paso 3',
     title: 'Recepciones de Mercancía',
-    description: 'Registro físico de materia prima recibida en bodega contra orden de compra.',
     href: '/dashboard/compras/recepciones/listado',
     icon: IconTruckDelivery,
     color: 'text-amber-600',
@@ -48,7 +46,6 @@ const purchaseFlowSteps = [
   {
     step: 'Paso 4',
     title: 'Control de Calidad MP',
-    description: 'Inspección de humedad, aflatoxinas, olor y color para aprobar o rechazar lotes.',
     href: '/dashboard/compras/calidad/listado',
     icon: IconShieldCheck,
     color: 'text-green-700',
@@ -56,7 +53,6 @@ const purchaseFlowSteps = [
   {
     step: 'Paso 5',
     title: 'Lotes de Materia Prima',
-    description: 'Trazabilidad por lote MP, fecha de fabricación, vencimiento y estado FEFO.',
     href: '/dashboard/compras/lotes/listado',
     icon: IconKey,
     color: 'text-purple-600',
@@ -64,7 +60,6 @@ const purchaseFlowSteps = [
   {
     step: 'Análisis',
     title: 'Reportes de Compras',
-    description: 'Compras por proveedor, por período e indicadores de calidad de materia prima.',
     href: '/dashboard/compras/reportes',
     icon: IconChartBar,
     color: 'text-indigo-600',
@@ -74,19 +69,16 @@ const purchaseFlowSteps = [
 const inventorySupportLinks = [
   {
     title: 'Stock Actual (Tiempo Real)',
-    description: 'Consulta existencias actuales por producto y bodega de materia prima.',
     href: '/dashboard/inventario/stock',
     icon: IconPackage,
   },
   {
     title: 'Historial de Movimientos',
-    description: 'Traza completa de entradas, salidas y traslados en bodegas.',
     href: '/dashboard/inventario/historial',
     icon: IconHistory,
   },
   {
     title: 'Movimientos de Inventario',
-    description: 'Consulta de entradas de mercancía (Stock Entry) registradas.',
     href: '/dashboard/inventario/movimientos/listado',
     icon: IconTruckDelivery,
   },
@@ -97,12 +89,11 @@ export default function ComprasHubPage() {
     <PageContainer
       scrollable={true}
       pageTitle='Compras y Abastecimiento (Proceso 1)'
-      pageDescription='Flujo completo de gestión de proveedores, órdenes de compra, recepciones, calidad y lotes MP'
       pageHeaderAction={
         <div className='flex flex-wrap items-center gap-2'>
           <Link
             href='/dashboard/compras/proveedores'
-            className={cn(buttonVariants({ variant: 'outline' }), 'text-xs md:text-sm')}
+            className={cn(buttonVariants({ variant: 'outline' }), 'bg-white text-xs md:text-sm')}
           >
             <IconBuildingStore className='mr-1.5 h-4 w-4' /> Proveedores
           </Link>
@@ -115,60 +106,76 @@ export default function ComprasHubPage() {
         </div>
       }
     >
-      <div className='space-y-8'>
+      <div className='space-y-6'>
         {/* Flujo Principal del Proceso 1 */}
         <section className='space-y-3'>
-          <div>
-            <h2 className='text-lg font-semibold'>Flujo Operativo de Compras</h2>
-            <p className='text-sm text-muted-foreground'>
-              Selecciona cualquiera de las etapas del abastecimiento para gestionar registros en tiempo real.
-            </p>
+          <div className='flex items-center justify-between'>
+            <h2 className='text-base font-semibold text-slate-900'>Flujo Operativo de Compras</h2>
+            <Badge variant='outline' className='border-emerald-950/10 bg-white text-xs text-slate-600'>
+              6 Módulos
+            </Badge>
           </div>
           <div className='grid gap-4 sm:grid-cols-2 lg:grid-cols-3'>
             {purchaseFlowSteps.map((item) => (
-              <Link key={item.href} href={item.href}>
-                <Card className='h-full cursor-pointer transition-all hover:border-emerald-500/50 hover:bg-accent/50 hover:shadow-sm'>
-                  <CardHeader className='space-y-2 pb-2'>
-                    <div className='flex items-center justify-between'>
-                      <Badge variant='secondary' className='text-[11px] font-medium'>
-                        {item.step}
-                      </Badge>
-                      <item.icon className={`h-5 w-5 ${item.color}`} />
-                    </div>
-                    <CardTitle className='text-base'>{item.title}</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <CardDescription className='text-xs leading-relaxed'>
-                      {item.description}
-                    </CardDescription>
-                  </CardContent>
-                </Card>
-              </Link>
+              <Card
+                key={item.href}
+                className='flex flex-col justify-between rounded-xl border border-emerald-950/10 bg-white shadow-xs transition hover:border-emerald-500/40 hover:shadow-md'
+              >
+                <CardHeader className='space-y-2.5 pb-3'>
+                  <div className='flex items-center justify-between'>
+                    <Badge variant='secondary' className='text-[11px] font-medium'>
+                      {item.step}
+                    </Badge>
+                    <item.icon className={`h-5 w-5 ${item.color}`} />
+                  </div>
+                  <CardTitle className='text-base font-semibold text-slate-900'>
+                    {item.title}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className='pt-0'>
+                  <Link
+                    href={item.href}
+                    className={cn(
+                      buttonVariants({ variant: 'outline', size: 'sm' }),
+                      'w-full justify-between border-slate-200 bg-white text-slate-700 hover:bg-emerald-50 hover:text-emerald-800'
+                    )}
+                  >
+                    <span>Abrir módulo</span>
+                    <IconArrowRight className='h-4 w-4' />
+                  </Link>
+                </CardContent>
+              </Card>
             ))}
           </div>
         </section>
 
         {/* Seguimiento de Inventario MP */}
         <section className='space-y-3'>
-          <div>
-            <h2 className='text-lg font-semibold'>Seguimiento de Inventario de Materia Prima</h2>
-            <p className='text-sm text-muted-foreground'>
-              Accesos directos al inventario para verificar existencias antes de emitir nuevas órdenes.
-            </p>
-          </div>
+          <h2 className='text-base font-semibold text-slate-900'>
+            Seguimiento de Inventario de Materia Prima
+          </h2>
           <div className='grid gap-4 sm:grid-cols-3'>
             {inventorySupportLinks.map((item) => (
-              <Link key={item.href} href={item.href}>
-                <Card className='h-full cursor-pointer transition-colors hover:bg-accent/50'>
-                  <CardHeader className='flex flex-row items-center justify-between space-y-0 pb-2'>
-                    <CardTitle className='text-sm font-medium'>{item.title}</CardTitle>
-                    <item.icon className='h-4 w-4 text-emerald-600' />
-                  </CardHeader>
-                  <CardContent>
-                    <CardDescription className='text-xs'>{item.description}</CardDescription>
-                  </CardContent>
-                </Card>
-              </Link>
+              <Card
+                key={item.href}
+                className='rounded-xl border border-emerald-950/10 bg-white shadow-xs transition hover:border-emerald-500/40 hover:shadow-sm'
+              >
+                <CardHeader className='flex flex-row items-center justify-between gap-3 py-4'>
+                  <CardTitle className='flex items-center gap-2 text-sm font-semibold text-slate-900'>
+                    <item.icon className='h-4 w-4 shrink-0 text-emerald-600' />
+                    <span>{item.title}</span>
+                  </CardTitle>
+                  <Link
+                    href={item.href}
+                    className={cn(
+                      buttonVariants({ variant: 'outline', size: 'sm' }),
+                      'shrink-0 border-slate-200 bg-white text-xs text-slate-700 hover:bg-emerald-50 hover:text-emerald-800'
+                    )}
+                  >
+                    Consultar
+                  </Link>
+                </CardHeader>
+              </Card>
             ))}
           </div>
         </section>

@@ -306,30 +306,29 @@ export const SystemAuditChangesTable: React.FC = () => {
     daysRange !== '7';
 
   return (
-    <Card>
-      <CardHeader className='space-y-3'>
+    <Card className='rounded-xl border border-emerald-950/10 bg-white shadow-xs'>
+      <CardHeader className='space-y-3 border-b border-slate-100 pb-4'>
         <div className='flex flex-col justify-between gap-3 sm:flex-row sm:items-center'>
-          <div>
-            <CardTitle className='flex items-center gap-2 text-lg'>
-              <History className='h-5 w-5 text-emerald-700' />
-              <span>Historial Automático de Cambios</span>
+          <div className='flex items-center gap-2.5'>
+            <div className='flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700'>
+              <History className='h-4 w-4' />
+            </div>
+            <CardTitle className='text-base font-bold text-slate-900'>
+              Historial Automático de Cambios
             </CardTitle>
-            <CardDescription>
-              Registra automáticamente fecha, usuario, módulo, dato anterior y dato nuevo de cada operación en el ERP (optimizado para alto volumen).
-            </CardDescription>
           </div>
           <div className='flex flex-wrap items-center gap-2'>
-            <Badge variant='outline' className='border-emerald-300 bg-emerald-50 text-xs text-emerald-800'>
-              Hoy: {summary.todayCount}
+            <Badge variant='outline' className='border-emerald-200 bg-emerald-50 text-xs font-medium text-emerald-800'>
+              Hoy: {summary.todayCount.toLocaleString('es-CO')}
             </Badge>
-            <Badge variant='outline' className='text-xs text-muted-foreground'>
-              Histórico total: {summary.totalStored}
+            <Badge variant='outline' className='border-slate-200 bg-slate-50 text-xs text-slate-600'>
+              Histórico: {summary.totalStored.toLocaleString('es-CO')}
             </Badge>
             <Button
               type='button'
               variant='outline'
               size='sm'
-              className='gap-1.5'
+              className='h-9 gap-1.5 border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
               onClick={loadEvents}
               disabled={loading}
             >
@@ -340,7 +339,7 @@ export const SystemAuditChangesTable: React.FC = () => {
               type='button'
               variant='outline'
               size='sm'
-              className='gap-1.5'
+              className='h-9 gap-1.5 border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
               onClick={handleExportCsv}
               disabled={loading || events.length === 0}
               title='Descargar eventos visibles en formato Excel (CSV)'
@@ -352,7 +351,7 @@ export const SystemAuditChangesTable: React.FC = () => {
               type='button'
               variant='ghost'
               size='sm'
-              className='gap-1.5 text-xs text-muted-foreground hover:text-red-700'
+              className='h-9 gap-1.5 text-xs text-slate-500 hover:bg-red-50 hover:text-red-700'
               onClick={() => setPurgeOpen(true)}
               title='Depurar eventos con más de 180 días para mantener la tabla ágil'
             >
@@ -363,29 +362,53 @@ export const SystemAuditChangesTable: React.FC = () => {
         </div>
       </CardHeader>
 
-      <CardContent className='space-y-4'>
+      <CardContent className='space-y-4 pt-4'>
         {/* Filtros de fecha, módulo, acción y buscador */}
-        <div className='flex flex-col gap-3 rounded-lg border bg-muted/25 p-3'>
+        <div className='flex flex-col gap-3 rounded-xl border border-slate-200/80 bg-slate-50/50 p-3'>
           <div className='flex flex-col gap-2.5 xl:flex-row xl:items-center xl:justify-between'>
-            <div className='relative w-full xl:w-80'>
-              <Search className='pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground' />
-              <Input
-                type='text'
-                autoComplete='off'
-                value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
-                placeholder='Buscar usuario, código, producto o cambio...'
-                className='h-9 bg-background pl-9 pr-8 text-xs'
-              />
-              {searchInput && (
-                <button
-                  type='button'
-                  onClick={() => setSearchInput('')}
-                  className='absolute right-2.5 top-2.5 text-muted-foreground hover:text-foreground'
-                >
-                  <X className='h-3.5 w-3.5' />
-                </button>
-              )}
+            <div className='flex w-full items-center gap-2 xl:w-auto'>
+              <div className='relative w-full xl:w-72'>
+                <Search className='pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-slate-400' />
+                <Input
+                  type='text'
+                  autoComplete='off'
+                  value={searchInput}
+                  onChange={(e) => setSearchInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      setDebouncedSearch(searchInput.trim());
+                      setCurrentPage(1);
+                    }
+                  }}
+                  placeholder='Buscar usuario, código, producto...'
+                  className='h-9 border-slate-200 bg-white pl-9 pr-8 text-xs'
+                />
+                {searchInput && (
+                  <button
+                    type='button'
+                    onClick={() => {
+                      setSearchInput('');
+                      setDebouncedSearch('');
+                      setCurrentPage(1);
+                    }}
+                    className='absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-700'
+                  >
+                    <X className='h-3.5 w-3.5' />
+                  </button>
+                )}
+              </div>
+              <Button
+                type='button'
+                size='sm'
+                onClick={() => {
+                  setDebouncedSearch(searchInput.trim());
+                  setCurrentPage(1);
+                }}
+                className='h-9 shrink-0 gap-1.5 bg-emerald-700 px-3.5 text-xs font-semibold text-white hover:bg-emerald-800'
+              >
+                <Search className='h-3.5 w-3.5' />
+                Buscar
+              </Button>
             </div>
 
             <div className='flex flex-wrap items-center gap-2'>
@@ -396,8 +419,8 @@ export const SystemAuditChangesTable: React.FC = () => {
                   setCurrentPage(1);
                 }}
               >
-                <SelectTrigger className='h-9 w-[160px] bg-background text-xs'>
-                  <Calendar className='mr-1.5 h-3.5 w-3.5 text-muted-foreground' />
+                <SelectTrigger className='h-9 w-[160px] border-slate-200 bg-white text-xs'>
+                  <Calendar className='mr-1.5 h-3.5 w-3.5 text-slate-400' />
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -417,7 +440,7 @@ export const SystemAuditChangesTable: React.FC = () => {
                   setCurrentPage(1);
                 }}
               >
-                <SelectTrigger className='h-9 w-[150px] bg-background text-xs'>
+                <SelectTrigger className='h-9 w-[150px] border-slate-200 bg-white text-xs'>
                   <SelectValue placeholder='Módulo' />
                 </SelectTrigger>
                 <SelectContent>
@@ -437,7 +460,7 @@ export const SystemAuditChangesTable: React.FC = () => {
                   setCurrentPage(1);
                 }}
               >
-                <SelectTrigger className='h-9 w-[140px] bg-background text-xs'>
+                <SelectTrigger className='h-9 w-[140px] border-slate-200 bg-white text-xs'>
                   <SelectValue placeholder='Acción' />
                 </SelectTrigger>
                 <SelectContent>
@@ -505,14 +528,14 @@ export const SystemAuditChangesTable: React.FC = () => {
         </div>
 
         {/* Tabla limpia: Fecha | Usuario | Módulo / Acción | Registro | Dato Anterior -> Dato Nuevo | Ver */}
-        <div className='overflow-x-auto rounded-xl border bg-background'>
+        <div className='overflow-x-auto rounded-xl border border-slate-200/80 bg-white'>
           {loading ? (
             <div className='flex justify-center py-16'>
               <LoadingSpinner size='lg' />
             </div>
           ) : (
             <Table>
-              <TableHeader className='bg-muted/50'>
+              <TableHeader className='bg-slate-50/80'>
                 <TableRow>
                   <TableHead className='w-[155px] text-[10.5px] font-semibold uppercase tracking-wider'>
                     Fecha y Hora
@@ -639,7 +662,7 @@ export const SystemAuditChangesTable: React.FC = () => {
         </div>
 
         {/* Paginación real en servidor */}
-        <div className='flex flex-col items-center justify-between gap-3 rounded-lg border bg-muted/20 px-4 py-2.5 text-xs sm:flex-row'>
+        <div className='flex flex-col items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-slate-50/50 px-4 py-2.5 text-xs sm:flex-row'>
           <div className='flex items-center gap-3 text-muted-foreground'>
             <span>
               Mostrando{' '}

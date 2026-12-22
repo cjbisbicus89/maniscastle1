@@ -2,9 +2,42 @@ import { NestFactory } from "@nestjs/core";
 import { AppModule } from "./app.module";
 import { ValidationPipe } from "@nestjs/common";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
+import * as zlib from "zlib";
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
+
+  // Compresión Gzip nativa para respuestas JSON/texto (>1KB) — acelera cargas por internet y móvil
+  app.use((req: any, res: any, next: any) => {
+    const acceptEncoding = String(req.headers["accept-encoding"] || "");
+    if (!acceptEncoding.includes("gzip")) {
+      return next();
+    }
+    const originalSend = res.send.bind(res);
+    res.send = (body: any) => {
+      if (res.headersSent || res.getHeader("Content-Encoding")) {
+        return originalSend(body);
+      }
+      const buffer = Buffer.isBuffer(body)
+        ? body
+        : typeof body === "string"
+          ? Buffer.from(body)
+          : null;
+      if (!buffer || buffer.length < 1024) {
+        return originalSend(body);
+      }
+      try {
+        const compressed = zlib.gzipSync(buffer, { level: 6 });
+        res.setHeader("Content-Encoding", "gzip");
+        res.setHeader("Vary", "Accept-Encoding");
+        res.setHeader("Content-Length", compressed.length);
+        return originalSend(compressed);
+      } catch {
+        return originalSend(body);
+      }
+    };
+    next();
+  });
 
   const extraOrigins = (process.env.CORS_ORIGINS || "")
     .split(",")
@@ -27,6 +60,7 @@ async function bootstrap() {
       callback(new Error(`Origen no permitido por CORS: ${origin}`), false);
     },
     credentials: true,
+    maxAge: 86400, // Cachea preflight OPTIONS por 24h (elimina 50% de viajes de red)
     allowedHeaders: ["Content-Type", "Authorization", "X-Active-Role-Id"],
   });
 

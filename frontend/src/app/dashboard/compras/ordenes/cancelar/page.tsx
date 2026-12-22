@@ -67,7 +67,7 @@ export default function CancelarOrdenPage() {
             </Button>
           </Link>
         </div>
-        <Card>
+        <Card className="rounded-xl border border-emerald-950/10 bg-white shadow-xs">
           <CardContent className="p-6">
             <Alert variant="destructive"><AlertDescription>Solo se pueden cancelar órdenes en estado Submitted (docstatus = 1)</AlertDescription></Alert>
           </CardContent>
@@ -86,7 +86,7 @@ export default function CancelarOrdenPage() {
         </Link>
       </div>
 
-      <Card>
+      <Card className="rounded-xl border border-emerald-950/10 bg-white shadow-xs">
         <CardHeader>
           <CardTitle>Cancelar Orden de Compra</CardTitle>
         </CardHeader>

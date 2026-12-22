@@ -46,8 +46,6 @@ export default function ActivarLotePage() {
       return;
     }
 
-    if (!confirm('¿Está seguro de activar este lote?')) return;
-
     setActivating(true);
     setError(null);
     try {
@@ -83,32 +81,33 @@ export default function ActivarLotePage() {
   }
 
   return (
-    <div className="p-6">
-      <div className="mb-6">
-        <Button 
-          variant="ghost" 
-          onClick={() => router.push(`/dashboard/compras/lotes/detalle/${params.id}`)}
-          className="mb-4"
-        >
-          <ArrowLeft className="h-4 w-4 mr-2" />
-          Volver
-        </Button>
-        <h1 className="text-2xl font-bold mb-2">Activar Lote</h1>
-        <p className="text-muted-foreground">{batch.name}</p>
+    <div className="w-full space-y-4 p-6">
+      <div className="flex flex-col gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3 shadow-xs dark:bg-card sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-3">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => router.push(`/dashboard/compras/lotes/detalle/${params.id}`)}
+            className="h-9 gap-1.5 whitespace-nowrap"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Volver
+          </Button>
+          <h1 className="text-base font-bold tracking-tight text-foreground sm:text-lg">
+            Activar Lote: {batch.name}
+          </h1>
+        </div>
       </div>
 
       {error && (
-        <Alert variant="destructive" className="mb-6">
+        <Alert variant="destructive">
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
 
-      <Card className="border-green-200">
+      <Card className="rounded-xl border-emerald-200 bg-white shadow-xs dark:bg-card">
         <CardHeader>
           <CardTitle className="text-green-700">Confirmar Activación</CardTitle>
-          <CardDescription>
-            Esta acción activará el lote para uso.
-          </CardDescription>
         </CardHeader>
         <CardContent>
           <div className="space-y-4">

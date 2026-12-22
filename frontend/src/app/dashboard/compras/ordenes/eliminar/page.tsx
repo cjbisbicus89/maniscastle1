@@ -67,7 +67,7 @@ export default function EliminarOrdenPage() {
             </Button>
           </Link>
         </div>
-        <Card>
+        <Card className="rounded-xl border border-emerald-950/10 bg-white shadow-xs">
           <CardContent className="p-6">
             <Alert variant="destructive"><AlertDescription>Solo se pueden eliminar órdenes en estado Draft (docstatus = 0)</AlertDescription></Alert>
           </CardContent>
@@ -86,7 +86,7 @@ export default function EliminarOrdenPage() {
         </Link>
       </div>
 
-      <Card>
+      <Card className="rounded-xl border border-emerald-950/10 bg-white shadow-xs">
         <CardHeader>
           <CardTitle>Eliminar Orden de Compra</CardTitle>
         </CardHeader>

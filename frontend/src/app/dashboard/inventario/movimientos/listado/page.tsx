@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
+import { FilterToggleButton } from '@/components/ui/filter-toggle-button';
+import { TablePagination } from '@/components/ui/table-pagination';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -118,6 +120,7 @@ export default function MovimientosListadoPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [purposeFilter, setPurposeFilter] = useState<string>('ALL');
   const [workflowFilter, setWorkflowFilter] = useState<string>('ALL');
+  const [showFilters, setShowFilters] = useState(false);
   const [docStatusFilter, setDocStatusFilter] = useState<string>('ALL');
 
   // Modal Anulación
@@ -257,124 +260,160 @@ export default function MovimientosListadoPage() {
 
   return (
     <div className='w-full min-w-0 max-w-full space-y-4 overflow-x-hidden p-4 md:p-6'>
-      {/* Cabecera compacta y responsiva */}
-      <div className='flex flex-wrap items-start justify-between gap-3'>
-        <div className='min-w-0'>
-          <div className='flex flex-wrap items-center gap-2'>
-            <IconTruckDelivery className='h-5 w-5 shrink-0 text-indigo-600' />
-            <h1 className='text-xl font-bold tracking-tight md:text-2xl'>
-              {t('inventory:movements.title')}
-            </h1>
-            {canCancel && (
-              <Badge
-                variant='outline'
-                className='gap-1 border-emerald-500/40 bg-emerald-500/10 text-[11px] text-emerald-700'
-              >
-                <IconShieldCheck className='h-3.5 w-3.5' />
-                Anulación habilitada ({activeRole?.name})
-              </Badge>
-            )}
-          </div>
-          <p className='text-xs text-muted-foreground md:text-sm'>
-            {t('inventory:movements.subtitle')}
-          </p>
+      {/* Cabecera ejecutiva blanca */}
+      <div className='flex flex-col justify-between gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3.5 shadow-xs dark:bg-card sm:flex-row sm:items-center'>
+        <div className='flex min-w-0 items-center gap-2.5'>
+          <span className='flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70'>
+            <IconTruckDelivery className='h-4 w-4' />
+          </span>
+          <h1 className='truncate text-lg font-bold tracking-tight text-foreground sm:text-xl'>
+            {t('inventory:movements.title')}
+          </h1>
         </div>
 
         <div className='flex flex-wrap items-center gap-2'>
           <Link href='/pedidos'>
-            <Button variant='outline' size='sm' className='h-8 px-2.5 text-xs'>
-              <IconShoppingCart className='mr-1.5 h-3.5 w-3.5' /> Portal Pedidos
+            <Button variant='outline' size='sm' className='h-9 gap-1.5 whitespace-nowrap border-emerald-950/15 bg-white px-3 text-xs font-medium hover:bg-emerald-50/70'>
+              <IconShoppingCart className='h-4 w-4' /> Portal Pedidos
             </Button>
           </Link>
           <Button
             onClick={() => loadStockEntries(currentPage)}
             variant='outline'
             size='sm'
-            className='h-8 px-2.5 text-xs'
+            className='h-9 gap-1.5 whitespace-nowrap border-emerald-950/15 bg-white px-3 text-xs font-medium hover:bg-emerald-50/70'
           >
-            <IconRefresh className='mr-1.5 h-3.5 w-3.5' /> {t('common:refresh', 'Actualizar')}
+            <IconRefresh className='h-4 w-4' /> {t('common:refresh', 'Actualizar')}
           </Button>
           {canCreate && (
             <Link href='/dashboard/inventario/movimientos/nuevo'>
-              <Button size='sm' className='h-8 bg-emerald-600 px-3 text-xs hover:bg-emerald-700'>
-                <IconPlus className='mr-1.5 h-3.5 w-3.5' /> Nuevo Movimiento
+              <Button size='sm' className='h-9 gap-1.5 whitespace-nowrap bg-emerald-700 px-3.5 text-xs font-semibold text-white shadow-xs hover:bg-emerald-800'>
+                <IconPlus className='h-4 w-4' /> Nuevo Movimiento
               </Button>
             </Link>
           )}
         </div>
       </div>
 
-      {/* Búsqueda y filtros compactos (sin desbordarse) */}
-      <div className='flex flex-wrap items-center gap-2 rounded-lg border bg-muted/20 p-3'>
-        <div className='relative min-w-[200px] flex-1'>
-          <IconSearch className='absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground' />
-          <Input
-            type='text'
-            name='movements-filter-query'
-            autoComplete='off'
-            placeholder='Buscar ID, módulo, responsable o canastilla...'
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className='h-8 bg-background pl-8 pr-7 text-xs'
-          />
-          {searchQuery && (
-            <button
-              type='button'
-              onClick={() => setSearchQuery('')}
-              aria-label='Limpiar búsqueda'
-              className='absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground'
+      {/* Búsqueda y filtros ejecutivos desplegables */}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          setCurrentPage(1);
+        }}
+        className='flex flex-col gap-2.5 rounded-xl border border-emerald-950/10 bg-white p-3 shadow-xs dark:bg-card'
+      >
+        <div className='flex flex-wrap items-center justify-between gap-2'>
+          <div className='flex w-full items-center gap-2 sm:w-auto sm:flex-1'>
+            <div className='relative min-w-0 flex-1 sm:max-w-sm'>
+              <IconSearch className='pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground' />
+              <Input
+                type='text'
+                name='movements-filter-query'
+                autoComplete='off'
+                placeholder='Buscar ID, módulo, responsable o canastilla...'
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className='h-9 bg-white pl-9 pr-8 text-xs'
+              />
+              {searchQuery && (
+                <button
+                  type='button'
+                  onClick={() => setSearchQuery('')}
+                  aria-label='Limpiar búsqueda'
+                  className='absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground'
+                >
+                  <IconX className='h-3.5 w-3.5' />
+                </button>
+              )}
+            </div>
+
+            <Button
+              type='submit'
+              size='sm'
+              className='h-9 shrink-0 gap-1.5 bg-emerald-700 px-3.5 text-xs font-semibold text-white hover:bg-emerald-800'
             >
-              <IconX className='h-3.5 w-3.5' />
-            </button>
-          )}
-        </div>
+              <IconSearch className='h-3.5 w-3.5' />
+              Buscar
+            </Button>
+          </div>
 
-        <div className='flex flex-wrap items-center gap-2'>
-          <select
-            aria-label='Tipo de movimiento'
-            className='h-8 rounded-md border border-input bg-background px-2.5 text-xs'
-            value={purposeFilter}
-            onChange={(e) => {
-              const next = e.target.value;
-              setPurposeFilter(next);
+          <FilterToggleButton
+            open={showFilters}
+            onToggle={() => setShowFilters((v) => !v)}
+            hasSearch={Boolean(searchQuery.trim())}
+            activeCount={
+              (purposeFilter !== 'ALL' ? 1 : 0) +
+              (workflowFilter !== 'ALL' ? 1 : 0) +
+              (docStatusFilter !== 'ALL' ? 1 : 0)
+            }
+            onClear={() => {
+              setPurposeFilter('ALL');
+              setWorkflowFilter('ALL');
+              setDocStatusFilter('ALL');
               setCurrentPage(1);
-              loadStockEntries(1, next);
+              loadStockEntries(1, 'ALL');
             }}
-          >
-            <option value='ALL'>Tipo: Todos</option>
-            <option value='Material Transfer'>Transferencia (Proceso 3)</option>
-            <option value='Material Receipt'>Ingreso de Stock</option>
-            <option value='Material Issue'>Salida de Material</option>
-            <option value='Manufacture'>Fabricación</option>
-          </select>
-
-          <select
-            aria-label='Etapa Proceso 3'
-            className='h-8 rounded-md border border-input bg-background px-2.5 text-xs'
-            value={workflowFilter}
-            onChange={(e) => setWorkflowFilter(e.target.value)}
-          >
-            <option value='ALL'>Etapa: Todas</option>
-            <option value='Alistado'>1. Alistado</option>
-            <option value='Revisado'>2. Revisado</option>
-            <option value='Despachado'>3. Despachado</option>
-            <option value='Recibido'>4. Recibido</option>
-            <option value='NONE'>Sin orquestar</option>
-          </select>
-
-          <select
-            aria-label='Estado documento'
-            className='h-8 rounded-md border border-input bg-background px-2.5 text-xs'
-            value={docStatusFilter}
-            onChange={(e) => setDocStatusFilter(e.target.value)}
-          >
-            <option value='ALL'>Estado: Todos</option>
-            <option value='0'>Borrador</option>
-            <option value='1'>Enviado</option>
-            <option value='2'>Anulado</option>
-          </select>
+          />
         </div>
-      </div>
+
+        {showFilters && (
+          <div className='grid grid-cols-1 gap-2.5 border-t border-emerald-950/10 pt-2.5 sm:grid-cols-3'>
+            <div className='flex flex-col gap-1'>
+              <span className='text-[11px] font-medium text-muted-foreground'>Tipo de movimiento</span>
+              <select
+                aria-label='Tipo de movimiento'
+                className='h-9 w-full rounded-md border border-input bg-white px-2.5 text-xs'
+                value={purposeFilter}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setPurposeFilter(next);
+                  setCurrentPage(1);
+                  loadStockEntries(1, next);
+                }}
+              >
+                <option value='ALL'>Todos</option>
+                <option value='Material Transfer'>Transferencia (Proceso 3)</option>
+                <option value='Material Receipt'>Ingreso de Stock</option>
+                <option value='Material Issue'>Salida de Material</option>
+                <option value='Manufacture'>Fabricación</option>
+              </select>
+            </div>
+
+            <div className='flex flex-col gap-1'>
+              <span className='text-[11px] font-medium text-muted-foreground'>Etapa Proceso 3</span>
+              <select
+                aria-label='Etapa Proceso 3'
+                className='h-9 w-full rounded-md border border-input bg-white px-2.5 text-xs'
+                value={workflowFilter}
+                onChange={(e) => setWorkflowFilter(e.target.value)}
+              >
+                <option value='ALL'>Todas</option>
+                <option value='Alistado'>1. Alistado</option>
+                <option value='Revisado'>2. Revisado</option>
+                <option value='Despachado'>3. Despachado</option>
+                <option value='Recibido'>4. Recibido</option>
+                <option value='NONE'>Sin orquestar</option>
+              </select>
+            </div>
+
+            <div className='flex flex-col gap-1'>
+              <span className='text-[11px] font-medium text-muted-foreground'>Estado documento</span>
+              <select
+                aria-label='Estado documento'
+                className='h-9 w-full rounded-md border border-input bg-white px-2.5 text-xs'
+                value={docStatusFilter}
+                onChange={(e) => setDocStatusFilter(e.target.value)}
+              >
+                <option value='ALL'>Todos</option>
+                <option value='0'>Borrador</option>
+                <option value='1'>Enviado</option>
+                <option value='2'>Anulado</option>
+              </select>
+            </div>
+          </div>
+        )}
+      </form>
 
       {successMsg && (
         <Alert className='border-emerald-300 bg-emerald-50 text-emerald-900'>
@@ -657,33 +696,14 @@ export default function MovimientosListadoPage() {
           </div>
 
           {total > 0 && (
-            <div className='flex flex-col items-center justify-between gap-2 sm:flex-row'>
-              <div className='text-sm text-muted-foreground'>
-                Mostrando {(currentPage - 1) * pageSize + 1} a{' '}
-                {Math.min(currentPage * pageSize, total)} de {total} registros
-              </div>
-              <div className='flex items-center gap-2'>
-                <Button
-                  variant='outline'
-                  size='sm'
-                  onClick={() => handlePageChange(currentPage - 1)}
-                  disabled={currentPage === 1 || loading}
-                >
-                  <IconChevronLeft className='h-4 w-4' />
-                </Button>
-                <span className='text-sm'>
-                  Página {currentPage} de {totalPages}
-                </span>
-                <Button
-                  variant='outline'
-                  size='sm'
-                  onClick={() => handlePageChange(currentPage + 1)}
-                  disabled={currentPage >= totalPages || loading}
-                >
-                  <IconChevronRight className='h-4 w-4' />
-                </Button>
-              </div>
-            </div>
+            <TablePagination
+              page={currentPage}
+              totalPages={totalPages}
+              totalItems={total}
+              pageSize={pageSize}
+              onPageChange={handlePageChange}
+              loading={loading}
+            />
           )}
         </>
       )}
@@ -708,7 +728,7 @@ export default function MovimientosListadoPage() {
                 <Label htmlFor='mov-cancel-preset'>Motivo principal de anulación *</Label>
                 <select
                   id='mov-cancel-preset'
-                  className='flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm'
+                  className='flex h-9 w-full rounded-md border border-input bg-white px-3 py-1 text-sm'
                   value={cancelPreset}
                   onChange={(e) => setCancelPreset(e.target.value)}
                 >

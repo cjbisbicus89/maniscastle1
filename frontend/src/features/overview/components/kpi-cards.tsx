@@ -26,33 +26,41 @@ export function KPICards() {
   }
 
   return (
-    <div className='*:data-[slot=card]:from-green-50/50 *:data-[slot=card]:to-amber-50/50 *:data-[slot=card]:border-amber-200 *:data-[slot=card]:shadow-amber-100 dark:*:data-[slot=card]:bg-card grid grid-cols-1 gap-4 *:data-[slot=card]:bg-gradient-to-t *:data-[slot=card]:shadow-xs md:grid-cols-2 lg:grid-cols-4'>
+    <div className='grid grid-cols-2 gap-3 lg:grid-cols-4'>
       {cards.map((kpi, index) => (
-        <Card key={index} className='@container/card'>
-          <CardHeader>
-            <CardDescription>{kpi.title}</CardDescription>
-            <CardTitle className='text-2xl font-semibold tabular-nums @[250px]/card:text-3xl'>
-              {kpi.value}
-            </CardTitle>
-            <CardAction>
-              <Badge variant='outline'>
-                {kpi.icon === 'up' ? <IconTrendingUp /> : <IconTrendingDown />}
-                {Math.abs(kpi.trend).toFixed(1)}%
-              </Badge>
-            </CardAction>
-          </CardHeader>
-          <CardFooter className='flex-col items-start gap-1.5 text-sm'>
-            <div className='line-clamp-1 flex gap-2 font-medium'>
-              {kpi.description}{' '}
-              {kpi.icon === 'up' ? (
-                <IconTrendingUp className='size-4' />
-              ) : (
-                <IconTrendingDown className='size-4' />
-              )}
-            </div>
-            <div className='text-muted-foreground'>{kpi.context}</div>
-          </CardFooter>
-        </Card>
+        <div
+          key={index}
+          className={`flex min-h-[76px] flex-col justify-center rounded-xl border bg-white px-4 py-3 shadow-xs dark:bg-card ${
+            index === 3
+              ? 'border-emerald-200/80'
+              : index === 1
+                ? 'border-amber-200/80'
+                : 'border-emerald-950/10'
+          }`}
+        >
+          <p
+            className={`text-[11px] font-semibold uppercase tracking-wide ${
+              index === 3
+                ? 'text-emerald-700'
+                : index === 1
+                  ? 'text-amber-700'
+                  : 'text-muted-foreground'
+            }`}
+          >
+            {kpi.title}
+          </p>
+          <p
+            className={`mt-1 text-2xl font-bold tabular-nums ${
+              index === 3
+                ? 'text-emerald-700'
+                : index === 1
+                  ? 'text-amber-700'
+                  : 'text-foreground'
+            }`}
+          >
+            {kpi.value}
+          </p>
+        </div>
       ))}
     </div>
   );
@@ -60,14 +68,12 @@ export function KPICards() {
 
 function KPICardsSkeleton() {
   return (
-    <div className='grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4'>
+    <div className='grid grid-cols-2 gap-3 lg:grid-cols-4'>
       {[1, 2, 3, 4].map((i) => (
-        <Card key={i} className='h-32 animate-pulse'>
-          <CardHeader>
-            <div className='h-4 w-24 bg-muted rounded' />
-            <div className='h-8 w-32 bg-muted rounded mt-2' />
-          </CardHeader>
-        </Card>
+        <div key={i} className='h-[74px] animate-pulse rounded-xl border border-emerald-950/10 bg-white px-4 py-3 shadow-xs'>
+          <div className='h-3 w-24 rounded bg-muted' />
+          <div className='mt-2.5 h-7 w-28 rounded bg-muted' />
+        </div>
       ))}
     </div>
   );

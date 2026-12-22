@@ -7,6 +7,7 @@ import PageContainer from '@/components/layout/page-container';
 import { downloadCsv } from '@/lib/export-csv';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { FilterToggleButton } from '@/components/ui/filter-toggle-button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
@@ -50,7 +51,16 @@ interface SupplierRecord {
   supplier_type?: string;
   country?: string;
   tax_id?: string;
+  default_currency?: string;
   disabled?: number;
+}
+
+function normalizeSearchText(value: unknown): string {
+  return String(value ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
 }
 
 function isLeadershipRole(role?: { code: string; name: string } | null): boolean {
@@ -79,6 +89,9 @@ export default function ProveedoresPage() {
   const canDelete = Boolean(hasLeadershipProfile && routePerm?.canDelete);
 
   const [suppliers, setSuppliers] = useState<SupplierRecord[]>([]);
+  const [supplierGroups, setSupplierGroups] = useState<string[]>([]);
+  const [groupFilter, setGroupFilter] = useState<string>('ALL');
+  const [showFilters, setShowFilters] = useState(false);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [showForm, setShowForm] = useState(false);
@@ -95,21 +108,46 @@ export default function ProveedoresPage() {
   const [form, setForm] = useState({
     supplier_name: '',
     supplier_type: 'Company',
-    supplier_group: 'Todos los grupos de proveedores',
+    supplier_group: 'Frutos Secos y Semillas',
     country: 'Colombia',
     tax_id: '',
   });
 
-  const loadSuppliers = async () => {
-    setLoading(true);
+  const loadSuppliers = async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
-      const res = await fetchClient<any>('/api/resource/supplier?limit_page_length=200');
+      const supplierFields = encodeURIComponent(
+        JSON.stringify([
+          'name',
+          'supplier_name',
+          'supplier_group',
+          'supplier_type',
+          'country',
+          'tax_id',
+          'default_currency',
+          'disabled',
+        ]),
+      );
+      const [res, groupsRes] = await Promise.all([
+        fetchClient<any>(`/api/resource/supplier?limit_page_length=200&fields=${supplierFields}`),
+        fetchClient<any>(
+          '/api/resource/Supplier%20Group?limit_page_length=100&filters=%5B%5B%22is_group%22%2C%22%3D%22%2C0%5D%5D',
+        ).catch(() => ({ data: [] })),
+      ]);
       const rows = Array.isArray(res.data) ? res.data : res.data?.data || [];
       setSuppliers(rows);
+
+      const rawGroups = Array.isArray(groupsRes?.data)
+        ? groupsRes.data
+        : groupsRes?.data?.data || [];
+      const groupNames = rawGroups
+        .map((g: any) => (typeof g === 'string' ? g : g?.name))
+        .filter(Boolean);
+      setSupplierGroups(groupNames.length > 0 ? groupNames : ['Frutos Secos y Semillas']);
     } catch (err: any) {
       setFeedback({ type: 'error', text: err?.message || 'Error al cargar proveedores desde ERPNext' });
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
@@ -117,15 +155,45 @@ export default function ProveedoresPage() {
     loadSuppliers();
   }, []);
 
+  const handleSearchSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    // Sincroniza desde ERPNext si aún no hay registros cargados o el usuario presiona Buscar
+    await loadSuppliers(suppliers.length > 0);
+  };
+
+  const handleClearFilters = () => {
+    setSearch('');
+    setGroupFilter('ALL');
+  };
+
   const filteredSuppliers = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return suppliers;
-    return suppliers.filter((s) =>
-      [s.name, s.supplier_name, s.supplier_group, s.country, s.tax_id]
+    const q = normalizeSearchText(search);
+    return suppliers.filter((s) => {
+      if (groupFilter !== 'ALL' && (s.supplier_group || '') !== groupFilter) {
+        return false;
+      }
+      if (!q) return true;
+      const typeLabel =
+        s.supplier_type === 'Individual'
+          ? 'Persona Natural'
+          : s.supplier_type === 'Partnership'
+            ? 'Sociedad Cooperativa'
+            : 'Empresa';
+      const statusLabel = s.disabled ? 'Inactivo' : 'Activo';
+      return [
+        s.name,
+        s.supplier_name,
+        s.supplier_group,
+        s.supplier_type,
+        typeLabel,
+        s.country,
+        s.tax_id,
+        statusLabel,
+      ]
         .filter(Boolean)
-        .some((v) => String(v).toLowerCase().includes(q))
-    );
-  }, [suppliers, search]);
+        .some((v) => normalizeSearchText(v).includes(q));
+    });
+  }, [suppliers, search, groupFilter]);
 
   const resetForm = () => {
     setEditingSupplierId(null);
@@ -133,7 +201,7 @@ export default function ProveedoresPage() {
     setForm({
       supplier_name: '',
       supplier_type: 'Company',
-      supplier_group: 'Todos los grupos de proveedores',
+      supplier_group: 'Frutos Secos y Semillas',
       country: 'Colombia',
       tax_id: '',
     });
@@ -144,7 +212,7 @@ export default function ProveedoresPage() {
     setForm({
       supplier_name: '',
       supplier_type: 'Company',
-      supplier_group: 'Todos los grupos de proveedores',
+      supplier_group: 'Frutos Secos y Semillas',
       country: 'Colombia',
       tax_id: '',
     });
@@ -156,11 +224,15 @@ export default function ProveedoresPage() {
     setForm({
       supplier_name: sup.supplier_name || sup.name,
       supplier_type: sup.supplier_type || 'Company',
-      supplier_group: sup.supplier_group || 'Todos los grupos de proveedores',
+      supplier_group:
+        sup.supplier_group && sup.supplier_group !== 'Todos los grupos de proveedores'
+          ? sup.supplier_group
+          : 'Frutos Secos y Semillas',
       country: sup.country || 'Colombia',
       tax_id: sup.tax_id || '',
     });
     setShowForm(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleSaveSupplier = async (e: React.FormEvent) => {
@@ -333,9 +405,6 @@ export default function ProveedoresPage() {
                 Proveedores de Materia Prima
               </h1>
             </div>
-            <p className='mt-0.5 text-xs text-muted-foreground'>
-              Directorio maestro de proveedores, condiciones comerciales y estado operativo.
-            </p>
           </div>
 
           <div className='flex shrink-0 flex-wrap items-center gap-2'>
@@ -353,7 +422,7 @@ export default function ProveedoresPage() {
               variant='outline'
               size='sm'
               className='h-9 gap-1.5'
-              onClick={loadSuppliers}
+              onClick={() => loadSuppliers()}
               disabled={loading}
             >
               <IconRefresh className='h-4 w-4' />
@@ -405,86 +474,140 @@ export default function ProveedoresPage() {
       )}
 
       {/* Métricas */}
-      <div className='grid grid-cols-1 gap-4 sm:grid-cols-3'>
-        <Card>
-          <CardHeader className='pb-2'>
-            <CardDescription>Total Proveedores</CardDescription>
-            <CardTitle className='text-2xl'>{suppliers.length}</CardTitle>
-          </CardHeader>
-        </Card>
-        <Card>
-          <CardHeader className='pb-2'>
-            <CardDescription>Proveedores Activos</CardDescription>
-            <CardTitle className='text-2xl text-emerald-700'>{activeCount}</CardTitle>
-          </CardHeader>
-        </Card>
-        <Card>
-          <CardHeader className='pb-2'>
-            <CardDescription>Coincidencias Filtradas</CardDescription>
-            <CardTitle className='text-2xl'>{filteredSuppliers.length}</CardTitle>
-          </CardHeader>
-        </Card>
+      <div className='grid grid-cols-1 gap-3 sm:grid-cols-3'>
+        <div className='flex min-h-[76px] flex-col justify-center rounded-xl border border-emerald-950/10 bg-white px-4 py-3 shadow-xs dark:bg-card'>
+          <p className='truncate text-[11px] font-semibold uppercase tracking-wide text-muted-foreground'>
+            Total Proveedores
+          </p>
+          <p className='mt-1 truncate text-2xl font-bold leading-none tabular-nums text-foreground'>
+            {suppliers.length}
+          </p>
+        </div>
+        <div className='flex min-h-[76px] flex-col justify-center rounded-xl border border-emerald-200/80 bg-white px-4 py-3 shadow-xs dark:bg-card'>
+          <p className='truncate text-[11px] font-semibold uppercase tracking-wide text-emerald-700'>
+            Proveedores Activos
+          </p>
+          <p className='mt-1 truncate text-2xl font-bold leading-none tabular-nums text-emerald-700'>
+            {activeCount}
+          </p>
+        </div>
+        <div className='flex min-h-[76px] flex-col justify-center rounded-xl border border-emerald-950/10 bg-white px-4 py-3 shadow-xs dark:bg-card'>
+          <p className='truncate text-[11px] font-semibold uppercase tracking-wide text-muted-foreground'>
+            Coincidencias Filtradas
+          </p>
+          <p className='mt-1 truncate text-2xl font-bold leading-none tabular-nums text-foreground'>
+            {filteredSuppliers.length}
+          </p>
+        </div>
       </div>
 
       {/* Formulario Crear / Editar Proveedor */}
       {showForm && (canCreate || canEdit) && (
-        <Card className='border-emerald-300/70'>
-          <CardHeader>
-            <CardTitle className='text-lg'>
+        <Card className='rounded-xl border border-emerald-950/10 bg-white shadow-xs dark:bg-card'>
+          <CardHeader className='border-b border-emerald-950/10 pb-3.5'>
+            <CardTitle className='text-base font-bold'>
               {editingSupplierId ? `Editar Proveedor (${editingSupplierId})` : 'Registrar Nuevo Proveedor'}
             </CardTitle>
-            <CardDescription>
-              Los cambios se sincronizan en tiempo real con ERPNext pasando por el Guard de seguridad del BFF.
-            </CardDescription>
           </CardHeader>
-          <CardContent>
-            <form onSubmit={handleSaveSupplier} className='grid grid-cols-1 gap-4 md:grid-cols-2'>
-              <div className='space-y-1.5'>
+          <CardContent className='pt-4'>
+            <form onSubmit={handleSaveSupplier} className='grid grid-cols-1 gap-4 md:grid-cols-6'>
+              <div className='space-y-1.5 md:col-span-3'>
                 <Label htmlFor='sup-name'>Nombre / Razón Social *</Label>
                 <Input
                   id='sup-name'
                   placeholder='Ej: Frutos del Valle S.A.S.'
                   value={form.supplier_name}
                   onChange={(e) => setForm({ ...form, supplier_name: e.target.value })}
+                  className='h-9 bg-white'
                   required
                 />
               </div>
-              <div className='space-y-1.5'>
+              <div className='space-y-1.5 md:col-span-3'>
                 <Label htmlFor='sup-tax'>NIT / Identificación Fiscal</Label>
                 <Input
                   id='sup-tax'
                   placeholder='Ej: 900123456-7'
                   value={form.tax_id}
                   onChange={(e) => setForm({ ...form, tax_id: e.target.value })}
+                  className='h-9 bg-white'
                 />
               </div>
-              <div className='space-y-1.5'>
+              <div className='space-y-1.5 md:col-span-2'>
                 <Label htmlFor='sup-type'>Tipo de Proveedor</Label>
                 <select
                   id='sup-type'
-                  className='flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm'
+                  className='flex h-9 w-full rounded-md border border-input bg-white px-3 py-1 text-sm'
                   value={form.supplier_type}
                   onChange={(e) => setForm({ ...form, supplier_type: e.target.value })}
                 >
-                  <option value='Company'>Empresa (Company)</option>
-                  <option value='Individual'>Persona Natural (Individual)</option>
+                  <option value='Company'>Empresa (Persona Jurídica)</option>
+                  <option value='Individual'>Persona Natural</option>
+                  <option value='Partnership'>Sociedad / Cooperativa</option>
                 </select>
               </div>
-              <div className='space-y-1.5'>
-                <Label htmlFor='sup-country'>País</Label>
-                <Input
-                  id='sup-country'
-                  placeholder='Colombia'
-                  value={form.country}
-                  onChange={(e) => setForm({ ...form, country: e.target.value })}
-                />
+              <div className='space-y-1.5 md:col-span-2'>
+                <Label htmlFor='sup-group'>Grupo de Proveedor</Label>
+                <select
+                  id='sup-group'
+                  className='flex h-9 w-full rounded-md border border-input bg-white px-3 py-1 text-sm'
+                  value={form.supplier_group}
+                  onChange={(e) => setForm({ ...form, supplier_group: e.target.value })}
+                >
+                  {supplierGroups.map((g) => (
+                    <option key={g} value={g}>
+                      {g}
+                    </option>
+                  ))}
+                  {form.supplier_group && !supplierGroups.includes(form.supplier_group) && (
+                    <option value={form.supplier_group}>{form.supplier_group}</option>
+                  )}
+                </select>
               </div>
-              <div className='md:col-span-2 flex justify-end gap-2'>
-                <Button type='button' variant='outline' onClick={resetForm}>
+              <div className='space-y-1.5 md:col-span-2'>
+                <Label htmlFor='sup-country'>País</Label>
+                <select
+                  id='sup-country'
+                  className='flex h-9 w-full rounded-md border border-input bg-white px-3 py-1 text-sm'
+                  value={form.country || 'Colombia'}
+                  onChange={(e) => setForm({ ...form, country: e.target.value })}
+                >
+                  <option value='Colombia'>Colombia</option>
+                  <option value='United States'>Estados Unidos</option>
+                  <option value='Chile'>Chile</option>
+                  <option value='Peru'>Perú</option>
+                  <option value='Ecuador'>Ecuador</option>
+                  <option value='Argentina'>Argentina</option>
+                  <option value='Brazil'>Brasil</option>
+                  <option value='Mexico'>México</option>
+                  <option value='Panama'>Panamá</option>
+                  <option value='Costa Rica'>Costa Rica</option>
+                  <option value='Bolivia'>Bolivia</option>
+                  <option value='Uruguay'>Uruguay</option>
+                  <option value='Paraguay'>Paraguay</option>
+                  <option value='Venezuela'>Venezuela</option>
+                  <option value='Canada'>Canadá</option>
+                  <option value='Spain'>España</option>
+                  <option value='Italy'>Italia</option>
+                  <option value='Germany'>Alemania</option>
+                  <option value='France'>Francia</option>
+                  <option value='Turkey'>Turquía</option>
+                  <option value='India'>India</option>
+                  <option value='China'>China</option>
+                  <option value='Vietnam'>Vietnam</option>
+                  <option value='Australia'>Australia</option>
+                </select>
+              </div>
+              <div className='md:col-span-6 flex justify-end gap-2 border-t border-emerald-950/10 pt-3'>
+                <Button type='button' variant='outline' size='sm' className='h-9 px-4' onClick={resetForm}>
                   Cancelar
                 </Button>
-                <Button type='submit' disabled={saving}>
-                  <IconCheck className='mr-1.5 h-4 w-4' />
+                <Button
+                  type='submit'
+                  size='sm'
+                  disabled={saving}
+                  className='h-9 gap-1.5 bg-emerald-700 px-5 text-white hover:bg-emerald-800'
+                >
+                  <IconCheck className='h-4 w-4' />
                   {saving ? 'Guardando...' : editingSupplierId ? 'Guardar Cambios' : 'Guardar Proveedor'}
                 </Button>
               </div>
@@ -493,93 +616,170 @@ export default function ProveedoresPage() {
         </Card>
       )}
 
-      {/* Buscador y Tabla */}
-      <Card>
-        <CardHeader className='flex flex-col justify-between gap-3 sm:flex-row sm:items-center'>
-          <div>
-            <CardTitle className='text-lg'>Directorio de Proveedores</CardTitle>
-            <CardDescription>Filtra por nombre, grupo, NIT o país.</CardDescription>
+      {/* Barra blanca de búsqueda y filtros desplegables */}
+      <form
+        onSubmit={handleSearchSubmit}
+        className='flex flex-col gap-2.5 rounded-xl border border-emerald-950/10 bg-white p-3 shadow-xs dark:bg-card'
+      >
+        <div className='flex flex-wrap items-center justify-between gap-2'>
+          <div className='flex w-full items-center gap-2 sm:w-auto sm:flex-1'>
+            <div className='relative min-w-0 flex-1 sm:max-w-sm'>
+              <IconSearch className='pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground' />
+              <Input
+                type='search'
+                placeholder='Buscar proveedor, grupo, NIT...'
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className='h-9 bg-white pl-9 pr-8 text-xs'
+              />
+              {search && (
+                <button
+                  type='button'
+                  onClick={() => setSearch('')}
+                  title='Limpiar búsqueda'
+                  className='absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground'
+                >
+                  <IconX className='h-3.5 w-3.5' />
+                </button>
+              )}
+            </div>
+            <Button
+              type='submit'
+              size='sm'
+              className='h-9 shrink-0 gap-1.5 bg-emerald-700 px-3.5 text-xs text-white hover:bg-emerald-800'
+              disabled={loading}
+            >
+              <IconSearch className='h-3.5 w-3.5' />
+              Buscar
+            </Button>
           </div>
-          <div className='relative w-full sm:w-72'>
-            <IconSearch className='absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground' />
-            <Input
-              placeholder='Buscar proveedor...'
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className='pl-9'
-            />
+
+          <FilterToggleButton
+            open={showFilters}
+            onToggle={() => setShowFilters((v) => !v)}
+            hasSearch={Boolean(search.trim())}
+            activeCount={groupFilter !== 'ALL' ? 1 : 0}
+            onClear={handleClearFilters}
+          />
+        </div>
+
+        {showFilters && (
+          <div className='grid grid-cols-1 gap-2.5 border-t border-emerald-950/10 pt-2.5 sm:max-w-xs'>
+            <div className='flex flex-col gap-1'>
+              <span className='text-[11px] font-medium text-muted-foreground'>Grupo de Proveedor</span>
+              <select
+                className='flex h-9 w-full rounded-md border border-input bg-white px-2.5 py-1 text-xs font-medium'
+                value={groupFilter}
+                onChange={(e) => setGroupFilter(e.target.value)}
+              >
+                <option value='ALL'>Todos los grupos</option>
+                {supplierGroups.map((g) => (
+                  <option key={g} value={g}>
+                    {g}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
+        )}
+      </form>
+
+      {/* Tabla */}
+      <Card className='rounded-xl border border-emerald-950/10 bg-white shadow-xs dark:bg-card'>
+        <CardHeader className='border-b border-emerald-950/10 pb-3.5'>
+          <CardTitle className='text-base font-bold'>Directorio de Proveedores</CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className='pt-4'>
           {loading ? (
             <div className='py-10 text-center text-sm text-muted-foreground'>
               Cargando proveedores desde ERPNext...
             </div>
           ) : filteredSuppliers.length === 0 ? (
-            <div className='py-10 text-center text-sm text-muted-foreground'>
-              No se encontraron proveedores con ese criterio.
+            <div className='flex flex-col items-center justify-center gap-2 py-10 text-center text-sm text-muted-foreground'>
+              <p>No se encontraron proveedores con ese criterio.</p>
+              {(search.trim() || groupFilter !== 'ALL') && (
+                <Button type='button' variant='outline' size='sm' onClick={handleClearFilters}>
+                  Ver todos los proveedores
+                </Button>
+              )}
             </div>
           ) : (
-            <div className='rounded-md border overflow-x-auto'>
+            <div className='overflow-x-auto rounded-lg border border-emerald-950/10'>
               <Table>
                 <TableHeader>
-                  <TableRow>
-                    <TableHead>Código / ID</TableHead>
-                    <TableHead>Nombre del Proveedor</TableHead>
-                    <TableHead>Tipo</TableHead>
-                    <TableHead>Grupo</TableHead>
-                    <TableHead>País</TableHead>
-                    <TableHead>Estado</TableHead>
-                    {(canEdit || canDelete) && <TableHead className='text-right'>Acciones</TableHead>}
+                  <TableRow className='bg-slate-50/80'>
+                    <TableHead className='text-[11px] font-semibold uppercase tracking-wider text-slate-500'>Código / ID</TableHead>
+                    <TableHead className='text-[11px] font-semibold uppercase tracking-wider text-slate-500'>Nombre del Proveedor</TableHead>
+                    <TableHead className='text-[11px] font-semibold uppercase tracking-wider text-slate-500'>Tipo</TableHead>
+                    <TableHead className='text-[11px] font-semibold uppercase tracking-wider text-slate-500'>Grupo</TableHead>
+                    <TableHead className='text-[11px] font-semibold uppercase tracking-wider text-slate-500'>País</TableHead>
+                    <TableHead className='text-[11px] font-semibold uppercase tracking-wider text-slate-500'>Estado</TableHead>
+                    {(canEdit || canDelete) && (
+                      <TableHead className='text-right text-[11px] font-semibold uppercase tracking-wider text-slate-500'>Acciones</TableHead>
+                    )}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filteredSuppliers.map((sup) => (
+                  {filteredSuppliers.map((sup) => {
+                    const typeLabel =
+                      sup.supplier_type === 'Individual'
+                        ? 'Persona Natural'
+                        : sup.supplier_type === 'Partnership'
+                          ? 'Sociedad / Cooperativa'
+                          : 'Empresa';
+                    return (
                     <TableRow key={sup.name} className={sup.disabled ? 'opacity-65' : ''}>
                       <TableCell className='font-mono text-xs font-medium'>{sup.name}</TableCell>
                       <TableCell className='font-medium'>{sup.supplier_name || sup.name}</TableCell>
-                      <TableCell>{sup.supplier_type || 'Company'}</TableCell>
-                      <TableCell>{sup.supplier_group || 'General'}</TableCell>
-                      <TableCell>{sup.country || 'Colombia'}</TableCell>
+                      <TableCell className='text-xs'>{typeLabel}</TableCell>
+                      <TableCell className='text-xs'>{sup.supplier_group || 'Frutos Secos y Semillas'}</TableCell>
+                      <TableCell className='text-xs'>{sup.country || 'Colombia'}</TableCell>
                       <TableCell>
-                        <Badge variant={sup.disabled ? 'destructive' : 'default'}>
+                        <Badge
+                          variant='outline'
+                          className={
+                            sup.disabled
+                              ? 'border-red-300 bg-red-50 text-red-700'
+                              : 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                          }
+                        >
                           {sup.disabled ? 'Inactivo' : 'Activo'}
                         </Badge>
                       </TableCell>
                       {(canEdit || canDelete) && (
                         <TableCell className='text-right'>
-                          <div className='flex items-center justify-end gap-1.5'>
+                          <div className='inline-flex items-center justify-end gap-1'>
                             {canEdit && (
                               <>
                                 <Button
                                   size='sm'
                                   variant='outline'
-                                  className='h-8 px-2'
+                                  className='h-7 px-2 text-xs'
                                   onClick={() => openEditForm(sup)}
                                   title='Editar proveedor'
                                 >
-                                  <IconEdit className='h-4 w-4' />
+                                  <IconEdit className='h-3.5 w-3.5' />
                                 </Button>
                                 <Button
                                   size='sm'
                                   variant='outline'
-                                  className='h-8 px-2'
+                                  className='h-7 px-2 text-xs'
                                   onClick={() => handleToggleDisabled(sup)}
                                   title={sup.disabled ? 'Reactivar proveedor' : 'Desactivar proveedor'}
                                 >
-                                  <IconBan className='h-4 w-4' />
+                                  <IconBan className='h-3.5 w-3.5' />
                                 </Button>
                               </>
                             )}
                             {canDelete && (
                               <Button
                                 size='sm'
-                                variant='destructive'
-                                className='h-8 px-2.5'
+                                variant='outline'
+                                className='h-7 border-red-300 px-2 text-xs text-red-700 hover:bg-red-50'
                                 onClick={() => openDeleteModal(sup)}
                                 title='Eliminar proveedor (requiere confirmación de seguridad)'
                               >
-                                <IconTrash className='mr-1 h-4 w-4' />
+                                <IconTrash className='mr-1 h-3.5 w-3.5' />
                                 Eliminar
                               </Button>
                             )}
@@ -587,7 +787,8 @@ export default function ProveedoresPage() {
                         </TableCell>
                       )}
                     </TableRow>
-                  ))}
+                    );
+                  })}
                 </TableBody>
               </Table>
             </div>

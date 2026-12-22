@@ -22,7 +22,7 @@ export interface PurchaseOrder {
   supplier_name: string;
   transaction_date: string;
   schedule_date: string;
-  status: 'Draft' | 'Submitted' | 'To Receive' | 'To Bill' | 'Completed' | 'Cancelled';
+  status: 'Draft' | 'Submitted' | 'To Receive' | 'To Receive and Bill' | 'To Bill' | 'Completed' | 'Cancelled';
   docstatus: 0 | 1 | 2;
   grand_total: number;
   currency: string;
@@ -202,6 +202,7 @@ export interface PurchaseOrderFilters {
 
 export interface PurchaseReceipt {
   name: string;
+  company?: string;
   supplier: string;
   supplier_name: string;
   posting_date: string;
@@ -264,6 +265,8 @@ export interface QualityInspection {
   reference_name: string;
   item_code: string;
   item_name: string;
+  batch_no?: string;
+  remarks?: string;
   report_date: string;
   status: 'Draft' | 'Submitted' | 'Accepted' | 'Rejected' | 'Cancelled';
   docstatus: 0 | 1 | 2;

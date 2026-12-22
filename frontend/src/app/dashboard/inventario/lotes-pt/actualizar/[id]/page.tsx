@@ -103,27 +103,30 @@ export default function LotesPtActualizarPage() {
   }
 
   return (
-    <div className='mx-auto max-w-4xl space-y-5 p-6'>
-      <div>
-        <Link href='/dashboard/inventario/lotes-pt/listado'>
-          <Button variant='ghost' size='sm'>
-            <IconArrowLeft className='mr-2 h-4 w-4' /> Volver a Lotes PT
-          </Button>
-        </Link>
+    <div className='w-full space-y-4 p-6'>
+      {/* Cabecera ejecutiva blanca */}
+      <div className='flex flex-col gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3.5 shadow-xs dark:bg-card sm:flex-row sm:items-center sm:justify-between'>
+        <div className='flex items-center gap-3'>
+          <Link href='/dashboard/inventario/lotes-pt/listado'>
+            <Button variant='outline' size='sm' className='h-9 gap-1.5 whitespace-nowrap bg-white'>
+              <IconArrowLeft className='h-4 w-4' /> Volver
+            </Button>
+          </Link>
+          <span className='flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70'>
+            <IconBox className='h-4 w-4' />
+          </span>
+          <h1 className='text-base font-bold tracking-tight text-foreground sm:text-lg'>
+            Editar Lote PT: {batchIdParam}
+          </h1>
+        </div>
       </div>
 
-      <Card>
-        <CardHeader>
-          <div className='flex items-center gap-2'>
-            <IconBox className='h-5 w-5 text-purple-600' />
-            <CardTitle>Editar Lote PT: {batchIdParam}</CardTitle>
-          </div>
-          <CardDescription>
-            Actualiza fechas FEFO, proveedor, notas o estado de cuarentena del lote.
-          </CardDescription>
+      <Card className='rounded-xl border border-emerald-950/10 bg-white shadow-xs dark:bg-card'>
+        <CardHeader className='border-b border-emerald-950/10 pb-3.5'>
+          <CardTitle className='text-base font-semibold'>Datos del Lote</CardTitle>
         </CardHeader>
 
-        <CardContent>
+        <CardContent className='pt-5'>
           <form onSubmit={handleSubmit} className='space-y-6'>
             {error && (
               <Alert variant='destructive'>
@@ -197,7 +200,7 @@ export default function LotesPtActualizarPage() {
                 </Select>
               </div>
 
-              <div className='flex items-center justify-between rounded-lg border bg-muted/20 p-3.5'>
+              <div className='flex items-center justify-between rounded-lg border border-emerald-950/10 bg-slate-50/50 p-3.5'>
                 <div>
                   <p className='text-sm font-medium'>Estado de Cuarentena</p>
                   <p className='text-xs text-muted-foreground'>

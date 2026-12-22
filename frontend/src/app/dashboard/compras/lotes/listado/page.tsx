@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
+import { FilterToggleButton } from '@/components/ui/filter-toggle-button';
+import { TablePagination } from '@/components/ui/table-pagination';
 import { Input } from '@/components/ui/input';
 import {
   IconAlertTriangle,
@@ -215,6 +217,7 @@ export default function ListadoLotesPage() {
   const [availabilityFilter, setAvailabilityFilter] = useState<string>('ALL');
   const [perishabilityFilter, setPerishabilityFilter] = useState<string>('ALL');
   const [sortMode, setSortMode] = useState<BatchSortMode>('FEFO_URGENT');
+  const [showFilters, setShowFilters] = useState(false);
 
   // Toggle Activo / Cuarentena
   const [togglingId, setTogglingId] = useState<string | null>(null);
@@ -440,13 +443,10 @@ export default function ListadoLotesPage() {
                 {t('batch.list_title')}
               </h1>
             </div>
-            <p className='mt-0.5 text-xs text-muted-foreground'>
-              Paso 5 del flujo de Compras — Trazabilidad de lotes MP, etiquetas QR por cliente, control FEFO y cuarentena.
-            </p>
           </div>
 
           <div className='flex shrink-0 flex-wrap items-center gap-2'>
-            <QrScannerDialogButton onSuccess={() => loadBatches()} />
+            <QrScannerDialogButton onStockUpdated={() => loadBatches()} />
             <Button onClick={handleExportCsv} variant='outline' size='sm' className='h-9 gap-1.5'>
               <IconDownload className='h-4 w-4' />
               {isEnglish ? 'Export CSV' : 'Exportar CSV'}
@@ -473,170 +473,197 @@ export default function ListadoLotesPage() {
 
         {/* Franja de 4 KPIs operativos de Lotes y Perecibilidad */}
         <div className='grid grid-cols-2 gap-3 lg:grid-cols-4'>
-          <div className='rounded-xl border border-emerald-950/10 bg-white px-4 py-3 shadow-xs dark:bg-card'>
-            <p className='text-[11px] font-medium uppercase tracking-wide text-muted-foreground'>
+          <div className='flex min-h-[76px] flex-col justify-center rounded-xl border border-emerald-950/10 bg-white px-4 py-3 shadow-xs dark:bg-card'>
+            <p className='truncate text-[11px] font-semibold uppercase tracking-wide text-muted-foreground'>
               {isEnglish ? 'Total Batches' : 'Total Lotes'}
             </p>
-            <p className='mt-1 text-2xl font-bold text-foreground'>{kpiStats.total}</p>
+            <p className='mt-1 truncate text-2xl font-bold leading-none tabular-nums text-foreground'>{kpiStats.total}</p>
           </div>
-          <div className='rounded-xl border border-amber-200/80 bg-white px-4 py-3 shadow-xs dark:bg-card'>
-            <p className='text-[11px] font-medium uppercase tracking-wide text-amber-800/80'>
+          <div className='flex min-h-[76px] flex-col justify-center rounded-xl border border-amber-200/80 bg-white px-4 py-3 shadow-xs dark:bg-card'>
+            <p className='truncate text-[11px] font-semibold uppercase tracking-wide text-amber-800/80'>
               {isEnglish ? 'FEFO Priority (≤30d + Stock)' : 'Prioridad FEFO (≤30d con Stock)'}
             </p>
-            <p className='mt-1 text-2xl font-bold text-amber-700'>{kpiStats.expiringSoonWithStock}</p>
+            <p className='mt-1 truncate text-2xl font-bold leading-none tabular-nums text-amber-700'>{kpiStats.expiringSoonWithStock}</p>
           </div>
-          <div className='rounded-xl border border-rose-200/80 bg-white px-4 py-3 shadow-xs dark:bg-card'>
-            <p className='text-[11px] font-medium uppercase tracking-wide text-rose-800/80'>
+          <div className='flex min-h-[76px] flex-col justify-center rounded-xl border border-rose-200/80 bg-white px-4 py-3 shadow-xs dark:bg-card'>
+            <p className='truncate text-[11px] font-semibold uppercase tracking-wide text-rose-800/80'>
               {isEnglish ? 'Perishes Fast (≤60d)' : 'Se Dañan Más Rápido (≤60d)'}
             </p>
-            <p className='mt-1 text-2xl font-bold text-rose-700'>{kpiStats.fastPerish}</p>
+            <p className='mt-1 truncate text-2xl font-bold leading-none tabular-nums text-rose-700'>{kpiStats.fastPerish}</p>
           </div>
-          <div className='rounded-xl border border-emerald-200/80 bg-white px-4 py-3 shadow-xs dark:bg-card'>
-            <p className='text-[11px] font-medium uppercase tracking-wide text-emerald-800/80'>
+          <div className='flex min-h-[76px] flex-col justify-center rounded-xl border border-emerald-200/80 bg-white px-4 py-3 shadow-xs dark:bg-card'>
+            <p className='truncate text-[11px] font-semibold uppercase tracking-wide text-emerald-800/80'>
               {isEnglish ? 'Long Lasting (>180d)' : 'Perduran Más (>180d)'}
             </p>
-            <p className='mt-1 text-2xl font-bold text-emerald-700'>{kpiStats.longLasting}</p>
+            <p className='mt-1 truncate text-2xl font-bold leading-none tabular-nums text-emerald-700'>{kpiStats.longLasting}</p>
           </div>
         </div>
 
-        {/* Alerta operativa FEFO si hay lotes por vencer con stock */}
-        {kpiStats.expiringSoonWithStock > 0 && (
-          <Alert className='border-amber-300 bg-amber-50/90 text-amber-950'>
-            <IconAlertTriangle className='h-4 w-4 text-amber-600' />
-            <AlertDescription className='flex flex-wrap items-center justify-between gap-2 text-xs'>
-              <span>
-                <strong>
-                  {isEnglish ? 'FEFO Alert:' : 'Prioridad de Despacho FEFO:'}
-                </strong>{' '}
-                {isEnglish
-                  ? `${kpiStats.expiringSoonWithStock} batch(es) with active stock are expired or expiring within 30 days. Dispatch these first.`
-                  : `Hay ${kpiStats.expiringSoonWithStock} lote(s) con stock activo próximos a vencer (≤30 días) o vencidos. Se muestran primero para consumo prioritario.`}
-              </span>
-              <Button
-                type='button'
-                size='sm'
-                variant='outline'
-                onClick={() => {
-                  setSortMode('FEFO_URGENT');
-                  setFefoFilter('EXPIRING_SOON');
-                  setAvailabilityFilter('IN_STOCK');
+      {/* Barra blanca de búsqueda y filtros desplegables */}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          setCurrentPage(1);
+          loadBatches();
+        }}
+        className='flex flex-col gap-2.5 rounded-xl border border-emerald-950/10 bg-white p-3 shadow-xs dark:bg-card'
+      >
+        <div className='flex flex-wrap items-center justify-between gap-2'>
+          <div className='flex w-full items-center gap-2 sm:w-auto sm:flex-1'>
+            <div className='relative min-w-0 flex-1 sm:max-w-sm'>
+              <IconSearch className='pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground' />
+              <Input
+                type='search'
+                placeholder={
+                  isEnglish
+                    ? 'Search batch, product or supplier...'
+                    : 'Buscar por lote, producto o proveedor...'
+                }
+                value={searchQuery}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
                   setCurrentPage(1);
                 }}
-                className='h-7 border-amber-400 bg-white px-2.5 text-xs text-amber-900 hover:bg-amber-100'
-              >
-                {isEnglish ? 'View Expiring Stock' : 'Ver solo próximos a vencer'}
-              </Button>
-            </AlertDescription>
-          </Alert>
-        )}
+                className='h-9 bg-white pl-9 pr-8 text-xs'
+              />
+              {searchQuery && (
+                <button
+                  type='button'
+                  onClick={() => {
+                    setSearchQuery('');
+                    setCurrentPage(1);
+                  }}
+                  title='Limpiar búsqueda'
+                  className='absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground'
+                >
+                  <IconX className='h-3.5 w-3.5' />
+                </button>
+              )}
+            </div>
+            <Button
+              type='submit'
+              size='sm'
+              className='h-9 shrink-0 gap-1.5 bg-emerald-700 px-3.5 text-xs text-white hover:bg-emerald-800'
+              disabled={loading}
+            >
+              <IconSearch className='h-3.5 w-3.5' />
+              {isEnglish ? 'Search' : 'Buscar'}
+            </Button>
+          </div>
 
-      {/* Barra de búsqueda, ordenamiento y filtros FEFO / Perecibilidad */}
-      <div className='flex flex-col gap-2.5 rounded-xl border border-emerald-950/10 bg-white p-3 shadow-xs dark:bg-card xl:flex-row xl:items-center xl:justify-between'>
-        <div className='relative w-full xl:w-72'>
-          <IconSearch className='absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground' />
-          <Input
-            placeholder={
-              isEnglish
-                ? 'Search batch, product or supplier...'
-                : 'Buscar por lote, producto o proveedor...'
+          <FilterToggleButton
+            open={showFilters}
+            onToggle={() => setShowFilters((v) => !v)}
+            label={isEnglish ? 'Filters' : 'Filtros'}
+            clearLabel={isEnglish ? 'Clear' : 'Limpiar'}
+            hasSearch={Boolean(searchQuery.trim())}
+            activeCount={
+              (sortMode !== 'FEFO_URGENT' ? 1 : 0) +
+              (perishabilityFilter !== 'ALL' ? 1 : 0) +
+              (fefoFilter !== 'ALL' ? 1 : 0) +
+              (availabilityFilter !== 'ALL' ? 1 : 0)
             }
-            value={searchQuery}
-            onChange={(e) => {
-              setSearchQuery(e.target.value);
+            onClear={() => {
+              setSearchQuery('');
+              setSortMode('FEFO_URGENT');
+              setPerishabilityFilter('ALL');
+              setFefoFilter('ALL');
+              setAvailabilityFilter('ALL');
               setCurrentPage(1);
             }}
-            className='h-9 bg-white pl-9 text-xs'
           />
         </div>
 
-        <div className='flex flex-wrap items-center gap-2'>
-          <div className='flex items-center gap-1.5'>
-            <span className='text-[11px] font-medium text-muted-foreground'>
-              {isEnglish ? 'Sort:' : 'Ordenar:'}
-            </span>
-            <select
-              className='flex h-8 rounded-md border border-input bg-white px-2.5 py-1 text-xs font-medium'
-              value={sortMode}
-              onChange={(e) => {
-                setSortMode(e.target.value as BatchSortMode);
-                setCurrentPage(1);
-              }}
-            >
-              <option value='FEFO_URGENT'>
-                {isEnglish ? 'FEFO Priority (Expiring First)' : 'Prioridad FEFO (Próximos a vencer)'}
-              </option>
-              <option value='OLDEST_FIRST'>
-                {isEnglish ? 'Oldest to Newest (FIFO)' : 'Más antiguos a más recientes'}
-              </option>
-              <option value='NEWEST_FIRST'>
-                {isEnglish ? 'Newest to Oldest' : 'Más recientes a más antiguos'}
-              </option>
-              <option value='MOST_PERISHABLE'>
-                {isEnglish ? 'Most Perishable First' : 'Se dañan más rápido primero'}
-              </option>
-              <option value='MOST_DURABLE'>
-                {isEnglish ? 'Longest Lasting First' : 'Perduran más primero'}
-              </option>
-            </select>
-          </div>
+        {showFilters && (
+          <div className='grid grid-cols-1 gap-2.5 border-t border-emerald-950/10 pt-2.5 sm:grid-cols-2 lg:grid-cols-4'>
+            <div className='flex flex-col gap-1'>
+              <span className='text-[11px] font-medium text-muted-foreground'>
+                {isEnglish ? 'Sort' : 'Ordenar'}
+              </span>
+              <select
+                className='flex h-9 w-full rounded-md border border-input bg-white px-2.5 py-1 text-xs font-medium'
+                value={sortMode}
+                onChange={(e) => {
+                  setSortMode(e.target.value as BatchSortMode);
+                  setCurrentPage(1);
+                }}
+              >
+                <option value='FEFO_URGENT'>
+                  {isEnglish ? 'FEFO Priority (Expiring First)' : 'Prioridad FEFO (Próximos a vencer)'}
+                </option>
+                <option value='OLDEST_FIRST'>
+                  {isEnglish ? 'Oldest to Newest (FIFO)' : 'Más antiguos a más recientes'}
+                </option>
+                <option value='NEWEST_FIRST'>
+                  {isEnglish ? 'Newest to Oldest' : 'Más recientes a más antiguos'}
+                </option>
+                <option value='MOST_PERISHABLE'>
+                  {isEnglish ? 'Most Perishable First' : 'Se dañan más rápido primero'}
+                </option>
+                <option value='MOST_DURABLE'>
+                  {isEnglish ? 'Longest Lasting First' : 'Perduran más primero'}
+                </option>
+              </select>
+            </div>
 
-          <div className='flex items-center gap-1.5'>
-            <span className='text-[11px] font-medium text-muted-foreground'>
-              {isEnglish ? 'Shelf Life:' : 'Durabilidad:'}
-            </span>
-            <select
-              className='flex h-8 rounded-md border border-input bg-white px-2.5 py-1 text-xs'
-              value={perishabilityFilter}
-              onChange={(e) => {
-                setPerishabilityFilter(e.target.value);
-                setCurrentPage(1);
-              }}
-            >
-              <option value='ALL'>{isEnglish ? 'All' : 'Todas'}</option>
-              <option value='HIGH'>{isEnglish ? 'Perishes Fast (≤60d)' : 'Se daña rápido (≤60d)'}</option>
-              <option value='MEDIUM'>{isEnglish ? 'Medium (61-180d)' : 'Duración media (61-180d)'}</option>
-              <option value='LOW'>{isEnglish ? 'Long Lasting (>180d)' : 'Perdura más (>180d)'}</option>
-            </select>
-          </div>
+            <div className='flex flex-col gap-1'>
+              <span className='text-[11px] font-medium text-muted-foreground'>
+                {isEnglish ? 'Shelf Life' : 'Durabilidad'}
+              </span>
+              <select
+                className='flex h-9 w-full rounded-md border border-input bg-white px-2.5 py-1 text-xs'
+                value={perishabilityFilter}
+                onChange={(e) => {
+                  setPerishabilityFilter(e.target.value);
+                  setCurrentPage(1);
+                }}
+              >
+                <option value='ALL'>{isEnglish ? 'All' : 'Todas'}</option>
+                <option value='HIGH'>{isEnglish ? 'Perishes Fast (≤60d)' : 'Se daña rápido (≤60d)'}</option>
+                <option value='MEDIUM'>{isEnglish ? 'Medium (61-180d)' : 'Duración media (61-180d)'}</option>
+                <option value='LOW'>{isEnglish ? 'Long Lasting (>180d)' : 'Perdura más (>180d)'}</option>
+              </select>
+            </div>
 
-          <div className='flex items-center gap-1.5'>
-            <span className='text-[11px] font-medium text-muted-foreground'>FEFO:</span>
-            <select
-              className='flex h-8 rounded-md border border-input bg-white px-2.5 py-1 text-xs'
-              value={fefoFilter}
-              onChange={(e) => {
-                setFefoFilter(e.target.value);
-                setCurrentPage(1);
-              }}
-            >
-              <option value='ALL'>{isEnglish ? 'All' : 'Todos'}</option>
-              <option value='EXPIRED'>{isEnglish ? 'Expired' : 'Vencidos'}</option>
-              <option value='EXPIRING_SOON'>{isEnglish ? 'Expiring (≤30d)' : 'Próximos (≤30d)'}</option>
-              <option value='VALID'>{isEnglish ? 'Valid' : 'Vigentes'}</option>
-              <option value='NO_DATE'>{isEnglish ? 'No Date' : 'Sin fecha'}</option>
-            </select>
-          </div>
+            <div className='flex flex-col gap-1'>
+              <span className='text-[11px] font-medium text-muted-foreground'>FEFO</span>
+              <select
+                className='flex h-9 w-full rounded-md border border-input bg-white px-2.5 py-1 text-xs'
+                value={fefoFilter}
+                onChange={(e) => {
+                  setFefoFilter(e.target.value);
+                  setCurrentPage(1);
+                }}
+              >
+                <option value='ALL'>{isEnglish ? 'All' : 'Todos'}</option>
+                <option value='EXPIRED'>{isEnglish ? 'Expired' : 'Vencidos'}</option>
+                <option value='EXPIRING_SOON'>{isEnglish ? 'Expiring (≤30d)' : 'Próximos (≤30d)'}</option>
+                <option value='VALID'>{isEnglish ? 'Valid' : 'Vigentes'}</option>
+                <option value='NO_DATE'>{isEnglish ? 'No Date' : 'Sin fecha'}</option>
+              </select>
+            </div>
 
-          <div className='flex items-center gap-1.5'>
-            <span className='text-[11px] font-medium text-muted-foreground'>
-              {isEnglish ? 'Status:' : 'Estado:'}
-            </span>
-            <select
-              className='flex h-8 rounded-md border border-input bg-white px-2.5 py-1 text-xs'
-              value={availabilityFilter}
-              onChange={(e) => {
-                setAvailabilityFilter(e.target.value);
-                setCurrentPage(1);
-              }}
-            >
-              <option value='ALL'>{isEnglish ? 'All' : 'Todos'}</option>
-              <option value='ACTIVE'>{isEnglish ? 'Active' : 'Activos'}</option>
-              <option value='DISABLED'>{isEnglish ? 'Quarantine' : 'Cuarentena'}</option>
-              <option value='IN_STOCK'>{isEnglish ? 'In Stock (>0)' : 'Con Stock (>0)'}</option>
-            </select>
+            <div className='flex flex-col gap-1'>
+              <span className='text-[11px] font-medium text-muted-foreground'>
+                {isEnglish ? 'Status' : 'Estado'}
+              </span>
+              <select
+                className='flex h-9 w-full rounded-md border border-input bg-white px-2.5 py-1 text-xs'
+                value={availabilityFilter}
+                onChange={(e) => {
+                  setAvailabilityFilter(e.target.value);
+                  setCurrentPage(1);
+                }}
+              >
+                <option value='ALL'>{isEnglish ? 'All' : 'Todos'}</option>
+                <option value='ACTIVE'>{isEnglish ? 'Active' : 'Activos'}</option>
+                <option value='DISABLED'>{isEnglish ? 'Quarantine' : 'Cuarentena'}</option>
+                <option value='IN_STOCK'>{isEnglish ? 'In Stock (>0)' : 'Con Stock (>0)'}</option>
+              </select>
+            </div>
           </div>
-        </div>
-      </div>
+        )}
+      </form>
 
       {successMsg && (
         <Alert className='border-emerald-300 bg-emerald-50 text-emerald-900'>
@@ -668,15 +695,15 @@ export default function ListadoLotesPage() {
           <div className='overflow-x-auto rounded-xl border border-emerald-950/10 bg-white shadow-xs dark:bg-card'>
             <Table>
               <TableHeader>
-                <TableRow className='bg-muted/35'>
-                  <TableHead className='w-[155px]'>{t('batch.batch_id')}</TableHead>
-                  <TableHead>{t('batch.item_name')}</TableHead>
-                  <TableHead className='w-[80px] text-right'>{isEnglish ? 'Qty' : 'Cant.'}</TableHead>
-                  <TableHead className='w-[110px]'>{isEnglish ? 'Expiry' : 'Vencimiento'}</TableHead>
-                  <TableHead className='w-[115px]'>FEFO</TableHead>
-                  <TableHead className='w-[125px]'>{isEnglish ? 'Shelf Life' : 'Durabilidad'}</TableHead>
-                  <TableHead className='w-[90px]'>{isEnglish ? 'Status' : 'Estado'}</TableHead>
-                  <TableHead className='text-right'>{t('common:actions')}</TableHead>
+                <TableRow className='bg-slate-50/80'>
+                  <TableHead className='w-[155px] text-[11px] font-semibold uppercase tracking-wider text-slate-500'>{t('batch.batch_id')}</TableHead>
+                  <TableHead className='text-[11px] font-semibold uppercase tracking-wider text-slate-500'>{t('batch.item_name')}</TableHead>
+                  <TableHead className='w-[80px] text-right text-[11px] font-semibold uppercase tracking-wider text-slate-500'>{isEnglish ? 'Qty' : 'Cant.'}</TableHead>
+                  <TableHead className='w-[110px] text-[11px] font-semibold uppercase tracking-wider text-slate-500'>{isEnglish ? 'Expiry' : 'Vencimiento'}</TableHead>
+                  <TableHead className='w-[115px] text-[11px] font-semibold uppercase tracking-wider text-slate-500'>FEFO</TableHead>
+                  <TableHead className='w-[125px] text-[11px] font-semibold uppercase tracking-wider text-slate-500'>{isEnglish ? 'Shelf Life' : 'Durabilidad'}</TableHead>
+                  <TableHead className='w-[90px] text-[11px] font-semibold uppercase tracking-wider text-slate-500'>{isEnglish ? 'Status' : 'Estado'}</TableHead>
+                  <TableHead className='text-right text-[11px] font-semibold uppercase tracking-wider text-slate-500'>Acciones</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -825,37 +852,15 @@ export default function ListadoLotesPage() {
           </div>
 
           {filteredBatches.length > 0 && (
-            <div className='flex flex-col items-center justify-between gap-2 sm:flex-row'>
-              <div className='text-xs text-muted-foreground'>
-                {isEnglish ? 'Showing' : 'Mostrando'} {(safePage - 1) * pageSize + 1} –{' '}
-                {Math.min(safePage * pageSize, filteredBatches.length)}{' '}
-                {isEnglish ? 'of' : 'de'} {filteredBatches.length}{' '}
-                {isEnglish ? 'batches' : 'lotes'}
-              </div>
-              <div className='flex items-center gap-2'>
-                <Button
-                  variant='outline'
-                  size='sm'
-                  className='h-8'
-                  onClick={() => handlePageChange(safePage - 1)}
-                  disabled={safePage === 1 || loading}
-                >
-                  <IconChevronLeft className='h-4 w-4' />
-                </Button>
-                <span className='text-xs font-medium'>
-                  {isEnglish ? 'Page' : 'Página'} {safePage} {isEnglish ? 'of' : 'de'} {totalPages}
-                </span>
-                <Button
-                  variant='outline'
-                  size='sm'
-                  className='h-8'
-                  onClick={() => handlePageChange(safePage + 1)}
-                  disabled={safePage === totalPages || loading}
-                >
-                  <IconChevronRight className='h-4 w-4' />
-                </Button>
-              </div>
-            </div>
+            <TablePagination
+              page={safePage}
+              totalPages={totalPages}
+              totalItems={filteredBatches.length}
+              pageSize={pageSize}
+              onPageChange={handlePageChange}
+              loading={loading}
+              itemLabel={isEnglish ? 'batches' : 'lotes'}
+            />
           )}
         </>
       )}

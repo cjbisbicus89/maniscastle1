@@ -5,16 +5,68 @@ import * as React from 'react';
 import { cn } from '@/lib/utils';
 
 function Table({ className, ...props }: React.ComponentProps<'table'>) {
+  const containerRef = React.useRef<HTMLDivElement>(null);
+  const [scrollState, setScrollState] = React.useState<{
+    overflow: boolean;
+    atEnd: boolean;
+  }>({ overflow: false, atEnd: false });
+
+  React.useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+
+    const update = () => {
+      const overflow = el.scrollWidth > el.clientWidth + 4;
+      const atEnd = overflow && el.scrollLeft + el.clientWidth >= el.scrollWidth - 4;
+      setScrollState((prev) =>
+        prev.overflow === overflow && prev.atEnd === atEnd
+          ? prev
+          : { overflow, atEnd }
+      );
+    };
+
+    update();
+    el.addEventListener('scroll', update, { passive: true });
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(update);
+      ro.observe(el);
+      if (el.firstElementChild) ro.observe(el.firstElementChild);
+    }
+    window.addEventListener('resize', update);
+
+    return () => {
+      el.removeEventListener('scroll', update);
+      window.removeEventListener('resize', update);
+      ro?.disconnect();
+    };
+  }, []);
+
   return (
-    <div
-      data-slot='table-container'
-      className='relative w-full overflow-x-auto'
-    >
-      <table
-        data-slot='table'
-        className={cn('w-full caption-bottom text-sm', className)}
-        {...props}
-      />
+    <div className='relative w-full'>
+      {scrollState.overflow && (
+        <div
+          aria-hidden='true'
+          className='flex items-center justify-between border-b border-emerald-950/5 bg-slate-50/90 px-3 py-1 text-[11px] font-medium text-slate-500 sm:hidden dark:bg-muted/40'
+        >
+          <span>
+            {scrollState.atEnd
+              ? '← Desliza para volver'
+              : 'Desliza horizontalmente para ver más columnas →'}
+          </span>
+        </div>
+      )}
+      <div
+        ref={containerRef}
+        data-slot='table-container'
+        className='relative w-full overflow-x-auto overscroll-x-contain [-webkit-overflow-scrolling:touch]'
+      >
+        <table
+          data-slot='table'
+          className={cn('w-full caption-bottom text-sm', className)}
+          {...props}
+        />
+      </div>
     </div>
   );
 }

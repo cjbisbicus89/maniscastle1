@@ -569,7 +569,7 @@ export const AuditManagementPanel: React.FC<AuditManagementPanelProps> = ({
       const p = rec.payload;
       const dc = rec.dualControl;
       return [
-        rec.recordCode,
+        rec.code,
         p.title,
         p.module,
         p.actionType,
@@ -577,9 +577,9 @@ export const AuditManagementPanel: React.FC<AuditManagementPanelProps> = ({
         p.responsible || '',
         p.severity,
         p.status,
-        dc.status,
-        dc.lastMaker || '',
-        dc.lastChecker || '',
+        rec.dualControlStatus,
+        dc.requestedBy || '',
+        dc.reviewedBy || '',
         p.eventDate || rec.createdAt?.slice(0, 10) || '',
       ];
     });
@@ -818,82 +818,60 @@ export const AuditManagementPanel: React.FC<AuditManagementPanelProps> = ({
     <div className='space-y-5'>
       {/* KPIs Ejecutivos de Auditoría */}
       <div className='grid grid-cols-2 gap-3 lg:grid-cols-4'>
-        <Card>
-          <CardHeader className='flex flex-row items-center justify-between pb-2'>
-            <CardDescription className='text-xs'>Total Registros</CardDescription>
-            <ClipboardList className='h-4 w-4 text-emerald-600' />
-          </CardHeader>
-          <CardContent>
-            <p className='text-2xl font-bold'>{summary.total}</p>
-            <p className='text-[11px] text-muted-foreground'>Control interno</p>
-          </CardContent>
-        </Card>
+        <div className='flex min-h-[76px] flex-col justify-center rounded-xl border border-emerald-950/10 bg-white px-4 py-3 shadow-xs dark:bg-card'>
+          <p className='truncate text-[11px] font-semibold uppercase tracking-wide text-muted-foreground'>
+            Total Registros
+          </p>
+          <p className='mt-1 truncate text-2xl font-bold leading-none tabular-nums text-foreground'>
+            {summary.total}
+          </p>
+        </div>
 
-        <Card className='border-amber-200/80 bg-amber-50/30'>
-          <CardHeader className='flex flex-row items-center justify-between pb-2'>
-            <CardDescription className='text-xs text-amber-800'>
-              Por Aprobar
-            </CardDescription>
-            <Clock className='h-4 w-4 text-amber-600' />
-          </CardHeader>
-          <CardContent>
-            <div className='flex items-baseline gap-2'>
-              <p className='text-2xl font-bold text-amber-800'>{summary.pendingApproval}</p>
-              {summary.awaitingMyApproval > 0 && (
-                <Badge
-                  variant='outline'
-                  className='border-emerald-400 bg-emerald-50 text-[10px] font-semibold text-emerald-800'
-                >
-                  {summary.awaitingMyApproval} para tu firma
-                </Badge>
-              )}
-            </div>
-            <p className='text-[11px] text-amber-800/80'>En espera de aprobación</p>
-          </CardContent>
-        </Card>
+        <div className='flex min-h-[76px] flex-col justify-center rounded-xl border border-amber-200/80 bg-white px-4 py-3 shadow-xs dark:bg-card'>
+          <p className='truncate text-[11px] font-semibold uppercase tracking-wide text-amber-700'>
+            Por Aprobar
+          </p>
+          <p className='mt-1 truncate text-2xl font-bold leading-none tabular-nums text-amber-700'>
+            {summary.pendingApproval}
+          </p>
+        </div>
 
-        <Card className='border-emerald-200/80 bg-emerald-50/30'>
-          <CardHeader className='flex flex-row items-center justify-between pb-2'>
-            <CardDescription className='text-xs text-emerald-800'>
-              Aprobados
-            </CardDescription>
-            <CheckCircle2 className='h-4 w-4 text-emerald-600' />
-          </CardHeader>
-          <CardContent>
-            <p className='text-2xl font-bold text-emerald-800'>{summary.approved}</p>
-            <p className='text-[11px] text-emerald-800/80'>Validación completada</p>
-          </CardContent>
-        </Card>
+        <div className='flex min-h-[76px] flex-col justify-center rounded-xl border border-emerald-200/80 bg-white px-4 py-3 shadow-xs dark:bg-card'>
+          <p className='truncate text-[11px] font-semibold uppercase tracking-wide text-emerald-700'>
+            Aprobados
+          </p>
+          <p className='mt-1 truncate text-2xl font-bold leading-none tabular-nums text-emerald-700'>
+            {summary.approved}
+          </p>
+        </div>
 
-        <Card className='border-red-200/80 bg-red-50/30'>
-          <CardHeader className='flex flex-row items-center justify-between pb-2'>
-            <CardDescription className='text-xs text-red-700'>Severidad Alta</CardDescription>
-            <AlertTriangle className='h-4 w-4 text-red-600' />
-          </CardHeader>
-          <CardContent>
-            <p className='text-2xl font-bold text-red-700'>{summary.alta}</p>
-            <p className='text-[11px] text-red-700/80'>Rechazados: {summary.rejected}</p>
-          </CardContent>
-        </Card>
+        <div className='flex min-h-[76px] flex-col justify-center rounded-xl border border-rose-200/80 bg-white px-4 py-3 shadow-xs dark:bg-card'>
+          <p className='truncate text-[11px] font-semibold uppercase tracking-wide text-rose-700'>
+            Severidad Alta
+          </p>
+          <p className='mt-1 truncate text-2xl font-bold leading-none tabular-nums text-rose-700'>
+            {summary.alta}
+          </p>
+        </div>
       </div>
 
       {/* Sub-pestañas del Módulo de Auditoría */}
       <Tabs value={activeSubTab} onValueChange={setActiveSubTab} className='space-y-4'>
-        <TabsList className='bg-muted/50 p-1'>
-          <TabsTrigger value='changes' className='gap-1.5'>
-            <History className='h-4 w-4' />
+        <TabsList className='flex h-auto flex-wrap gap-1 rounded-xl border border-emerald-950/10 bg-white p-1 shadow-xs'>
+          <TabsTrigger value='changes' className='gap-1.5 rounded-lg text-xs'>
+            <History className='h-3.5 w-3.5' />
             Historial de Cambios
           </TabsTrigger>
-          <TabsTrigger value='records' className='gap-1.5'>
-            <ShieldCheck className='h-4 w-4' />
+          <TabsTrigger value='records' className='gap-1.5 rounded-lg text-xs'>
+            <ShieldCheck className='h-3.5 w-3.5' />
             Control Dual ({summary.total})
           </TabsTrigger>
-          <TabsTrigger value='activity' className='gap-1.5'>
-            <Activity className='h-4 w-4' />
+          <TabsTrigger value='activity' className='gap-1.5 rounded-lg text-xs'>
+            <Activity className='h-3.5 w-3.5' />
             Actividad del Sistema ({activityLogs.length})
           </TabsTrigger>
-          <TabsTrigger value='access' className='gap-1.5'>
-            <FileSpreadsheet className='h-4 w-4' />
+          <TabsTrigger value='access' className='gap-1.5 rounded-lg text-xs'>
+            <FileSpreadsheet className='h-3.5 w-3.5' />
             Accesos y Exportaciones ({accessLogs.length})
           </TabsTrigger>
         </TabsList>
@@ -909,13 +887,15 @@ export const AuditManagementPanel: React.FC<AuditManagementPanelProps> = ({
         {/* SUB-TAB 1: TABLA DE REGISTROS CON CONTROL DUAL (4 OJOS)             */}
         {/* =================================================================== */}
         <TabsContent value='records' className='space-y-4'>
-          <Card>
-            <CardHeader className='flex flex-col justify-between gap-3 sm:flex-row sm:items-center'>
-              <div>
-                <CardTitle className='text-lg'>Registros de Auditoría</CardTitle>
-                <CardDescription>
-                  Gestión de hallazgos, revisiones y aprobaciones del control interno.
-                </CardDescription>
+          <Card className='rounded-xl border border-emerald-950/10 bg-white shadow-xs'>
+            <CardHeader className='flex flex-col justify-between gap-3 border-b border-slate-100 pb-4 sm:flex-row sm:items-center'>
+              <div className='flex items-center gap-2.5'>
+                <div className='flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700'>
+                  <ShieldCheck className='h-4 w-4' />
+                </div>
+                <CardTitle className='text-base font-bold text-slate-900'>
+                  Registros de Auditoría
+                </CardTitle>
               </div>
 
               <div className='flex flex-wrap items-center gap-2'>
@@ -923,7 +903,7 @@ export const AuditManagementPanel: React.FC<AuditManagementPanelProps> = ({
                   type='button'
                   variant='outline'
                   size='sm'
-                  className='gap-1.5'
+                  className='h-9 gap-1.5 border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
                   onClick={loadAuditRecords}
                   disabled={loadingRecords}
                 >
@@ -934,7 +914,7 @@ export const AuditManagementPanel: React.FC<AuditManagementPanelProps> = ({
                   type='button'
                   variant='outline'
                   size='sm'
-                  className='gap-1.5'
+                  className='h-9 gap-1.5 border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
                   onClick={handleExportRecordsCsv}
                   disabled={loadingRecords || records.length === 0}
                   title='Descargar registros en formato Excel (CSV)'
@@ -945,7 +925,7 @@ export const AuditManagementPanel: React.FC<AuditManagementPanelProps> = ({
                 <Button
                   type='button'
                   size='sm'
-                  className='gap-1.5 bg-emerald-700 text-white hover:bg-emerald-800'
+                  className='h-9 gap-1.5 bg-emerald-700 text-white hover:bg-emerald-800'
                   onClick={openCreateModal}
                 >
                   <Plus className='h-4 w-4' />
@@ -954,29 +934,53 @@ export const AuditManagementPanel: React.FC<AuditManagementPanelProps> = ({
               </div>
             </CardHeader>
 
-            <CardContent className='space-y-4'>
+            <CardContent className='space-y-4 pt-4'>
               {/* Barra de búsqueda y filtros */}
-              <div className='flex flex-col gap-3 rounded-lg border bg-muted/25 p-3 xl:flex-row xl:items-center xl:justify-between'>
-                <div className='relative w-full xl:w-72'>
-                  <Search className='pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground' />
-                  <Input
-                    type='text'
-                    autoComplete='off'
-                    value={searchInput}
-                    onChange={(e) => setSearchInput(e.target.value)}
-                    placeholder='Buscar código, hallazgo, responsable...'
-                    className='h-9 bg-background pl-9 pr-8 text-xs'
-                  />
-                  {searchInput && (
-                    <button
-                      type='button'
-                      onClick={() => setSearchInput('')}
-                      aria-label='Limpiar búsqueda'
-                      className='absolute right-2.5 top-2.5 text-muted-foreground hover:text-foreground'
-                    >
-                      <X className='h-3.5 w-3.5' />
-                    </button>
-                  )}
+              <div className='flex flex-col gap-3 rounded-xl border border-slate-200/80 bg-slate-50/50 p-3 xl:flex-row xl:items-center xl:justify-between'>
+                <div className='flex w-full items-center gap-2 xl:w-auto'>
+                  <div className='relative w-full xl:w-64'>
+                    <Search className='pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-slate-400' />
+                    <Input
+                      type='text'
+                      autoComplete='off'
+                      value={searchInput}
+                      onChange={(e) => setSearchInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          setDebouncedSearch(searchInput.trim());
+                          setCurrentPage(1);
+                        }
+                      }}
+                      placeholder='Buscar código, hallazgo, responsable...'
+                      className='h-9 border-slate-200 bg-white pl-9 pr-8 text-xs'
+                    />
+                    {searchInput && (
+                      <button
+                        type='button'
+                        onClick={() => {
+                          setSearchInput('');
+                          setDebouncedSearch('');
+                          setCurrentPage(1);
+                        }}
+                        aria-label='Limpiar búsqueda'
+                        className='absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-700'
+                      >
+                        <X className='h-3.5 w-3.5' />
+                      </button>
+                    )}
+                  </div>
+                  <Button
+                    type='button'
+                    size='sm'
+                    onClick={() => {
+                      setDebouncedSearch(searchInput.trim());
+                      setCurrentPage(1);
+                    }}
+                    className='h-9 shrink-0 gap-1.5 bg-emerald-700 px-3.5 text-xs font-semibold text-white hover:bg-emerald-800'
+                  >
+                    <Search className='h-3.5 w-3.5' />
+                    Buscar
+                  </Button>
                 </div>
 
                 <div className='flex flex-wrap items-center gap-2'>
@@ -987,7 +991,7 @@ export const AuditManagementPanel: React.FC<AuditManagementPanelProps> = ({
                       setCurrentPage(1);
                     }}
                   >
-                    <SelectTrigger className='h-9 w-[175px] bg-background text-xs'>
+                    <SelectTrigger className='h-9 w-[175px] border-slate-200 bg-white text-xs'>
                       <SelectValue placeholder='Validación' />
                     </SelectTrigger>
                     <SelectContent>
@@ -1008,7 +1012,7 @@ export const AuditManagementPanel: React.FC<AuditManagementPanelProps> = ({
                       setCurrentPage(1);
                     }}
                   >
-                    <SelectTrigger className='h-9 w-[145px] bg-background text-xs'>
+                    <SelectTrigger className='h-9 w-[145px] border-slate-200 bg-white text-xs'>
                       <SelectValue placeholder='Módulo' />
                     </SelectTrigger>
                     <SelectContent>
@@ -1028,7 +1032,7 @@ export const AuditManagementPanel: React.FC<AuditManagementPanelProps> = ({
                       setCurrentPage(1);
                     }}
                   >
-                    <SelectTrigger className='h-9 w-[135px] bg-background text-xs'>
+                    <SelectTrigger className='h-9 w-[135px] border-slate-200 bg-white text-xs'>
                       <SelectValue placeholder='Estado' />
                     </SelectTrigger>
                     <SelectContent>
@@ -1047,7 +1051,7 @@ export const AuditManagementPanel: React.FC<AuditManagementPanelProps> = ({
                       setCurrentPage(1);
                     }}
                   >
-                    <SelectTrigger className='h-9 w-[130px] bg-background text-xs'>
+                    <SelectTrigger className='h-9 w-[130px] border-slate-200 bg-white text-xs'>
                       <SelectValue placeholder='Severidad' />
                     </SelectTrigger>
                     <SelectContent>
@@ -1063,7 +1067,7 @@ export const AuditManagementPanel: React.FC<AuditManagementPanelProps> = ({
                       type='button'
                       variant='ghost'
                       size='sm'
-                      className='h-9 text-xs'
+                      className='h-9 text-xs text-slate-600'
                       onClick={clearAllFilters}
                     >
                       <X className='mr-1 h-3.5 w-3.5' />
@@ -1074,14 +1078,14 @@ export const AuditManagementPanel: React.FC<AuditManagementPanelProps> = ({
               </div>
 
               {/* Tabla principal de registros */}
-              <div className='overflow-x-auto rounded-xl border bg-background'>
+              <div className='overflow-x-auto rounded-xl border border-slate-200/80 bg-white'>
                 {loadingRecords ? (
                   <div className='flex justify-center py-16'>
                     <LoadingSpinner size='lg' />
                   </div>
                 ) : (
                   <Table>
-                    <TableHeader className='bg-muted/50'>
+                    <TableHeader className='bg-slate-50/80'>
                       <TableRow>
                         <TableHead className='w-[130px] text-[10.5px] font-semibold uppercase tracking-wider'>
                           Código / Fecha
@@ -1408,30 +1412,32 @@ export const AuditManagementPanel: React.FC<AuditManagementPanelProps> = ({
         {/* SUB-TAB 2: ACTIVIDAD DEL SISTEMA                                    */}
         {/* =================================================================== */}
         <TabsContent value='activity'>
-          <Card>
-            <CardHeader className='flex flex-col justify-between gap-3 sm:flex-row sm:items-center'>
-              <div>
-                <CardTitle className='text-lg'>Actividad Automática del Sistema</CardTitle>
-                <CardDescription>
-                  Bitácora de eventos y operaciones registradas automáticamente por el ERP.
-                </CardDescription>
+          <Card className='rounded-xl border border-emerald-950/10 bg-white shadow-xs'>
+            <CardHeader className='flex flex-col justify-between gap-3 border-b border-slate-100 pb-4 sm:flex-row sm:items-center'>
+              <div className='flex items-center gap-2.5'>
+                <div className='flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700'>
+                  <Activity className='h-4 w-4' />
+                </div>
+                <CardTitle className='text-base font-bold text-slate-900'>
+                  Actividad Automática del Sistema
+                </CardTitle>
               </div>
-              <div className='flex items-center gap-2'>
+              <div className='flex flex-wrap items-center gap-2'>
                 <div className='relative w-64'>
-                  <Search className='pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground' />
+                  <Search className='pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-slate-400' />
                   <Input
                     type='text'
                     autoComplete='off'
                     value={activitySearch}
                     onChange={(e) => setActivitySearch(e.target.value)}
                     placeholder='Filtrar usuario u operación...'
-                    className='h-9 bg-background pl-8 pr-8 text-xs'
+                    className='h-9 border-slate-200 bg-white pl-8 pr-8 text-xs'
                   />
                   {activitySearch && (
                     <button
                       type='button'
                       onClick={() => setActivitySearch('')}
-                      className='absolute right-2.5 top-2.5 text-muted-foreground hover:text-foreground'
+                      className='absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-700'
                     >
                       <X className='h-3.5 w-3.5' />
                     </button>
@@ -1439,9 +1445,19 @@ export const AuditManagementPanel: React.FC<AuditManagementPanelProps> = ({
                 </div>
                 <Button
                   type='button'
+                  size='sm'
+                  className='h-9 gap-1.5 bg-emerald-700 px-3 text-xs font-semibold text-white hover:bg-emerald-800'
+                  onClick={loadActivityLogs}
+                  disabled={loadingActivity}
+                >
+                  <Search className='h-3.5 w-3.5' />
+                  Buscar
+                </Button>
+                <Button
+                  type='button'
                   variant='outline'
                   size='sm'
-                  className='gap-1.5'
+                  className='h-9 gap-1.5 border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
                   onClick={loadActivityLogs}
                   disabled={loadingActivity}
                 >
@@ -1450,15 +1466,15 @@ export const AuditManagementPanel: React.FC<AuditManagementPanelProps> = ({
                 </Button>
               </div>
             </CardHeader>
-            <CardContent>
-              <div className='overflow-x-auto rounded-xl border'>
+            <CardContent className='pt-4'>
+              <div className='overflow-x-auto rounded-xl border border-slate-200/80 bg-white'>
                 {loadingActivity ? (
                   <div className='flex justify-center py-12'>
                     <LoadingSpinner size='md' />
                   </div>
                 ) : (
                   <Table>
-                    <TableHeader className='bg-muted/50'>
+                    <TableHeader className='bg-slate-50/80'>
                       <TableRow>
                         <TableHead className='text-[10.5px] uppercase'>Fecha</TableHead>
                         <TableHead className='text-[10.5px] uppercase'>Usuario</TableHead>
@@ -1529,30 +1545,32 @@ export const AuditManagementPanel: React.FC<AuditManagementPanelProps> = ({
         {/* SUB-TAB 3: ACCESOS Y EXPORTACIONES                                  */}
         {/* =================================================================== */}
         <TabsContent value='access'>
-          <Card>
-            <CardHeader className='flex flex-col justify-between gap-3 sm:flex-row sm:items-center'>
-              <div>
-                <CardTitle className='text-lg'>Accesos, Consultas y Exportaciones</CardTitle>
-                <CardDescription>
-                  Historial de consultas sensibles, descargas y exportaciones de reportes del ERP.
-                </CardDescription>
+          <Card className='rounded-xl border border-emerald-950/10 bg-white shadow-xs'>
+            <CardHeader className='flex flex-col justify-between gap-3 border-b border-slate-100 pb-4 sm:flex-row sm:items-center'>
+              <div className='flex items-center gap-2.5'>
+                <div className='flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700'>
+                  <FileSpreadsheet className='h-4 w-4' />
+                </div>
+                <CardTitle className='text-base font-bold text-slate-900'>
+                  Accesos, Consultas y Exportaciones
+                </CardTitle>
               </div>
-              <div className='flex items-center gap-2'>
+              <div className='flex flex-wrap items-center gap-2'>
                 <div className='relative w-64'>
-                  <Search className='pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground' />
+                  <Search className='pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-slate-400' />
                   <Input
                     type='text'
                     autoComplete='off'
                     value={accessSearch}
                     onChange={(e) => setAccessSearch(e.target.value)}
                     placeholder='Filtrar usuario, reporte o documento...'
-                    className='h-9 bg-background pl-8 pr-8 text-xs'
+                    className='h-9 border-slate-200 bg-white pl-8 pr-8 text-xs'
                   />
                   {accessSearch && (
                     <button
                       type='button'
                       onClick={() => setAccessSearch('')}
-                      className='absolute right-2.5 top-2.5 text-muted-foreground hover:text-foreground'
+                      className='absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-700'
                     >
                       <X className='h-3.5 w-3.5' />
                     </button>
@@ -1560,9 +1578,19 @@ export const AuditManagementPanel: React.FC<AuditManagementPanelProps> = ({
                 </div>
                 <Button
                   type='button'
+                  size='sm'
+                  className='h-9 gap-1.5 bg-emerald-700 px-3 text-xs font-semibold text-white hover:bg-emerald-800'
+                  onClick={loadAccessLogs}
+                  disabled={loadingAccess}
+                >
+                  <Search className='h-3.5 w-3.5' />
+                  Buscar
+                </Button>
+                <Button
+                  type='button'
                   variant='outline'
                   size='sm'
-                  className='gap-1.5'
+                  className='h-9 gap-1.5 border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
                   onClick={loadAccessLogs}
                   disabled={loadingAccess}
                 >
@@ -1571,15 +1599,15 @@ export const AuditManagementPanel: React.FC<AuditManagementPanelProps> = ({
                 </Button>
               </div>
             </CardHeader>
-            <CardContent>
-              <div className='overflow-x-auto rounded-xl border'>
+            <CardContent className='pt-4'>
+              <div className='overflow-x-auto rounded-xl border border-slate-200/80 bg-white'>
                 {loadingAccess ? (
                   <div className='flex justify-center py-12'>
                     <LoadingSpinner size='md' />
                   </div>
                 ) : (
                   <Table>
-                    <TableHeader className='bg-muted/50'>
+                    <TableHeader className='bg-slate-50/80'>
                       <TableRow>
                         <TableHead className='text-[10.5px] uppercase'>Fecha</TableHead>
                         <TableHead className='text-[10.5px] uppercase'>Usuario</TableHead>

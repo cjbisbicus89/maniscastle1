@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
+import { FilterToggleButton } from '@/components/ui/filter-toggle-button';
+import { TablePagination } from '@/components/ui/table-pagination';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -111,6 +113,7 @@ export default function ListadoCalidadPage() {
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize] = useState(10);
   const [total, setTotal] = useState(0);
+  const [showFilters, setShowFilters] = useState(false);
 
   // Filtros locales rápidos
   const [searchQuery, setSearchQuery] = useState('');
@@ -364,11 +367,6 @@ export default function ListadoCalidadPage() {
                 {t('quality_inspection.list_title')}
               </h1>
             </div>
-            <p className='mt-0.5 text-xs text-muted-foreground'>
-              {isEnglish
-                ? 'Step 4 of Purchasing — Food safety, moisture, and raw material specifications before releasing RM Batches.'
-                : 'Paso 4 del flujo de Compras — Control de inocuidad, humedad y especificaciones de materia prima antes de liberar Lotes MP.'}
-            </p>
           </div>
 
           <div className='flex shrink-0 flex-wrap items-center gap-2'>
@@ -398,71 +396,119 @@ export default function ListadoCalidadPage() {
 
         {/* Franja ejecutiva de 4 KPIs */}
         <div className='grid grid-cols-2 gap-3 lg:grid-cols-4'>
-          <div className='rounded-xl border border-emerald-950/10 bg-white px-4 py-3 shadow-xs dark:bg-card'>
-            <p className='text-[11px] font-medium uppercase tracking-wide text-muted-foreground'>
+          <div className='flex min-h-[76px] flex-col justify-center rounded-xl border border-emerald-950/10 bg-white px-4 py-3 shadow-xs dark:bg-card'>
+            <p className='truncate text-[11px] font-semibold uppercase tracking-wide text-muted-foreground'>
               {isEnglish ? 'Total Inspections' : 'Total Inspecciones'}
             </p>
-            <p className='mt-1 text-2xl font-bold text-foreground'>{kpiStats.total}</p>
+            <p className='mt-1 truncate text-2xl font-bold leading-none tabular-nums text-foreground'>{kpiStats.total}</p>
           </div>
-          <div className='rounded-xl border border-emerald-200/80 bg-white px-4 py-3 shadow-xs dark:bg-card'>
-            <p className='text-[11px] font-medium uppercase tracking-wide text-emerald-800/80'>
+          <div className='flex min-h-[76px] flex-col justify-center rounded-xl border border-emerald-200/80 bg-white px-4 py-3 shadow-xs dark:bg-card'>
+            <p className='truncate text-[11px] font-semibold uppercase tracking-wide text-emerald-800/80'>
               {isEnglish ? 'Accepted (Page)' : 'Aprobadas (Página)'}
             </p>
-            <p className='mt-1 text-2xl font-bold text-emerald-700'>{kpiStats.accepted}</p>
+            <p className='mt-1 truncate text-2xl font-bold leading-none tabular-nums text-emerald-700'>{kpiStats.accepted}</p>
           </div>
-          <div className='rounded-xl border border-amber-200/80 bg-white px-4 py-3 shadow-xs dark:bg-card'>
-            <p className='text-[11px] font-medium uppercase tracking-wide text-amber-800/80'>
+          <div className='flex min-h-[76px] flex-col justify-center rounded-xl border border-amber-200/80 bg-white px-4 py-3 shadow-xs dark:bg-card'>
+            <p className='truncate text-[11px] font-semibold uppercase tracking-wide text-amber-800/80'>
               {isEnglish ? 'Pending Validation' : 'Pendientes por Validar'}
             </p>
-            <p className='mt-1 text-2xl font-bold text-amber-700'>{kpiStats.pending}</p>
+            <p className='mt-1 truncate text-2xl font-bold leading-none tabular-nums text-amber-700'>{kpiStats.pending}</p>
           </div>
-          <div className='rounded-xl border border-rose-200/80 bg-white px-4 py-3 shadow-xs dark:bg-card'>
-            <p className='text-[11px] font-medium uppercase tracking-wide text-rose-800/80'>
+          <div className='flex min-h-[76px] flex-col justify-center rounded-xl border border-rose-200/80 bg-white px-4 py-3 shadow-xs dark:bg-card'>
+            <p className='truncate text-[11px] font-semibold uppercase tracking-wide text-rose-800/80'>
               {isEnglish ? 'Rejected / Cancelled' : 'Rechazadas / Anuladas'}
             </p>
-            <p className='mt-1 text-2xl font-bold text-rose-700'>{kpiStats.rejectedOrCancelled}</p>
+            <p className='mt-1 truncate text-2xl font-bold leading-none tabular-nums text-rose-700'>{kpiStats.rejectedOrCancelled}</p>
           </div>
         </div>
 
-      {/* Barra de búsqueda y filtros */}
-      <div className='flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'>
-        <div className='relative w-full sm:w-80'>
-          <IconSearch className='absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground' />
-          <Input
-            placeholder='Buscar por ID, producto, recepción o inspector...'
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className='pl-9'
+      {/* Barra blanca de búsqueda y filtros desplegables */}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          loadInspections(1);
+        }}
+        className='flex flex-col gap-2.5 rounded-xl border border-emerald-950/10 bg-white p-3 shadow-xs dark:bg-card'
+      >
+        <div className='flex flex-wrap items-center justify-between gap-2'>
+          <div className='flex w-full items-center gap-2 sm:w-auto sm:flex-1'>
+            <div className='relative min-w-0 flex-1 sm:max-w-sm'>
+              <IconSearch className='pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground' />
+              <Input
+                type='search'
+                placeholder='Buscar por ID, producto, recepción o inspector...'
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className='h-9 bg-white pl-9 pr-8 text-xs'
+              />
+              {searchQuery && (
+                <button
+                  type='button'
+                  onClick={() => setSearchQuery('')}
+                  title='Limpiar búsqueda'
+                  className='absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground'
+                >
+                  <IconX className='h-3.5 w-3.5' />
+                </button>
+              )}
+            </div>
+            <Button
+              type='submit'
+              size='sm'
+              className='h-9 shrink-0 gap-1.5 bg-emerald-700 px-3.5 text-xs text-white hover:bg-emerald-800'
+              disabled={loading}
+            >
+              <IconSearch className='h-3.5 w-3.5' />
+              Buscar
+            </Button>
+          </div>
+
+          <FilterToggleButton
+            open={showFilters}
+            onToggle={() => setShowFilters((v) => !v)}
+            hasSearch={Boolean(searchQuery.trim())}
+            activeCount={(typeFilter !== 'ALL' ? 1 : 0) + (statusFilter !== 'ALL' ? 1 : 0)}
+            onClear={() => {
+              setSearchQuery('');
+              setStatusFilter('ALL');
+              setTypeFilter('ALL');
+            }}
           />
         </div>
 
-        <div className='flex flex-wrap items-center gap-2'>
-          <span className='text-xs text-muted-foreground'>Tipo:</span>
-          <select
-            className='flex h-9 rounded-md border border-input bg-background px-3 py-1 text-sm'
-            value={typeFilter}
-            onChange={(e) => setTypeFilter(e.target.value)}
-          >
-            <option value='ALL'>Todos</option>
-            <option value='Incoming'>Entrada (MP)</option>
-            <option value='In Process'>En Proceso</option>
-            <option value='Outgoing'>Salida (PT)</option>
-          </select>
+        {showFilters && (
+          <div className='grid grid-cols-1 gap-2.5 border-t border-emerald-950/10 pt-2.5 sm:grid-cols-2 lg:max-w-xl'>
+            <div className='flex flex-col gap-1'>
+              <span className='text-[11px] font-medium text-muted-foreground'>Tipo</span>
+              <select
+                className='flex h-9 w-full rounded-md border border-input bg-white px-2.5 py-1 text-xs font-medium'
+                value={typeFilter}
+                onChange={(e) => setTypeFilter(e.target.value)}
+              >
+                <option value='ALL'>Todos</option>
+                <option value='Incoming'>Entrada (MP)</option>
+                <option value='In Process'>En Proceso</option>
+                <option value='Outgoing'>Salida (PT)</option>
+              </select>
+            </div>
 
-          <span className='ml-1 text-xs text-muted-foreground'>Estado:</span>
-          <select
-            className='flex h-9 rounded-md border border-input bg-background px-3 py-1 text-sm'
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-          >
-            <option value='ALL'>Todos los estados</option>
-            <option value='Accepted'>Aprobada</option>
-            <option value='Rejected'>Rechazada</option>
-            <option value='Draft'>Borrador</option>
-            <option value='Cancelled'>Anulada</option>
-          </select>
-        </div>
-      </div>
+            <div className='flex flex-col gap-1'>
+              <span className='text-[11px] font-medium text-muted-foreground'>Estado</span>
+              <select
+                className='flex h-9 w-full rounded-md border border-input bg-white px-2.5 py-1 text-xs font-medium'
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+              >
+                <option value='ALL'>Todos los estados</option>
+                <option value='Accepted'>Aprobada</option>
+                <option value='Rejected'>Rechazada</option>
+                <option value='Draft'>Borrador</option>
+                <option value='Cancelled'>Anulada</option>
+              </select>
+            </div>
+          </div>
+        )}
+      </form>
 
       {successMsg && (
         <Alert className='border-emerald-300 bg-emerald-50 text-emerald-900'>
@@ -494,14 +540,14 @@ export default function ListadoCalidadPage() {
           <div className='overflow-x-auto rounded-xl border border-emerald-950/10 bg-white shadow-xs dark:bg-card'>
             <Table>
               <TableHeader>
-                <TableRow className='bg-muted/35'>
-                  <TableHead className='w-[160px]'>{t('common:id')}</TableHead>
-                  <TableHead>{t('quality_inspection.item_name')}</TableHead>
-                  <TableHead>{isEnglish ? 'Reference' : 'Referencia'}</TableHead>
-                  <TableHead>{t('quality_inspection.inspection_type')}</TableHead>
-                  <TableHead>{t('quality_inspection.report_date')}</TableHead>
-                  <TableHead>{t('quality_inspection.status')}</TableHead>
-                  <TableHead className='text-right'>{t('common:actions')}</TableHead>
+                <TableRow className='bg-slate-50/80'>
+                  <TableHead className='w-[160px] text-[11px] font-semibold uppercase tracking-wider text-slate-500'>{t('common:id')}</TableHead>
+                  <TableHead className='text-[11px] font-semibold uppercase tracking-wider text-slate-500'>{t('quality_inspection.item_name')}</TableHead>
+                  <TableHead className='text-[11px] font-semibold uppercase tracking-wider text-slate-500'>{isEnglish ? 'Reference' : 'Referencia'}</TableHead>
+                  <TableHead className='text-[11px] font-semibold uppercase tracking-wider text-slate-500'>{t('quality_inspection.inspection_type')}</TableHead>
+                  <TableHead className='text-[11px] font-semibold uppercase tracking-wider text-slate-500'>{t('quality_inspection.report_date')}</TableHead>
+                  <TableHead className='text-[11px] font-semibold uppercase tracking-wider text-slate-500'>{t('quality_inspection.status')}</TableHead>
+                  <TableHead className='text-right text-[11px] font-semibold uppercase tracking-wider text-slate-500'>Acciones</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -669,33 +715,14 @@ export default function ListadoCalidadPage() {
           </div>
 
           {total > 0 && (
-            <div className='flex flex-col items-center justify-between gap-2 sm:flex-row'>
-              <div className='text-sm text-muted-foreground'>
-                Mostrando {(currentPage - 1) * pageSize + 1} a{' '}
-                {Math.min(currentPage * pageSize, total)} de {total} registros
-              </div>
-              <div className='flex items-center gap-2'>
-                <Button
-                  variant='outline'
-                  size='sm'
-                  onClick={() => handlePageChange(currentPage - 1)}
-                  disabled={currentPage === 1 || loading}
-                >
-                  <IconChevronLeft className='h-4 w-4' />
-                </Button>
-                <span className='text-sm'>
-                  Página {currentPage} de {totalPages}
-                </span>
-                <Button
-                  variant='outline'
-                  size='sm'
-                  onClick={() => handlePageChange(currentPage + 1)}
-                  disabled={currentPage === totalPages || loading}
-                >
-                  <IconChevronRight className='h-4 w-4' />
-                </Button>
-              </div>
-            </div>
+            <TablePagination
+              page={currentPage}
+              totalPages={totalPages}
+              totalItems={total}
+              pageSize={pageSize}
+              onPageChange={handlePageChange}
+              loading={loading}
+            />
           )}
         </>
       )}
@@ -773,7 +800,7 @@ export default function ListadoCalidadPage() {
                 <Label htmlFor='qi-cancel-preset'>Motivo principal de anulación *</Label>
                 <select
                   id='qi-cancel-preset'
-                  className='flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm'
+                  className='flex h-9 w-full rounded-md border border-input bg-white px-3 py-1 text-sm'
                   value={cancelPreset}
                   onChange={(e) => setCancelPreset(e.target.value)}
                 >

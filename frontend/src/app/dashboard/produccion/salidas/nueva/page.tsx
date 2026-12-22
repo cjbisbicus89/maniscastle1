@@ -12,6 +12,7 @@ import { IconArrowLeft, IconPlus, IconTrash } from '@tabler/icons-react';
 import Link from 'next/link';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import productionManagementService from '@/features/produccion/services/production-management.service';
+import RelatedSelect from '@/features/produccion/components/RelatedSelect';
 
 export default function SalidasNuevaPage() {
   const router = useRouter();
@@ -26,7 +27,7 @@ export default function SalidasNuevaPage() {
     stock_entry_type: 'Material Transfer for Manufacture',
     purpose: 'Material Transfer for Manufacture',
     posting_date: new Date().toISOString().split('T')[0],
-    company: '',
+    company: 'manis castle',
     from_warehouse: '',
     to_warehouse: '',
     work_order: '',
@@ -113,21 +114,27 @@ export default function SalidasNuevaPage() {
   }
 
   return (
-    <div className="p-6 max-w-4xl mx-auto">
-      <div className="mb-6 flex items-center justify-between">
-        <Link href="/dashboard/produccion/salidas">
-          <Button variant="ghost" size="sm">
-            <IconArrowLeft className="mr-2 h-4 w-4" /> Volver
-          </Button>
-        </Link>
-        {fromWO && <div className="text-sm font-medium text-blue-600">Preparando desde WO: {fromWO}</div>}
+    <div className="w-full space-y-4 p-6">
+      <div className="flex flex-col gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3 shadow-xs dark:bg-card sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-3">
+          <Link href="/dashboard/produccion/salidas/listado">
+            <Button variant="outline" size="sm" className="h-9 gap-1.5 whitespace-nowrap bg-white">
+              <IconArrowLeft className="h-4 w-4" /> Volver
+            </Button>
+          </Link>
+          <h1 className="text-base font-bold tracking-tight text-foreground sm:text-lg">
+            Nueva Transferencia de Material (MP a WIP)
+          </h1>
+        </div>
+        {fromWO && (
+          <div className="rounded-md border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700">
+            Preparando desde WO: {fromWO}
+          </div>
+        )}
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Nueva Transferencia de Material (MP a WIP)</CardTitle>
-        </CardHeader>
-        <CardContent>
+      <Card className="rounded-xl border-emerald-950/10 bg-white shadow-xs dark:bg-card">
+        <CardContent className="pt-6">
           <form onSubmit={handleSubmit} className="space-y-6">
             {error && (
               <Alert variant="destructive">
@@ -135,51 +142,60 @@ export default function SalidasNuevaPage() {
               </Alert>
             )}
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               <div>
-                <Label htmlFor="posting_date">Fecha</Label>
+                <Label htmlFor="posting_date" className="mb-1.5 block text-xs font-semibold">
+                  Fecha <span className="text-red-500">*</span>
+                </Label>
                 <Input
                   id="posting_date"
                   type="date"
                   value={formData.posting_date}
                   onChange={(e) => setFormData({ ...formData, posting_date: e.target.value })}
+                  className="h-9 bg-white"
                   required
                 />
               </div>
               <div>
-                <Label htmlFor="company">Compañía</Label>
-                <Input
-                  id="company"
-                  value={formData.company}
-                  onChange={(e) => setFormData({ ...formData, company: e.target.value })}
+                <RelatedSelect
+                  label="Compañía *"
+                  value={formData.company || 'manis castle'}
+                  onChange={(value) => setFormData({ ...formData, company: value })}
+                  entityType="company"
+                  placeholder="Seleccionar compañía..."
                   required
                 />
               </div>
               <div>
-                <Label htmlFor="from_warehouse">Almacén Origen (MP)</Label>
-                <Input
-                  id="from_warehouse"
-                  value={formData.from_warehouse}
-                  onChange={(e) => setFormData({ ...formData, from_warehouse: e.target.value })}
+                <RelatedSelect
+                  label="Almacén Origen (MP) *"
+                  value={formData.from_warehouse || ''}
+                  onChange={(value) => setFormData((prev: any) => ({ ...prev, from_warehouse: value }))}
+                  entityType="warehouse"
+                  placeholder="Seleccionar almacén origen..."
                   required
                 />
               </div>
               <div>
-                <Label htmlFor="to_warehouse">Almacén Destino (WIP)</Label>
-                <Input
-                  id="to_warehouse"
-                  value={formData.to_warehouse}
-                  onChange={(e) => setFormData({ ...formData, to_warehouse: e.target.value })}
+                <RelatedSelect
+                  label="Almacén Destino (WIP) *"
+                  value={formData.to_warehouse || ''}
+                  onChange={(value) => setFormData((prev: any) => ({ ...prev, to_warehouse: value }))}
+                  entityType="warehouse"
+                  placeholder="Seleccionar almacén destino..."
                   required
                 />
               </div>
-              <div className="col-span-2">
-                <Label htmlFor="work_order">Orden de Trabajo</Label>
-                <Input
-                  id="work_order"
-                  value={formData.work_order}
-                  readOnly
-                  className="bg-muted"
+              <div className="md:col-span-2">
+                <RelatedSelect
+                  label="Orden de Trabajo"
+                  value={formData.work_order || ''}
+                  onChange={(value) => {
+                    setFormData((prev: any) => ({ ...prev, work_order: value }));
+                    if (value) prepareFromWO(value);
+                  }}
+                  entityType="work-order"
+                  placeholder="Seleccionar Orden de Trabajo..."
                 />
               </div>
             </div>
@@ -196,11 +212,13 @@ export default function SalidasNuevaPage() {
               
               <div className="space-y-4">
                 {formData.items.map((item: any, index: number) => (
-                  <div key={index} className="border rounded p-4 bg-muted/30">
-                    <div className="flex justify-between mb-4">
-                      <span className="font-medium text-blue-700">Insumo {index + 1}</span>
+                  <div key={index} className="rounded-xl border border-emerald-950/10 bg-white p-4 shadow-xs">
+                    <div className="flex justify-between mb-3">
+                      <span className="text-xs font-semibold uppercase tracking-wide text-emerald-700">
+                        Insumo {index + 1}
+                      </span>
                       {!fromWO && (
-                        <Button type="button" onClick={() => removeItem(index)} variant="ghost" size="sm" className="text-red-500">
+                        <Button type="button" onClick={() => removeItem(index)} variant="ghost" size="sm" className="h-7 text-red-500">
                           <IconTrash className="h-4 w-4" />
                         </Button>
                       )}
@@ -208,28 +226,42 @@ export default function SalidasNuevaPage() {
                     
                     <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                       <div className="md:col-span-2">
-                        <Label>Ítem / Insumo</Label>
-                        <div className="font-medium p-2 border rounded bg-white">
-                          {item.item_code} - {item.item_name}
-                        </div>
+                        {item.item_code && fromWO ? (
+                          <>
+                            <Label className="mb-1.5 block text-xs font-semibold">Ítem / Insumo</Label>
+                            <div className="flex h-9 items-center rounded-md border border-input bg-white px-3 text-sm font-medium">
+                              {item.item_code} — {item.item_name}
+                            </div>
+                          </>
+                        ) : (
+                          <RelatedSelect
+                            label="Ítem / Insumo *"
+                            value={item.item_code || ''}
+                            onChange={(val) => updateItem(index, 'item_code', val)}
+                            entityType="item"
+                            placeholder="Seleccionar materia prima..."
+                            required
+                          />
+                        )}
                       </div>
                       <div>
-                        <Label>Cantidad a Transferir</Label>
+                        <Label className="mb-1.5 block text-xs font-semibold">Cantidad a Transferir</Label>
                         <NumberInput
                           value={item.qty}
                           onChange={(value) => updateItem(index, 'qty', value)}
                           decimals={2}
+                          className="h-9 bg-white"
                           required
                         />
                       </div>
                       <div>
-                        <Label>Lote Sugerido (FEFO)</Label>
-                        <Input
-                          value={item.batch_no}
-                          onChange={(e) => updateItem(index, 'batch_no', e.target.value)}
-                          placeholder="Sin lote sugerido"
-                          className={item.batch_no ? "border-green-500" : "border-amber-500"}
-                          required
+                        <RelatedSelect
+                          label="Lote Sugerido (FEFO)"
+                          value={item.batch_no || ''}
+                          onChange={(val) => updateItem(index, 'batch_no', val)}
+                          entityType="batch"
+                          filters={item.item_code ? { item: item.item_code } : undefined}
+                          placeholder="Seleccionar lote..."
                         />
                       </div>
                     </div>

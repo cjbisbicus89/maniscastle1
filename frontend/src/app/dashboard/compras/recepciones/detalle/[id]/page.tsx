@@ -529,55 +529,63 @@ export default function DetalleRecepcionPage() {
 
             return (
               <>
-                {/* Dos Cards ejecutivas compactas lado a lado (7 / 5) */}
-                <div className='grid grid-cols-1 items-stretch gap-4 xl:grid-cols-12'>
-                  {/* Card izquierda — Información de la Recepción */}
-                  <Card className='flex flex-col rounded-xl border-emerald-950/10 bg-white shadow-xs dark:bg-card xl:col-span-7'>
-                    <CardHeader className='px-4 py-3'>
-                      <CardTitle className='flex items-center gap-2 text-sm font-semibold text-foreground'>
+                {/* Cinta única ejecutiva: Información de la Recepción + Resumen Financiero */}
+                <div className='rounded-xl border border-emerald-950/10 bg-white shadow-xs dark:bg-card'>
+                  <div className='grid grid-cols-1 divide-y divide-emerald-950/10 xl:grid-cols-12 xl:divide-x xl:divide-y-0'>
+                    {/* Izquierda (8 cols) — Información de la Recepción */}
+                    <div className='p-4 xl:col-span-8'>
+                      <div className='mb-3 flex items-center gap-2 border-b border-emerald-950/10 pb-2'>
                         <span className='flex h-6 w-6 items-center justify-center rounded-md bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70'>
                           <IconTruck className='h-3.5 w-3.5' />
                         </span>
-                        {t('purchase_receipt.information')}
-                      </CardTitle>
-                    </CardHeader>
-                    <Separator />
-                    <CardContent className='flex-1 p-4'>
-                      <div className='grid grid-cols-2 gap-x-5 gap-y-3 sm:grid-cols-3'>
+                        <span className='text-xs font-bold uppercase tracking-wide text-foreground'>
+                          {t('purchase_receipt.information')}
+                        </span>
+                      </div>
+
+                      <div className='grid grid-cols-2 gap-x-5 gap-y-2.5 sm:grid-cols-4'>
                         <div className='col-span-2'>
-                          <p className='text-[11px] font-medium uppercase tracking-wide text-muted-foreground'>
+                          <p className='text-[10px] font-semibold uppercase tracking-wide text-muted-foreground'>
                             {t('purchase_receipt.supplier')}
                           </p>
-                          <p className='text-sm font-semibold text-foreground'>
+                          <p className='text-sm font-bold text-foreground'>
                             {receipt.supplier_name || receipt.supplier}
                           </p>
                         </div>
                         <div>
-                          <p className='text-[11px] font-medium uppercase tracking-wide text-muted-foreground'>
-                            {t('purchase_receipt.currency')}
-                          </p>
-                          <p className='text-sm font-semibold text-foreground'>
-                            {receipt.currency || 'COP'}
-                          </p>
-                        </div>
-                        <div>
-                          <p className='text-[11px] font-medium uppercase tracking-wide text-muted-foreground'>
+                          <p className='text-[10px] font-semibold uppercase tracking-wide text-muted-foreground'>
                             {t('purchase_receipt.posting_date')}
                           </p>
-                          <p className='text-sm font-medium text-foreground'>
+                          <p className='text-xs font-semibold text-foreground'>
                             {receipt.posting_date}
                           </p>
                         </div>
                         {cleanTime && (
                           <div>
-                            <p className='text-[11px] font-medium uppercase tracking-wide text-muted-foreground'>
+                            <p className='text-[10px] font-semibold uppercase tracking-wide text-muted-foreground'>
                               {t('purchase_receipt.posting_time')}
                             </p>
-                            <p className='text-sm font-medium text-foreground'>{cleanTime}</p>
+                            <p className='text-xs font-semibold text-foreground'>{cleanTime}</p>
                           </div>
                         )}
                         <div>
-                          <p className='text-[11px] font-medium uppercase tracking-wide text-muted-foreground'>
+                          <p className='text-[10px] font-semibold uppercase tracking-wide text-muted-foreground'>
+                            {t('purchase_receipt.currency')}
+                          </p>
+                          <p className='text-xs font-semibold text-foreground'>
+                            {receipt.currency || 'COP'}
+                          </p>
+                        </div>
+                        {receipt.company && (
+                          <div>
+                            <p className='text-[10px] font-semibold uppercase tracking-wide text-muted-foreground'>
+                              Empresa
+                            </p>
+                            <p className='text-xs font-semibold text-foreground'>{receipt.company}</p>
+                          </div>
+                        )}
+                        <div>
+                          <p className='text-[10px] font-semibold uppercase tracking-wide text-muted-foreground'>
                             {t('purchase_receipt.status')}
                           </p>
                           <Badge
@@ -587,52 +595,44 @@ export default function DetalleRecepcionPage() {
                             {isCancelled ? 'Anulada' : translateStatus(receipt.status)}
                           </Badge>
                         </div>
-                        {receipt.company && (
-                          <div className='col-span-2'>
-                            <p className='text-[11px] font-medium uppercase tracking-wide text-muted-foreground'>
-                              Empresa
+                      </div>
+                    </div>
+
+                    {/* Derecha (4 cols) — Resumen Financiero y Avance */}
+                    <div className='flex flex-col justify-between gap-3 p-4 xl:col-span-4'>
+                      <div className='space-y-2.5'>
+                        <div className='flex items-center gap-2 border-b border-emerald-950/10 pb-2'>
+                          <span className='flex h-6 w-6 items-center justify-center rounded-md bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70'>
+                            <IconCoin className='h-3.5 w-3.5' />
+                          </span>
+                          <span className='text-xs font-bold uppercase tracking-wide text-foreground'>
+                            {t('purchase_receipt.financial_info')}
+                          </span>
+                        </div>
+
+                        <div className='flex items-center justify-between gap-3 rounded-lg border border-emerald-200/80 bg-emerald-50/50 px-3.5 py-2.5'>
+                          <div>
+                            <p className='text-[10px] font-semibold uppercase tracking-wide text-emerald-800/80'>
+                              {t('purchase_receipt.grand_total')}
                             </p>
-                            <p className='text-sm font-medium text-foreground'>{receipt.company}</p>
+                            <p className='text-xl font-bold tracking-tight text-emerald-950'>
+                              {receipt.currency || 'COP'} {formatNumber(receipt.grand_total ?? 0)}
+                            </p>
                           </div>
-                        )}
-                      </div>
-                    </CardContent>
-                  </Card>
-
-                  {/* Card derecha — Resumen Financiero y Avance */}
-                  <Card className='flex flex-col rounded-xl border-emerald-950/10 bg-white shadow-xs dark:bg-card xl:col-span-5'>
-                    <CardHeader className='px-4 py-3'>
-                      <CardTitle className='flex items-center gap-2 text-sm font-semibold text-foreground'>
-                        <span className='flex h-6 w-6 items-center justify-center rounded-md bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70'>
-                          <IconCoin className='h-3.5 w-3.5' />
-                        </span>
-                        {t('purchase_receipt.financial_info')}
-                      </CardTitle>
-                    </CardHeader>
-                    <Separator />
-                    <CardContent className='flex flex-1 flex-col justify-between space-y-3.5 p-4'>
-                      <div className='flex items-center justify-between gap-3 rounded-lg border border-emerald-200/80 bg-emerald-50/50 px-4 py-3'>
-                        <div>
-                          <p className='text-[11px] font-medium uppercase tracking-wide text-emerald-800/80'>
-                            {t('purchase_receipt.grand_total')}
-                          </p>
-                          <p className='text-2xl font-bold tracking-tight text-emerald-950'>
-                            {receipt.currency || 'COP'} {formatNumber(receipt.grand_total ?? 0)}
-                          </p>
-                        </div>
-                        <div className='text-right'>
-                          <p className='text-[11px] font-medium uppercase tracking-wide text-emerald-800/80'>
-                            Cantidad Total
-                          </p>
-                          <p className='text-lg font-bold text-emerald-900'>
-                            {formatNumber(totalQty)}
-                          </p>
+                          <div className='text-right'>
+                            <p className='text-[10px] font-semibold uppercase tracking-wide text-emerald-800/80'>
+                              Cant. Total
+                            </p>
+                            <p className='text-base font-bold text-emerald-900'>
+                              {formatNumber(totalQty)}
+                            </p>
+                          </div>
                         </div>
                       </div>
 
-                      <div className='grid grid-cols-2 gap-3 border-t pt-3'>
+                      <div className='grid grid-cols-2 gap-3 border-t border-emerald-950/10 pt-2.5'>
                         <div className='space-y-1'>
-                          <div className='flex items-center justify-between text-xs'>
+                          <div className='flex items-center justify-between text-[11px]'>
                             <span className='text-muted-foreground'>Facturado</span>
                             <span className='font-semibold text-foreground'>
                               {formatNumber(perBilled)}%
@@ -646,7 +646,7 @@ export default function DetalleRecepcionPage() {
                           </div>
                         </div>
                         <div className='space-y-1'>
-                          <div className='flex items-center justify-between text-xs'>
+                          <div className='flex items-center justify-between text-[11px]'>
                             <span className='text-muted-foreground'>Devuelto</span>
                             <span className='font-semibold text-foreground'>
                               {formatNumber(perReturned)}%
@@ -660,8 +660,8 @@ export default function DetalleRecepcionPage() {
                           </div>
                         </div>
                       </div>
-                    </CardContent>
-                  </Card>
+                    </div>
+                  </div>
                 </div>
 
                 {/* Franja compacta de Trazabilidad */}
@@ -827,7 +827,7 @@ export default function DetalleRecepcionPage() {
               <Label htmlFor='detail-cancel-preset'>Motivo principal de anulación *</Label>
               <select
                 id='detail-cancel-preset'
-                className='flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm'
+                className='flex h-9 w-full rounded-md border border-input bg-white px-3 py-1 text-sm'
                 value={cancelPreset}
                 onChange={(e) => setCancelPreset(e.target.value)}
               >

@@ -354,5 +354,9 @@
       "submit_entry": "Submit Entry",
       "confirm_entry": "Confirm Entry"
     }
+  },
+  "batch": {
+    "not_found": "Batch not found",
+    "create": "Create Batch"
   }
 }

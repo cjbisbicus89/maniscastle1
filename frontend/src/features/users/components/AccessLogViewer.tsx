@@ -488,7 +488,6 @@ const AccessLogViewer: React.FC<AccessLogViewerProps> = ({
   // Exportar logs
   const handleExport = (format: 'csv' | 'excel' | 'json') => {
     // Implementación para exportar logs
-    console.log(`Exporting logs in ${format} format`);
   };
 
   return (

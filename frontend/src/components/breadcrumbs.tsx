@@ -145,11 +145,11 @@ export function Breadcrumbs() {
                       <DropdownMenuTrigger asChild>
                         <button
                           type='button'
-                          className='inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-sm font-medium text-foreground transition hover:bg-muted'
+                          className='inline-flex max-w-[170px] cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-sm font-medium text-foreground transition hover:bg-muted sm:max-w-[280px] md:max-w-none'
                           title='Cambiar vista dentro de esta sección'
                         >
-                          <span>{item.title}</span>
-                          <IconChevronDown className='h-3.5 w-3.5 text-muted-foreground' />
+                          <span className='truncate'>{item.title}</span>
+                          <IconChevronDown className='h-3.5 w-3.5 shrink-0 text-muted-foreground' />
                         </button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align='start' className='w-56'>

@@ -196,18 +196,22 @@ export default function DetalleRecetaPage() {
   const isSubmitted = !isCancelled && !isDraft;
 
   return (
-    <div className='mx-auto max-w-5xl space-y-6 p-6'>
-      {/* Navegación y acciones */}
-      <div className='flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between'>
-        <div className='space-y-1'>
+    <div className='w-full space-y-4 p-6'>
+      {/* Cabecera ejecutiva blanca */}
+      <div className='flex flex-col gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3.5 shadow-xs dark:bg-card lg:flex-row lg:items-center lg:justify-between'>
+        <div className='flex flex-wrap items-center gap-3'>
           <Link href='/dashboard/produccion/recetas/listado'>
-            <Button variant='ghost' size='sm' className='-ml-2 mb-1'>
-              <IconArrowLeft className='mr-2 h-4 w-4' /> Volver
+            <Button variant='outline' size='sm' className='h-9 gap-1.5 whitespace-nowrap border-emerald-950/15 bg-white hover:bg-emerald-50/70'>
+              <IconArrowLeft className='h-4 w-4' /> Volver
             </Button>
           </Link>
+          <span className='flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70'>
+            <IconFileText className='h-4 w-4' />
+          </span>
           <div className='flex flex-wrap items-center gap-2'>
-            <IconFileText className='h-6 w-6 text-emerald-600' />
-            <h1 className='text-2xl font-bold'>Receta (BOM)</h1>
+            <h1 className='text-lg font-bold tracking-tight text-foreground sm:text-xl'>
+              Receta (BOM): {bom.name}
+            </h1>
             <Badge
               variant='outline'
               className={
@@ -220,30 +224,29 @@ export default function DetalleRecetaPage() {
             >
               {isCancelled ? 'Anulada' : isDraft ? 'Borrador' : translateStatus(bom.status || 'Active')}
             </Badge>
-            {Boolean(bom.is_default) && <Badge variant='secondary'>Por Defecto</Badge>}
-            {canCancel && isSubmitted && (
-              <Badge
-                variant='outline'
-                className='gap-1 border-emerald-500/40 bg-emerald-500/10 text-xs text-emerald-700'
-              >
-                <IconShieldCheck className='h-3.5 w-3.5' />
-                Jefatura ({activeRole?.name})
+            {Boolean(bom.is_default) && (
+              <Badge variant='outline' className='border-emerald-200 bg-emerald-50 text-emerald-800'>
+                Principal
               </Badge>
             )}
           </div>
-          <p className='font-mono text-sm text-muted-foreground'>{bom.name}</p>
         </div>
 
-        <div className='flex flex-wrap gap-2'>
+        <div className='flex shrink-0 flex-wrap items-center gap-2'>
           {isDraft && canEdit && (
             <>
-              <Button size='sm' onClick={handleSubmit} disabled={Boolean(actionLoading)}>
-                <IconCheck className='mr-1.5 h-4 w-4' />
+              <Button
+                size='sm'
+                onClick={handleSubmit}
+                disabled={Boolean(actionLoading)}
+                className='h-9 gap-1.5 whitespace-nowrap bg-emerald-700 text-white hover:bg-emerald-800'
+              >
+                <IconCheck className='h-4 w-4' />
                 {actionLoading === 'submit' ? 'Aprobando...' : 'Aprobar Receta'}
               </Button>
               <Link href={`/dashboard/produccion/recetas/actualizar/${encodeURIComponent(bom.name)}`}>
-                <Button variant='outline' size='sm' disabled={Boolean(actionLoading)}>
-                  <IconEdit className='mr-1.5 h-4 w-4' /> Editar
+                <Button variant='outline' size='sm' disabled={Boolean(actionLoading)} className='h-9 gap-1.5 whitespace-nowrap bg-white'>
+                  <IconEdit className='h-4 w-4' /> Editar
                 </Button>
               </Link>
             </>
@@ -251,12 +254,13 @@ export default function DetalleRecetaPage() {
 
           {isDraft && canDeleteDraft && (
             <Button
-              variant='destructive'
+              variant='outline'
               size='sm'
               onClick={() => setDeleteModalOpen(true)}
               disabled={Boolean(actionLoading)}
+              className='h-9 gap-1.5 whitespace-nowrap border-red-200 bg-white text-red-700 hover:bg-red-50'
             >
-              <IconTrash className='mr-1.5 h-4 w-4' /> Eliminar
+              <IconTrash className='h-4 w-4' /> Eliminar
             </Button>
           )}
 
@@ -265,16 +269,16 @@ export default function DetalleRecetaPage() {
               <Button
                 variant='outline'
                 size='sm'
-                className='border-blue-500/40 text-blue-700 hover:bg-blue-50'
+                className='h-9 gap-1.5 whitespace-nowrap border-blue-200 bg-white text-blue-700 hover:bg-blue-50'
               >
-                <IconClipboardList className='mr-1.5 h-4 w-4' /> Crear Orden de Fabricación
+                <IconClipboardList className='h-4 w-4' /> Crear Orden de Fabricación
               </Button>
             </Link>
           )}
 
           {isSubmitted && canCancel && (
             <Button
-              variant='destructive'
+              variant='outline'
               size='sm'
               onClick={() => {
                 setCancelPreset(BOM_CANCEL_PRESET_REASONS[0]);
@@ -284,8 +288,9 @@ export default function DetalleRecetaPage() {
                 setCancelModalOpen(true);
               }}
               disabled={Boolean(actionLoading)}
+              className='h-9 gap-1.5 whitespace-nowrap border-red-200 bg-white text-red-700 hover:bg-red-50'
             >
-              <IconBan className='mr-1.5 h-4 w-4' /> Anular Receta
+              <IconBan className='h-4 w-4' /> Anular Receta
             </Button>
           )}
         </div>
@@ -324,11 +329,11 @@ export default function DetalleRecetaPage() {
         </Alert>
       )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Información de la Fórmula</CardTitle>
+      <Card className='rounded-xl border border-emerald-950/10 bg-white shadow-xs dark:bg-card'>
+        <CardHeader className='border-b border-emerald-950/10 pb-3.5'>
+          <CardTitle className='text-base font-semibold'>Información de la Fórmula</CardTitle>
         </CardHeader>
-        <CardContent className='space-y-6'>
+        <CardContent className='space-y-6 pt-5'>
           <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4'>
             <div>
               <p className='text-sm text-muted-foreground'>Producto Terminado</p>
@@ -409,7 +414,7 @@ export default function DetalleRecetaPage() {
               <Label htmlFor='detail-bom-preset'>Motivo principal de anulación *</Label>
               <select
                 id='detail-bom-preset'
-                className='flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm'
+                className='flex h-9 w-full rounded-md border border-input bg-white px-3 py-1 text-sm'
                 value={cancelPreset}
                 onChange={(e) => setCancelPreset(e.target.value)}
               >

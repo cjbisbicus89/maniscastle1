@@ -211,7 +211,7 @@ function InfobarProvider({
             } as React.CSSProperties
           }
           className={cn(
-            'group/infobar-wrapper has-data-[variant=inset]:bg-sidebar flex min-h-svh w-full',
+            'group/infobar-wrapper has-data-[variant=inset]:bg-sidebar flex min-h-svh w-full max-w-full min-w-0 overflow-x-clip',
             className
           )}
           {...props}

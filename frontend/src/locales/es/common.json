@@ -129,5 +129,9 @@
   "creation": "Fecha de Creación",
   "modified": "Fecha de Modificación",
   "owner": "Creador",
-  "modified_by": "Último Modificador"
+  "modified_by": "Último Modificador",
+  "confirm_action": "Confirmar Acción",
+  "company": "Empresa",
+  "currency": "Moneda",
+  "no_items": "Sin ítems registrados"
 }

@@ -67,7 +67,7 @@ export default function EliminarRecepcionPage() {
             </Button>
           </Link>
         </div>
-        <Card>
+        <Card className="rounded-xl border border-emerald-950/10 bg-white shadow-xs">
           <CardContent className="p-6">
             <Alert variant="destructive"><AlertDescription>Solo se pueden eliminar recepciones en estado Draft (docstatus = 0)</AlertDescription></Alert>
           </CardContent>
@@ -86,7 +86,7 @@ export default function EliminarRecepcionPage() {
         </Link>
       </div>
 
-      <Card>
+      <Card className="rounded-xl border border-emerald-950/10 bg-white shadow-xs">
         <CardHeader>
           <CardTitle>Eliminar Recepción de Compra</CardTitle>
         </CardHeader>

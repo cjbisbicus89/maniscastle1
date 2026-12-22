@@ -114,13 +114,18 @@ export default function ActualizarRecepcionPage() {
     <PageContainer scrollable>
       <div className="max-w-6xl mx-auto space-y-4">
 
-        {/* Navegación */}
-        <div className="flex items-center gap-2">
-          <Link href={`/dashboard/compras/recepciones/detalle/${params.id}`}>
-            <Button variant="ghost" size="sm" className="min-h-[44px]">
-              <IconArrowLeft className="mr-2 h-4 w-4" /> {t('common:back')}
-            </Button>
-          </Link>
+        {/* Cabecera ejecutiva blanca */}
+        <div className="flex flex-col gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3 shadow-xs dark:bg-card sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            <Link href={`/dashboard/compras/recepciones/detalle/${params.id}`}>
+              <Button variant="outline" size="sm" className="h-9 gap-1.5 whitespace-nowrap">
+                <IconArrowLeft className="h-4 w-4" /> {t('common:back')}
+              </Button>
+            </Link>
+            <h1 className="text-base font-bold tracking-tight text-foreground sm:text-lg">
+              {t('purchase_receipt.update_title')}: {String(params.id || '')}
+            </h1>
+          </div>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -135,7 +140,7 @@ export default function ActualizarRecepcionPage() {
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
 
             {/* Card izquierda — Información Principal */}
-            <Card>
+            <Card className="rounded-xl border border-emerald-950/10 bg-white shadow-xs">
               <CardHeader className="pb-3">
                 <CardTitle className="text-base">{t('purchase_receipt.information')}</CardTitle>
               </CardHeader>
@@ -168,7 +173,7 @@ export default function ActualizarRecepcionPage() {
             </Card>
 
             {/* Card derecha — Items */}
-            <Card>
+            <Card className="rounded-xl border border-emerald-950/10 bg-white shadow-xs">
               <CardHeader className="pb-3">
                 <CardTitle className="text-base">{t('purchase_receipt.items')}</CardTitle>
               </CardHeader>

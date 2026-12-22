@@ -1,11 +1,15 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import PageContainer from '@/components/layout/page-container';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
+import { FilterToggleButton } from '@/components/ui/filter-toggle-button';
 import { MovementHistoryTable } from '@/features/inventario/components/MovementHistoryTable';
-import { IconRefresh } from '@tabler/icons-react';
+import inventoryManagementService from '@/features/inventario/services/inventory-management.service';
+import { realtimeStockService } from '@/features/inventario/services/realtime-stock.service';
+import { IconDownload, IconRefresh, IconSearch, IconX } from '@tabler/icons-react';
+import { toast } from 'sonner';
 import { useQueryClient } from '@tanstack/react-query';
 
 export default function HistorialMovimientosPage() {
@@ -19,114 +23,282 @@ export default function HistorialMovimientosPage() {
     only_entries: false,
     only_exits: false,
   });
+  const [warehouses, setWarehouses] = useState<Array<{ name: string; warehouse_name?: string }>>([]);
+  const [showFilters, setShowFilters] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const qc = useQueryClient();
+
+  const handleRefresh = async (silent = false) => {
+    try {
+      setRefreshing(true);
+      await qc.refetchQueries({ queryKey: ['inventory', 'movements'] });
+      if (!silent) toast.success('Historial de movimientos actualizado');
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  const handleExportCsv = async () => {
+    try {
+      setExporting(true);
+      const res = await realtimeStockService.getMovementHistory({
+        item_code: filters.item_code || undefined,
+        warehouse: filters.warehouse || undefined,
+        batch_no: filters.batch_no || undefined,
+        voucher_no: filters.voucher_no || undefined,
+        date_from: filters.date_from || undefined,
+        date_to: filters.date_to || undefined,
+        only_entries: filters.only_entries || undefined,
+        only_exits: filters.only_exits || undefined,
+        limit: 1000,
+      });
+      const rows = Array.isArray(res?.data) ? res.data : [];
+      if (rows.length === 0) {
+        toast.info('No hay movimientos para exportar con los filtros actuales.');
+        return;
+      }
+      const headers = ['Fecha', 'Hora', 'Tipo', 'Documento', 'Producto', 'Bodega', 'Lote', 'Cantidad', 'Saldo Posterior', 'UOM', 'Detalle'];
+      const csvRows = [
+        headers.join(','),
+        ...rows.map((r: any) =>
+          [
+            r.posting_date || '',
+            r.posting_time ? String(r.posting_time).split('.')[0] : '',
+            r.voucher_type || '',
+            r.voucher_no || '',
+            r.item_code || '',
+            r.warehouse || '',
+            r.batch_no || '',
+            r.actual_qty ?? 0,
+            r.qty_after_transaction ?? 0,
+            r.stock_uom || '',
+            r.description || '',
+          ]
+            .map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`)
+            .join(',')
+        ),
+      ];
+      const blob = new Blob(['\uFEFF' + csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `historial-movimientos-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast.success(`Exportados ${rows.length} movimientos.`);
+    } catch {
+      toast.error('No se pudo exportar el archivo CSV.');
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  useEffect(() => {
+    inventoryManagementService
+      .getWarehouses()
+      .then((res) => {
+        if (res.success && Array.isArray(res.data)) {
+          setWarehouses(res.data);
+        }
+      })
+      .catch(() => null);
+  }, []);
 
   const setField = (k: keyof typeof filters) => (v: any) =>
     setFilters((f) => ({ ...f, [k]: v }));
+
+  const clearAll = () =>
+    setFilters({
+      item_code: '',
+      warehouse: '',
+      batch_no: '',
+      voucher_no: '',
+      date_from: '',
+      date_to: '',
+      only_entries: false,
+      only_exits: false,
+    });
 
   return (
     <PageContainer
       scrollable={true}
       pageTitle='Historial de Movimientos'
-      pageDescription='Traza completa de entradas, salidas y transferencias — Stock Ledger Entry enriquecido'
+      pageHeaderAction={
+        <div className='flex flex-wrap items-center gap-2'>
+          <Button
+            type='button'
+            variant='outline'
+            size='sm'
+            disabled={exporting}
+            onClick={handleExportCsv}
+            className='h-9 gap-1.5 bg-white text-xs'
+          >
+            <IconDownload className='h-4 w-4' />
+            {exporting ? 'Exportando...' : 'Exportar CSV'}
+          </Button>
+          <Button
+            type='button'
+            variant='outline'
+            size='sm'
+            disabled={refreshing}
+            onClick={() => handleRefresh(false)}
+            className='h-9 gap-1.5 bg-white text-xs'
+          >
+            <IconRefresh className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
+            {refreshing ? 'Actualizando...' : 'Actualizar'}
+          </Button>
+        </div>
+      }
     >
-      <div className='grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 mb-4 p-4 border rounded-lg bg-muted/20'>
-        <div>
-          <label className='text-xs text-muted-foreground mb-1 block'>Producto</label>
-          <Input
-            placeholder='ALM-001'
-            value={filters.item_code}
-            onChange={(e) => setField('item_code')(e.target.value)}
-          />
-        </div>
-        <div>
-          <label className='text-xs text-muted-foreground mb-1 block'>Bodega</label>
-          <Input
-            placeholder='Rack A1 - MC'
-            value={filters.warehouse}
-            onChange={(e) => setField('warehouse')(e.target.value)}
-          />
-        </div>
-        <div>
-          <label className='text-xs text-muted-foreground mb-1 block'>Documento (voucher)</label>
-          <Input
-            placeholder='MAT-STE-2026-00001'
-            value={filters.voucher_no}
-            onChange={(e) => setField('voucher_no')(e.target.value)}
-          />
-        </div>
-        <div>
-          <label className='text-xs text-muted-foreground mb-1 block'>Lote</label>
-          <Input
-            placeholder='3BB7676'
-            value={filters.batch_no}
-            onChange={(e) => setField('batch_no')(e.target.value)}
-          />
-        </div>
-        <div>
-          <label className='text-xs text-muted-foreground mb-1 block'>Desde</label>
-          <Input
-            type='date'
-            value={filters.date_from}
-            onChange={(e) => setField('date_from')(e.target.value)}
-          />
-        </div>
-        <div>
-          <label className='text-xs text-muted-foreground mb-1 block'>Hasta</label>
-          <Input
-            type='date'
-            value={filters.date_to}
-            onChange={(e) => setField('date_to')(e.target.value)}
-          />
-        </div>
-      </div>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          handleRefresh(true);
+        }}
+        className='mb-4 flex flex-col gap-2.5 rounded-xl border border-emerald-950/10 bg-white p-3 shadow-xs dark:bg-card'
+      >
+        <div className='flex flex-wrap items-center justify-between gap-2'>
+          <div className='flex w-full items-center gap-2 sm:w-auto sm:flex-1'>
+            <div className='relative min-w-0 flex-1 sm:max-w-sm'>
+              <IconSearch className='pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground' />
+              <Input
+                type='search'
+                placeholder='Buscar producto (ej: ALM-001)...'
+                value={filters.item_code}
+                onChange={(e) => setField('item_code')(e.target.value)}
+                className='h-9 bg-white pl-9 pr-8 text-xs'
+              />
+              {filters.item_code && (
+                <button
+                  type='button'
+                  onClick={() => setField('item_code')('')}
+                  aria-label='Limpiar producto'
+                  className='absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground'
+                >
+                  <IconX className='h-3.5 w-3.5' />
+                </button>
+              )}
+            </div>
+            <Button
+              type='submit'
+              size='sm'
+              disabled={refreshing}
+              className='h-9 shrink-0 gap-1.5 bg-emerald-700 px-3.5 text-xs font-semibold text-white hover:bg-emerald-800'
+            >
+              <IconSearch className='h-3.5 w-3.5' /> Buscar
+            </Button>
+          </div>
 
-      <div className='flex flex-wrap gap-2 mb-4'>
-        <Button
-          variant={filters.only_entries ? 'default' : 'outline'}
-          size='sm'
-          onClick={() =>
-            setFilters((f) => ({ ...f, only_entries: !f.only_entries, only_exits: false }))
-          }
-        >
-          ↑ Solo Entradas
-        </Button>
-        <Button
-          variant={filters.only_exits ? 'destructive' : 'outline'}
-          size='sm'
-          onClick={() =>
-            setFilters((f) => ({ ...f, only_exits: !f.only_exits, only_entries: false }))
-          }
-        >
-          ↓ Solo Salidas
-        </Button>
-        <Button
-          variant='ghost'
-          size='sm'
-          onClick={() =>
-            setFilters({
-              item_code: '',
-              warehouse: '',
-              batch_no: '',
-              voucher_no: '',
-              date_from: '',
-              date_to: '',
-              only_entries: false,
-              only_exits: false,
-            })
-          }
-        >
-          Limpiar filtros
-        </Button>
-        <Button
-          variant='outline'
-          size='sm'
-          onClick={() => qc.invalidateQueries({ queryKey: ['inventory', 'movements'] })}
-          className='ml-auto'
-        >
-          <IconRefresh className='h-4 w-4 mr-1' /> Actualizar
-        </Button>
-      </div>
+          <FilterToggleButton
+            open={showFilters}
+            onToggle={() => setShowFilters((v) => !v)}
+            hasSearch={Boolean(filters.item_code.trim())}
+            activeCount={
+              (filters.warehouse ? 1 : 0) +
+              (filters.voucher_no.trim() ? 1 : 0) +
+              (filters.batch_no.trim() ? 1 : 0) +
+              (filters.date_from ? 1 : 0) +
+              (filters.date_to ? 1 : 0) +
+              (filters.only_entries ? 1 : 0) +
+              (filters.only_exits ? 1 : 0)
+            }
+            onClear={clearAll}
+          />
+        </div>
+
+        {showFilters && (
+          <div className='space-y-3 border-t border-emerald-950/10 pt-2.5'>
+            <div className='grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-5'>
+              <div className='flex flex-col gap-1'>
+                <label className='text-[11px] font-medium text-muted-foreground'>Bodega</label>
+                <select
+                  aria-label='Filtrar por bodega'
+                  value={filters.warehouse}
+                  onChange={(e) => setField('warehouse')(e.target.value)}
+                  className='h-9 w-full rounded-md border border-input bg-white px-2.5 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-emerald-600/20'
+                >
+                  <option value=''>Todas las bodegas</option>
+                  {warehouses.map((w) => (
+                    <option key={w.name} value={w.name}>
+                      {w.warehouse_name || w.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className='flex flex-col gap-1'>
+                <label className='text-[11px] font-medium text-muted-foreground'>Documento</label>
+                <Input
+                  placeholder='MAT-STE-2026-00001'
+                  value={filters.voucher_no}
+                  onChange={(e) => setField('voucher_no')(e.target.value)}
+                  className='h-9 bg-white text-xs'
+                />
+              </div>
+
+              <div className='flex flex-col gap-1'>
+                <label className='text-[11px] font-medium text-muted-foreground'>Lote</label>
+                <Input
+                  placeholder='Código de lote...'
+                  value={filters.batch_no}
+                  onChange={(e) => setField('batch_no')(e.target.value)}
+                  className='h-9 bg-white text-xs'
+                />
+              </div>
+
+              <div className='flex flex-col gap-1'>
+                <label className='text-[11px] font-medium text-muted-foreground'>Desde</label>
+                <Input
+                  type='date'
+                  value={filters.date_from}
+                  onChange={(e) => setField('date_from')(e.target.value)}
+                  className='h-9 bg-white text-xs'
+                />
+              </div>
+
+              <div className='flex flex-col gap-1'>
+                <label className='text-[11px] font-medium text-muted-foreground'>Hasta</label>
+                <Input
+                  type='date'
+                  value={filters.date_to}
+                  onChange={(e) => setField('date_to')(e.target.value)}
+                  className='h-9 bg-white text-xs'
+                />
+              </div>
+            </div>
+
+            <div className='flex flex-wrap items-center gap-2'>
+              <Button
+                type='button'
+                variant={filters.only_entries ? 'default' : 'outline'}
+                size='sm'
+                className={
+                  filters.only_entries
+                    ? 'h-8 bg-emerald-700 text-xs text-white hover:bg-emerald-800'
+                    : 'h-8 bg-white text-xs'
+                }
+                onClick={() =>
+                  setFilters((f) => ({ ...f, only_entries: !f.only_entries, only_exits: false }))
+                }
+              >
+                ↑ Solo Entradas
+              </Button>
+              <Button
+                type='button'
+                variant={filters.only_exits ? 'destructive' : 'outline'}
+                size='sm'
+                className={filters.only_exits ? 'h-8 text-xs' : 'h-8 bg-white text-xs'}
+                onClick={() =>
+                  setFilters((f) => ({ ...f, only_exits: !f.only_exits, only_entries: false }))
+                }
+              >
+                ↓ Solo Salidas
+              </Button>
+            </div>
+          </div>
+        )}
+      </form>
 
       <MovementHistoryTable
         filters={{

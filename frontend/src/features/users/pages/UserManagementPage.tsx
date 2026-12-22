@@ -134,29 +134,27 @@ export const UserManagementPage: React.FC = () => {
 
   return (
     <PageContainer scrollable>
-      <div className='mb-4 flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center'>
-        <Heading
-          title={
-            activeTab === 'audit'
+      {/* Cabecera ejecutiva blanca */}
+      <div className='mb-4 flex flex-col justify-between gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3.5 shadow-xs dark:bg-card sm:flex-row sm:items-center'>
+        <div className='flex min-w-0 items-center gap-2.5'>
+          <span className='flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70'>
+            <ShieldCheck className='h-4 w-4' />
+          </span>
+          <h1 className='truncate text-lg font-bold tracking-tight text-foreground sm:text-xl'>
+            {activeTab === 'audit'
               ? viewParam === 'records'
                 ? 'Control Dual y Aprobaciones'
                 : 'Auditoría y Control Interno'
-              : 'Administración de Usuarios y Accesos'
-          }
-          description={
-            activeTab === 'audit'
-              ? viewParam === 'records'
-                ? 'Seguimiento de hallazgos y aprobaciones con validación independiente.'
-                : 'Historial automático de cambios, registros de auditoría y trazabilidad del sistema.'
-              : 'Administra cuentas de usuario, roles operativos y matriz dinámica de permisos.'
-          }
-        />
+              : 'Administración de Usuarios y Accesos'}
+          </h1>
+        </div>
         <div className='flex flex-wrap items-center gap-2'>
           {allowedTabs.audit && activeTab !== 'audit' && (
             <Button
               type='button'
               variant='outline'
-              className='gap-1.5 border-emerald-300 bg-emerald-50/70 text-emerald-800 hover:bg-emerald-100 hover:text-emerald-900'
+              size='sm'
+              className='h-9 gap-1.5 whitespace-nowrap border-emerald-950/15 bg-white px-3 text-xs font-medium text-emerald-800 hover:bg-emerald-50/70'
               onClick={() => router.push('/dashboard/user-admin?tab=audit&view=records')}
             >
               <ShieldCheck className='h-4 w-4' />
@@ -167,9 +165,10 @@ export const UserManagementPage: React.FC = () => {
             <Dialog open={userFormOpen} onOpenChange={setUserFormOpen}>
               <DialogTrigger asChild>
                 <Button
+                  size='sm'
                   onClick={handleUserCreate}
                   data-testid='create-user-button'
-                  className='bg-green-600 hover:bg-green-700'
+                  className='h-9 whitespace-nowrap bg-emerald-700 px-4 text-xs font-semibold text-white shadow-xs hover:bg-emerald-800'
                 >
                   Crear Usuario
                 </Button>
@@ -202,16 +201,28 @@ export const UserManagementPage: React.FC = () => {
           )}
         </div>
       </div>
-      <Separator className='mb-6' />
 
       <Tabs value={activeTab} onValueChange={handleTabChange} className='space-y-4'>
-        <TabsList className='bg-muted/50 p-1'>
-          {allowedTabs.users && <TabsTrigger value='users'>Usuarios</TabsTrigger>}
-          {allowedTabs.dynamicMenu && (
-            <TabsTrigger value='dynamic-menu'>Menú Dinámico y Roles</TabsTrigger>
-          )}
-          {allowedTabs.audit && <TabsTrigger value='audit'>Auditoría</TabsTrigger>}
-        </TabsList>
+        {[allowedTabs.users, allowedTabs.dynamicMenu, allowedTabs.audit].filter(Boolean).length >
+          1 && (
+          <TabsList className='rounded-xl border border-emerald-950/10 bg-white p-1 shadow-xs'>
+            {allowedTabs.users && (
+              <TabsTrigger value='users' className='rounded-lg text-xs'>
+                Usuarios
+              </TabsTrigger>
+            )}
+            {allowedTabs.dynamicMenu && (
+              <TabsTrigger value='dynamic-menu' className='rounded-lg text-xs'>
+                Menú Dinámico y Roles
+              </TabsTrigger>
+            )}
+            {allowedTabs.audit && (
+              <TabsTrigger value='audit' className='rounded-lg text-xs'>
+                Auditoría
+              </TabsTrigger>
+            )}
+          </TabsList>
+        )}
 
         {allowedTabs.users && (
           <TabsContent value='users' className='space-y-4'>
@@ -239,16 +250,6 @@ export const UserManagementPage: React.FC = () => {
           </TabsContent>
         )}
       </Tabs>
-
-      <div className='mt-8 flex flex-wrap items-center justify-between gap-2 border-t pt-4 text-xs text-muted-foreground'>
-        <div className='flex items-center gap-2'>
-          <Badge variant='outline' className='border-emerald-300 text-emerald-700'>
-            Control de Acceso Activo
-          </Badge>
-          <span>Seguridad y Trazabilidad Corporativa</span>
-        </div>
-        <span>{BRANDING.name} · Administración</span>
-      </div>
     </PageContainer>
   );
 };

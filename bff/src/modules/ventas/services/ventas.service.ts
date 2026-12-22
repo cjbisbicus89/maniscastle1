@@ -9,17 +9,29 @@ export class VentasService {
 
   // Helper para obtener sid de ERPNext
   private async getERPNextSid(): Promise<string> {
-    const loginResult = await this.erpNextClient.login('Administrator', 'admin');
+    const adminUser = process.env.ERPNEXT_ADMIN_USER || 'Administrator';
+    const adminPwd = process.env.ERPNEXT_ADMIN_PASSWORD || 'admin';
+    const loginResult = await this.erpNextClient.login(adminUser, adminPwd);
     return loginResult.sid;
   }
 
   // ==================== PROCESO 4: VENTAS Y FACTURACIÓN ====================
 
-  // Customer (Clientes)
+  // Customer (Clientes activos)
   async getCustomers(sid?: string) {
     this.logger.log('Getting Customers from ERPNext');
     const erpSid = sid || await this.getERPNextSid();
-    return await this.erpNextClient.getResource('Customer', undefined, { limit_page_length: 200 }, erpSid);
+    return await this.erpNextClient.getResource(
+      'Customer',
+      undefined,
+      {
+        fields: JSON.stringify(['name', 'customer_name', 'customer_group', 'territory']),
+        filters: JSON.stringify([['disabled', '=', 0]]),
+        limit_page_length: 200,
+        order_by: 'customer_name asc',
+      },
+      erpSid,
+    );
   }
 
   async getCustomer(name: string, sid?: string) {
@@ -86,12 +98,26 @@ export class VentasService {
     };
   }
 
-  // Batch (Stock en Módulo)
+  // Batch (Stock en Módulo — solo lotes activos)
   async getBatches(sid?: string, filters?: string, fields?: string) {
     this.logger.log('Getting Batches from ERPNext');
     const erpSid = sid || await this.getERPNextSid();
-    const params: any = {};
-    if (filters) params.filters = filters;
+    let parsedFilters: any[] = [['disabled', '=', 0]];
+    if (filters) {
+      try {
+        const incoming = JSON.parse(filters);
+        if (Array.isArray(incoming)) {
+          parsedFilters = [...incoming, ['disabled', '=', 0]];
+        }
+      } catch {
+        // Mantener filtro por defecto si no es JSON válido
+      }
+    }
+    const params: any = {
+      filters: JSON.stringify(parsedFilters),
+      limit_page_length: 200,
+      order_by: 'creation desc',
+    };
     if (fields) params.fields = fields;
     return await this.erpNextClient.getResource('Batch', undefined, params, erpSid);
   }
@@ -102,23 +128,38 @@ export class VentasService {
     return await this.erpNextClient.getResource('Batch', name, undefined, erpSid);
   }
 
-  // POS Profile
+  // POS Profile (solo activos)
   async getPOSProfiles(sid?: string) {
     this.logger.log('Getting POS Profiles from ERPNext');
     const erpSid = sid || await this.getERPNextSid();
     return await this.erpNextClient.getResource(
       'POS Profile',
       undefined,
-      { fields: JSON.stringify(['name', 'warehouse', 'company', 'selling_price_list']), limit_page_length: 50 },
+      {
+        fields: JSON.stringify(['name', 'warehouse', 'company', 'selling_price_list']),
+        filters: JSON.stringify([['disabled', '=', 0]]),
+        limit_page_length: 50,
+        order_by: 'name asc',
+      },
       erpSid,
     );
   }
 
-  // Mode of Payment
+  // Mode of Payment (solo habilitados)
   async getPaymentModes(sid?: string) {
     this.logger.log('Getting Payment Modes from ERPNext');
     const erpSid = sid || await this.getERPNextSid();
-    return await this.erpNextClient.getResource('Mode of Payment', undefined, undefined, erpSid);
+    return await this.erpNextClient.getResource(
+      'Mode of Payment',
+      undefined,
+      {
+        fields: JSON.stringify(['name', 'mode_of_payment', 'type']),
+        filters: JSON.stringify([['enabled', '=', 1]]),
+        limit_page_length: 50,
+        order_by: 'name asc',
+      },
+      erpSid,
+    );
   }
 
   // Items (con búsqueda por código o nombre y datos clave de stock)
@@ -236,11 +277,14 @@ export class VentasService {
     if (!query) return {};
     const params: Record<string, any> = {};
     if (query.limit_start) params.limit_start = query.limit_start;
-    if (query.limit_page_length) params.limit_page_length = query.limit_page_length;
+    if (query.limit_page_length || query.limit) {
+      params.limit_page_length = query.limit_page_length || query.limit;
+    }
+    if (query.fields) params.fields = query.fields;
     if (query.order_by) {
       params.order_by = query.order ? `${query.order_by} ${query.order}` : query.order_by;
     }
-    const excludeKeys = ['limit_start', 'limit_page_length', 'page', 'page_size', 'order_by', 'order', 'fields'];
+    const excludeKeys = ['limit', 'limit_start', 'limit_page_length', 'page', 'page_size', 'order_by', 'order', 'fields', 'filters'];
     for (const [key, value] of Object.entries(query)) {
       if (!excludeKeys.includes(key) && value !== undefined && value !== null) {
         params[key] = value;
@@ -264,7 +308,7 @@ export class VentasService {
   private extractBusinessFilters(query?: Record<string, string>): Record<string, any> {
     if (!query) return {};
     const filters: Record<string, any> = {};
-    const excludeKeys = ['limit_start', 'limit_page_length', 'page', 'page_size', 'order_by', 'order', 'fields'];
+    const excludeKeys = ['limit', 'limit_start', 'limit_page_length', 'page', 'page_size', 'order_by', 'order', 'fields', 'filters'];
     for (const [key, value] of Object.entries(query)) {
       if (!excludeKeys.includes(key) && value !== undefined && value !== null) {
         filters[key] = value;

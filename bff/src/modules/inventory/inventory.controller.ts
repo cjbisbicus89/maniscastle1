@@ -302,6 +302,34 @@ export class InventoryController {
     return this.inventoryService.getModules(sid);
   }
 
+  @Get('modules-admin')
+  @ApiOperation({ summary: 'Admin list of B2B Portal modules (Customers) with PIN status' })
+  async getModulesAdmin(@Headers('authorization') authHeader: string) {
+    const sid = this.extractSid(authHeader);
+    return this.inventoryService.getModulesAdmin(sid);
+  }
+
+  @Post('modules-admin')
+  @ApiOperation({ summary: 'Create a new B2B Portal module (Customer) with PIN' })
+  async createModuleAdmin(
+    @Body() data: { customer_name: string; customer_group?: string; custom_pin: string },
+    @Headers('authorization') authHeader: string,
+  ) {
+    const sid = this.extractSid(authHeader);
+    return this.inventoryService.createModuleAdmin(data, sid);
+  }
+
+  @Put('modules-admin/:name')
+  @ApiOperation({ summary: 'Update a B2B Portal module (Customer), status or PIN' })
+  async updateModuleAdmin(
+    @Param('name') name: string,
+    @Body() data: { customer_name?: string; customer_group?: string; custom_pin?: string; disabled?: number | boolean },
+    @Headers('authorization') authHeader: string,
+  ) {
+    const sid = this.extractSid(authHeader);
+    return this.inventoryService.updateModuleAdmin(name, data, sid);
+  }
+
   @Public()
   @Get('catalog')
   @ApiOperation({ summary: 'Get product catalog with categories for B2B Portal' })

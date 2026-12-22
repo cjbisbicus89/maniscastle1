@@ -87,20 +87,22 @@ export default function ActualizarCalidadPage() {
   if (!inspection) return <div className="p-6">Inspección no encontrada</div>;
 
   return (
-    <div className="p-6 max-w-4xl mx-auto">
-      <div className="mb-6">
-        <Link href="/dashboard/produccion/calidad">
-          <Button variant="ghost" size="sm">
-            <IconArrowLeft className="mr-2 h-4 w-4" /> Volver
-          </Button>
-        </Link>
+    <div className="w-full space-y-4 p-6">
+      <div className="flex flex-col gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3 shadow-xs dark:bg-card sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-3">
+          <Link href="/dashboard/produccion/calidad/listado">
+            <Button variant="outline" size="sm" className="h-9 gap-1.5 whitespace-nowrap bg-white">
+              <IconArrowLeft className="h-4 w-4" /> Volver
+            </Button>
+          </Link>
+          <h1 className="text-base font-bold tracking-tight text-foreground sm:text-lg">
+            Actualizar Control de Calidad: {inspection.name}
+          </h1>
+        </div>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Actualizar Control de Calidad: {inspection.name}</CardTitle>
-        </CardHeader>
-        <CardContent>
+      <Card className="rounded-xl border-emerald-950/10 bg-white shadow-xs dark:bg-card">
+        <CardContent className="pt-6">
           <form onSubmit={handleSubmit} className="space-y-6">
             {error && (
               <Alert variant="destructive">

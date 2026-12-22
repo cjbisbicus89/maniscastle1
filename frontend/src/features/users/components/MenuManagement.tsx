@@ -165,7 +165,6 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({ className }) => 
         const newOrder = arrayMove(items, oldIndex, newIndex);
         
         // Aquí se llamaría a la API para persistir el orden
-        console.log('Nuevo orden de módulos:', newOrder.map(m => m.name));
         toast.info('Orden de módulos actualizado localmente');
         
         return newOrder;
@@ -262,7 +261,7 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({ className }) => 
           </div>
         ) : (
           <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-            <TabsList className="grid w-full grid-cols-4">
+            <TabsList className="grid h-auto w-full grid-cols-2 sm:h-9 sm:grid-cols-4">
               <TabsTrigger value="modules">6.1 Módulos</TabsTrigger>
               <TabsTrigger value="pages">6.2 Páginas</TabsTrigger>
               <TabsTrigger value="reports">6.3 Reportes</TabsTrigger>

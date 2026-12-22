@@ -24,7 +24,7 @@ const iconMap = {
 
 export function RecentTransactions({ transactions }: RecentTransactionsProps) {
   return (
-    <Card className='h-full'>
+    <Card className='h-full rounded-xl border border-emerald-950/10 bg-white shadow-xs dark:bg-card'>
       <CardHeader>
         <CardTitle>Transacciones Recientes</CardTitle>
         <CardDescription>Últimas operaciones del sistema</CardDescription>
