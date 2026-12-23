@@ -27,6 +27,7 @@ import {
   IconFileInvoice,
   IconHistory,
   IconPackage,
+  IconPrinter,
   IconRefresh,
   IconShieldCheck,
   IconShieldLock,
@@ -366,7 +367,17 @@ export default function CentroReportesPage() {
       scrollable={true}
       pageTitle='Centro de Reportes y Analítica'
       pageHeaderAction={
-        <div className='flex flex-wrap items-center gap-2'>
+        <div className='flex flex-wrap items-center gap-2 print:hidden'>
+          <Button
+            type='button'
+            size='sm'
+            onClick={() => window.print()}
+            disabled={loading}
+            className='h-9 gap-1.5 whitespace-nowrap bg-emerald-700 px-3.5 text-xs font-semibold text-white hover:bg-emerald-800'
+          >
+            <IconPrinter className='h-4 w-4' />
+            Exportar PDF Ejecutivo
+          </Button>
           <Button
             variant='outline'
             size='sm'
@@ -375,7 +386,7 @@ export default function CentroReportesPage() {
             className='h-9 gap-1.5 whitespace-nowrap border-emerald-950/15 bg-white px-3 text-xs font-medium hover:bg-emerald-50/70'
           >
             <IconDownload className='h-4 w-4' />
-            Exportar Resumen
+            Exportar CSV
           </Button>
           <Button
             variant='outline'
@@ -391,6 +402,26 @@ export default function CentroReportesPage() {
       }
     >
       <div className='space-y-6'>
+        {/* Encabezado Ejecutivo Corporativo solo visible en Impresión / PDF */}
+        <div className='hidden border-b-2 border-emerald-800 pb-4 print:block'>
+          <div className='flex items-center justify-between'>
+            <div className='flex items-center gap-3'>
+              <img src='/logo-real.png' alt="Mani's Castle" className='h-12 w-auto object-contain' />
+              <div>
+                <h2 className='text-lg font-bold text-emerald-900'>
+                  MANI&apos;S CASTLE · REPORTE EJECUTIVO GENERAL
+                </h2>
+                <p className='text-xs text-slate-600'>
+                  Consolidado Operativo y Financiero del ERP
+                </p>
+              </div>
+            </div>
+            <div className='text-right text-xs text-slate-600'>
+              <div>Fecha: {new Date().toLocaleString('es-CO')}</div>
+              <div>Rol emisor: {activeRole?.name || 'Administración'}</div>
+            </div>
+          </div>
+        </div>
         {/* Bloque 1: Indicadores Comerciales, Producción e Inventario */}
         {(canVentas || canProduccion || canInventario) && (
           <div className='grid grid-cols-2 gap-3 lg:grid-cols-4'>
@@ -564,6 +595,15 @@ export default function CentroReportesPage() {
               })}
             </div>
           )}
+        </div>
+
+        {/* Pie de Firmas Ejecutivo solo visible en Impresión / PDF */}
+        <div className='hidden pt-10 print:block'>
+          <div className='grid grid-cols-3 gap-8 pt-8 text-center text-xs'>
+            <div className='border-t border-slate-400 pt-2 font-medium'>Elaborado por</div>
+            <div className='border-t border-slate-400 pt-2 font-medium'>Revisado por (Contabilidad / Auditoría)</div>
+            <div className='border-t border-slate-400 pt-2 font-medium'>Aprobado por (Gerencia)</div>
+          </div>
         </div>
       </div>
     </PageContainer>

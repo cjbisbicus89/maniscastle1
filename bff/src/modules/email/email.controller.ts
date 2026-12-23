@@ -89,4 +89,13 @@ export class EmailController {
   async retryLog(@Param('id') id: string) {
     return this.emailService.retryLog(id);
   }
+
+  @Post('alerts/fefo-stock')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Ejecutar alerta de Lotes FEFO por vencer y Stock Bajo ahora' })
+  async runFefoStockAlert(
+    @Body() body?: { expiryDays?: number; lowStockThreshold?: number },
+  ) {
+    return this.emailService.runFefoAndLowStockAlert(body);
+  }
 }

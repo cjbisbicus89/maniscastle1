@@ -20,6 +20,7 @@ import {
   EmailModulesConfig,
 } from './entities/email-config.entity';
 import { EmailLogEntity, EmailLogStatus } from './entities/email-log.entity';
+import { InventoryService } from '../inventory/inventory.service';
 
 const MODULE_LABELS: Record<EmailModuleKey, string> = {
   compras: 'Compras',
@@ -47,6 +48,7 @@ export class EmailService implements OnModuleInit, OnModuleDestroy {
   private logoBase64: string = '';
   private digestTimer: NodeJS.Timeout | null = null;
   private isDispatchingQueue = false;
+  private lastDailyFefoAlertDate: string = '';
 
   constructor(
     private readonly configService: ConfigService,
@@ -54,6 +56,7 @@ export class EmailService implements OnModuleInit, OnModuleDestroy {
     private readonly configRepo: Repository<EmailConfigEntity>,
     @InjectRepository(EmailLogEntity)
     private readonly logRepo: Repository<EmailLogEntity>,
+    private readonly inventoryService: InventoryService,
   ) {
     const apiKey = this.configService.get<string>('RESEND_API_KEY');
     this.defaultFromEmail =
@@ -70,10 +73,13 @@ export class EmailService implements OnModuleInit, OnModuleDestroy {
     await this.loadLogo();
     await this.ensureConfig();
 
-    // Revisar cola agrupada cada 60 segundos para evitar saturar la bandeja
+    // Revisar cola agrupada cada 60 segundos + alerta diaria FEFO/Stock a las 8:00 AM Bogota
     this.digestTimer = setInterval(() => {
       this.checkAndDispatchDueDigests().catch((err) => {
         this.logger.warn(`Digest scheduler error: ${err?.message || err}`);
+      });
+      this.checkDailyFefoSchedule().catch((err) => {
+        this.logger.warn(`Daily FEFO alert scheduler error: ${err?.message || err}`);
       });
     }, 60_000);
   }
@@ -371,6 +377,202 @@ export class EmailService implements OnModuleInit, OnModuleDestroy {
     if (ageMinutes >= Math.max(5, cfg.digestIntervalMinutes || 30)) {
       await this.dispatchQueuedDigests();
     }
+  }
+
+  private async checkDailyFefoSchedule(): Promise<void> {
+    const nowBogota = new Date(
+      new Date().toLocaleString('en-US', { timeZone: 'America/Bogota' }),
+    );
+    const todayStr = nowBogota.toISOString().slice(0, 10);
+    if (nowBogota.getHours() === 8 && this.lastDailyFefoAlertDate !== todayStr) {
+      this.lastDailyFefoAlertDate = todayStr;
+      await this.runFefoAndLowStockAlert({ expiryDays: 30, lowStockThreshold: 10 });
+    }
+  }
+
+  /**
+   * Evalúa lotes próximos a vencer (<= expiryDays) y productos con stock bajo,
+   * y envía 1 correo resumen ejecutivo a los destinatarios de Inventario y Calidad.
+   */
+  async runFefoAndLowStockAlert(options?: {
+    expiryDays?: number;
+    lowStockThreshold?: number;
+  }) {
+    const expiryDays = Math.max(1, Number(options?.expiryDays) || 30);
+    const lowStockThreshold = Math.max(0, Number(options?.lowStockThreshold ?? 10));
+    const cfg = await this.ensureConfig();
+
+    const invRule = cfg.modules?.inventario;
+    const calRule = cfg.modules?.calidad;
+    const recipientSet = new Set<string>();
+    if (invRule?.enabled) {
+      (invRule.recipients || []).filter((r) => r.includes('@')).forEach((r) => recipientSet.add(r));
+    }
+    if (calRule?.enabled) {
+      (calRule.recipients || []).filter((r) => r.includes('@')).forEach((r) => recipientSet.add(r));
+    }
+    if (recipientSet.size === 0 && cfg.smtpUser?.includes('@')) {
+      recipientSet.add(cfg.smtpUser);
+    }
+
+    const [batchesRes, stockRes] = await Promise.all([
+      this.inventoryService.getBatches(undefined, { limit_page_length: '200' }).catch(() => ({ data: [] })),
+      this.inventoryService.getCurrentStock({ only_positive: false, limit: 200 }).catch(() => ({ data: [] })),
+    ]);
+
+    const today = new Date();
+    const limitDate = new Date(today.getTime() + expiryDays * 86_400_000);
+
+    const expiringBatches = (batchesRes?.data || [])
+      .filter((b: any) => !b.disabled && Number(b.batch_qty || 0) > 0 && b.expiry_date)
+      .map((b: any) => {
+        const exp = new Date(b.expiry_date);
+        const daysLeft = Math.ceil((exp.getTime() - today.getTime()) / 86_400_000);
+        return {
+          name: b.name,
+          item: b.item_name || b.item,
+          qty: Number(b.batch_qty || 0),
+          expiry_date: b.expiry_date,
+          daysLeft,
+        };
+      })
+      .filter((b: any) => new Date(b.expiry_date) <= limitDate)
+      .sort((a: any, b: any) => a.daysLeft - b.daysLeft);
+
+    const lowStockItems = (stockRes?.data || [])
+      .filter((s: any) => Number(s.actual_qty || 0) <= lowStockThreshold)
+      .map((s: any) => ({
+        item_code: s.item_code,
+        warehouse: s.warehouse,
+        actual_qty: Number(s.actual_qty || 0),
+        stock_uom: s.stock_uom || 'Kg',
+      }))
+      .sort((a: any, b: any) => a.actual_qty - b.actual_qty)
+      .slice(0, 30);
+
+    const recipients = Array.from(recipientSet);
+    if (recipients.length === 0) {
+      return {
+        success: true,
+        expiringBatchesCount: expiringBatches.length,
+        lowStockCount: lowStockItems.length,
+        emailsSent: 0,
+        message: 'Sin destinatarios configurados en Inventario o Calidad.',
+      };
+    }
+
+    const subject = `[Mani's Castle · Alerta Diaria] ${expiringBatches.length} lotes FEFO (≤${expiryDays}d) y ${lowStockItems.length} ítems con stock bajo`;
+    const html = this.buildFefoStockAlertHtml(expiringBatches, lowStockItems, expiryDays, lowStockThreshold);
+
+    let emailsSent = 0;
+    let lastStatus: EmailLogStatus = 'MOCKED';
+    for (const recipient of recipients) {
+      const result = await this.deliverRawEmail(cfg, recipient, subject, html);
+      lastStatus = result.status;
+      await this.logRepo.save(
+        this.logRepo.create({
+          module: 'calidad',
+          eventKey: 'daily_fefo_stock_alert',
+          recipient,
+          subject,
+          summaryText: `${expiringBatches.length} lotes FEFO (≤${expiryDays}d) y ${lowStockItems.length} productos con stock ≤ ${lowStockThreshold}`,
+          htmlBody: html,
+          mode: 'immediate',
+          status: result.status,
+          errorMessage: result.errorMessage || null,
+          providerMessageId: result.messageId || null,
+          sentAt: result.status === 'SENT' || result.status === 'MOCKED' ? new Date() : null,
+        }),
+      );
+      if (result.status === 'SENT' || result.status === 'MOCKED') emailsSent++;
+    }
+
+    return {
+      success: true,
+      status: lastStatus,
+      expiringBatchesCount: expiringBatches.length,
+      lowStockCount: lowStockItems.length,
+      emailsSent,
+      message: `Alerta generada: ${expiringBatches.length} lotes FEFO y ${lowStockItems.length} productos con stock bajo (${emailsSent} correo(s) procesados).`,
+    };
+  }
+
+  private buildFefoStockAlertHtml(
+    batches: Array<{ name: string; item: string; qty: number; expiry_date: string; daysLeft: number }>,
+    lowStock: Array<{ item_code: string; warehouse: string; actual_qty: number; stock_uom: string }>,
+    expiryDays: number,
+    lowStockThreshold: number,
+  ) {
+    const batchRows = batches.length
+      ? batches
+          .map(
+            (b) => `
+          <tr>
+            <td style="padding: 8px 10px; border-bottom: 1px solid #f1f5f9; font-family: monospace; font-size: 12px;">${b.name}</td>
+            <td style="padding: 8px 10px; border-bottom: 1px solid #f1f5f9; font-size: 12px;">${b.item}</td>
+            <td style="padding: 8px 10px; border-bottom: 1px solid #f1f5f9; text-align: right; font-size: 12px;">${b.qty}</td>
+            <td style="padding: 8px 10px; border-bottom: 1px solid #f1f5f9; font-size: 12px; color: ${b.daysLeft <= 0 ? '#be123c' : '#b45309'}; font-weight: 700;">
+              ${b.expiry_date} (${b.daysLeft <= 0 ? 'Vencido' : `${b.daysLeft}d`})
+            </td>
+          </tr>`,
+          )
+          .join('')
+      : `<tr><td colspan="4" style="padding: 12px; text-align: center; font-size: 12px; color: #64748b;">Sin lotes próximos a vencer en los próximos ${expiryDays} días.</td></tr>`;
+
+    const stockRows = lowStock.length
+      ? lowStock
+          .map(
+            (s) => `
+          <tr>
+            <td style="padding: 8px 10px; border-bottom: 1px solid #f1f5f9; font-family: monospace; font-size: 12px;">${s.item_code}</td>
+            <td style="padding: 8px 10px; border-bottom: 1px solid #f1f5f9; font-size: 12px; color: #475569;">${s.warehouse}</td>
+            <td style="padding: 8px 10px; border-bottom: 1px solid #f1f5f9; text-align: right; font-size: 12px; font-weight: 700; color: ${s.actual_qty <= 0 ? '#be123c' : '#b45309'};">
+              ${s.actual_qty} ${s.stock_uom}
+            </td>
+          </tr>`,
+          )
+          .join('')
+      : `<tr><td colspan="3" style="padding: 12px; text-align: center; font-size: 12px; color: #64748b;">Todos los productos tienen stock por encima de ${lowStockThreshold}.</td></tr>`;
+
+    return `
+      <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 640px; margin: 0 auto; padding: 20px; background: #f8fafc;">
+        <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 24px;">
+          ${this.logoBase64 ? `<div style="margin-bottom: 14px;"><img src="${this.logoBase64}" alt="Mani's Castle" style="height: 40px;" /></div>` : ''}
+          <div style="display: inline-block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #b45309; background: #fffbeb; border: 1px solid #fde68a; padding: 3px 10px; border-radius: 999px;">
+            Alerta Diaria FEFO y Stock
+          </div>
+          <h2 style="margin: 12px 0 6px; font-size: 18px; color: #0f172a;">Control Diario de Inventario y Vencimientos</h2>
+          <p style="margin: 0 0 18px; font-size: 13px; color: #64748b;">
+            Resumen automático generado por Mani's Castle ERP para prevenir mermas y quiebres de stock.
+          </p>
+
+          <h3 style="margin: 0 0 8px; font-size: 13px; text-transform: uppercase; color: #047857;">1. Lotes próximos a vencer (≤ ${expiryDays} días) — ${batches.length}</h3>
+          <table style="width: 100%; border-collapse: collapse; border: 1px solid #e2e8f0; margin-bottom: 18px;">
+            <thead>
+              <tr style="background: #f8fafc;">
+                <th style="padding: 8px 10px; text-align: left; font-size: 11px; color: #64748b;">Lote</th>
+                <th style="padding: 8px 10px; text-align: left; font-size: 11px; color: #64748b;">Producto</th>
+                <th style="padding: 8px 10px; text-align: right; font-size: 11px; color: #64748b;">Cant.</th>
+                <th style="padding: 8px 10px; text-align: left; font-size: 11px; color: #64748b;">Vencimiento</th>
+              </tr>
+            </thead>
+            <tbody>${batchRows}</tbody>
+          </table>
+
+          <h3 style="margin: 0 0 8px; font-size: 13px; text-transform: uppercase; color: #047857;">2. Stock Bajo (≤ ${lowStockThreshold} uds) — ${lowStock.length}</h3>
+          <table style="width: 100%; border-collapse: collapse; border: 1px solid #e2e8f0;">
+            <thead>
+              <tr style="background: #f8fafc;">
+                <th style="padding: 8px 10px; text-align: left; font-size: 11px; color: #64748b;">Producto</th>
+                <th style="padding: 8px 10px; text-align: left; font-size: 11px; color: #64748b;">Bodega</th>
+                <th style="padding: 8px 10px; text-align: right; font-size: 11px; color: #64748b;">Disponible</th>
+              </tr>
+            </thead>
+            <tbody>${stockRows}</tbody>
+          </table>
+        </div>
+      </div>
+    `;
   }
 
   /**

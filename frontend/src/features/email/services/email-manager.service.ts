@@ -115,4 +115,18 @@ export const emailManagerService = {
     const res = await apiClient.post(`/email/logs/${encodeURIComponent(id)}/retry`);
     return res.data;
   },
+
+  async runFefoStockAlert(params?: {
+    expiryDays?: number;
+    lowStockThreshold?: number;
+  }): Promise<{
+    success: boolean;
+    expiringBatchesCount: number;
+    lowStockCount: number;
+    emailsSent: number;
+    message: string;
+  }> {
+    const res = await apiClient.post('/email/alerts/fefo-stock', params || {});
+    return res.data;
+  },
 };

@@ -17,7 +17,9 @@ import {
   IconChevronRight,
   IconEye,
   IconPlus,
+  IconPrinter,
   IconRefresh,
+  IconReportMoney,
   IconSearch,
   IconShieldCheck,
   IconTrash,
@@ -124,6 +126,36 @@ export default function POSPage() {
 
   const [deleteTarget, setDeleteTarget] = useState<POSInvoice | null>(null);
   const [deleting, setDeleting] = useState(false);
+
+  // Estado para Cierre de Caja Diario POS
+  const [closingOpen, setClosingOpen] = useState(false);
+  const [closingDate, setClosingDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [closingInvoices, setClosingInvoices] = useState<POSInvoice[]>([]);
+  const [loadingClosing, setLoadingClosing] = useState(false);
+
+  const openCashClosing = async () => {
+    setClosingOpen(true);
+    setLoadingClosing(true);
+    try {
+      const res = await ventasManagementService.getPOSInvoices({ limit: 200, page: 1 });
+      setClosingInvoices(res.data || []);
+    } catch {
+      setClosingInvoices(invoices);
+    } finally {
+      setLoadingClosing(false);
+    }
+  };
+
+  const closingSummary = useMemo(() => {
+    const dayRows = closingInvoices.filter((inv) => (inv.posting_date || '').startsWith(closingDate));
+    const confirmed = dayRows.filter((i) => i.docstatus === 1);
+    const drafts = dayRows.filter((i) => i.docstatus === 0);
+    const cancelled = dayRows.filter((i) => i.docstatus === 2);
+    const totalSales = confirmed.reduce((acc, i) => acc + Number(i.grand_total || 0), 0);
+    const totalCancelled = cancelled.reduce((acc, i) => acc + Number(i.grand_total || 0), 0);
+    const avgTicket = confirmed.length > 0 ? totalSales / confirmed.length : 0;
+    return { dayRows, confirmed, drafts, cancelled, totalSales, totalCancelled, avgTicket };
+  }, [closingInvoices, closingDate]);
 
   const loadInvoices = async (page: number = currentPage) => {
     try {
@@ -280,7 +312,16 @@ export default function POSPage() {
           </h1>
         </div>
 
-        <div className='flex flex-wrap items-center gap-2'>
+        <div className='flex flex-wrap items-center gap-2 print:hidden'>
+          <Button
+            type='button'
+            onClick={openCashClosing}
+            variant='outline'
+            size='sm'
+            className='h-9 gap-1.5 whitespace-nowrap border-emerald-300 bg-white px-3 text-xs font-semibold text-emerald-800 hover:bg-emerald-50'
+          >
+            <IconReportMoney className='h-4 w-4' /> Cierre de Caja
+          </Button>
           <Button
             onClick={() => loadInvoices(currentPage)}
             variant='outline'
@@ -701,6 +742,168 @@ export default function POSPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Modal Cierre de Caja Diario POS */}
+      <Dialog open={closingOpen} onOpenChange={setClosingOpen}>
+        <DialogContent className='max-w-2xl'>
+          <DialogHeader>
+            <DialogTitle className='flex items-center gap-2 text-emerald-800'>
+              <IconReportMoney className='h-5 w-5' />
+              Cierre de Caja Diario (POS)
+            </DialogTitle>
+            <DialogDescription>
+              Consolidado de ventas de mostrador por fecha para cuadre de turno y gerencia.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className='space-y-4'>
+            <div className='flex flex-wrap items-end justify-between gap-2 rounded-lg border border-emerald-950/10 bg-slate-50/70 p-3'>
+              <div className='space-y-1'>
+                <Label className='text-xs font-medium'>Fecha de cierre</Label>
+                <Input
+                  type='date'
+                  value={closingDate}
+                  onChange={(e) => setClosingDate(e.target.value)}
+                  className='h-9 w-44 bg-white text-xs'
+                />
+              </div>
+              <Button
+                type='button'
+                size='sm'
+                onClick={() => window.print()}
+                disabled={loadingClosing}
+                className='h-9 gap-1.5 bg-emerald-700 text-xs font-semibold text-white hover:bg-emerald-800'
+              >
+                <IconPrinter className='h-4 w-4' />
+                Imprimir / Guardar PDF
+              </Button>
+            </div>
+
+            {loadingClosing ? (
+              <div className='py-8 text-center text-sm text-muted-foreground'>
+                Calculando cierre de caja...
+              </div>
+            ) : (
+              <>
+                <div className='grid grid-cols-2 gap-2.5 sm:grid-cols-4'>
+                  <div className='rounded-xl border border-emerald-200/80 bg-white px-3.5 py-2.5'>
+                    <p className='text-[10px] font-semibold uppercase tracking-wide text-emerald-700'>
+                      Total Vendido
+                    </p>
+                    <p className='mt-1 text-lg font-bold tabular-nums text-emerald-700'>
+                      ${closingSummary.totalSales.toLocaleString('es-CO')}
+                    </p>
+                  </div>
+                  <div className='rounded-xl border border-emerald-950/10 bg-white px-3.5 py-2.5'>
+                    <p className='text-[10px] font-semibold uppercase tracking-wide text-muted-foreground'>
+                      Tickets Pagados
+                    </p>
+                    <p className='mt-1 text-lg font-bold tabular-nums text-foreground'>
+                      {closingSummary.confirmed.length}
+                    </p>
+                  </div>
+                  <div className='rounded-xl border border-emerald-950/10 bg-white px-3.5 py-2.5'>
+                    <p className='text-[10px] font-semibold uppercase tracking-wide text-muted-foreground'>
+                      Ticket Promedio
+                    </p>
+                    <p className='mt-1 text-lg font-bold tabular-nums text-foreground'>
+                      ${Math.round(closingSummary.avgTicket).toLocaleString('es-CO')}
+                    </p>
+                  </div>
+                  <div className='rounded-xl border border-rose-200/80 bg-white px-3.5 py-2.5'>
+                    <p className='text-[10px] font-semibold uppercase tracking-wide text-rose-700'>
+                      Anulados ({closingSummary.cancelled.length})
+                    </p>
+                    <p className='mt-1 text-lg font-bold tabular-nums text-rose-700'>
+                      ${closingSummary.totalCancelled.toLocaleString('es-CO')}
+                    </p>
+                  </div>
+                </div>
+
+                <div className='max-h-60 overflow-y-auto rounded-lg border border-emerald-950/10'>
+                  <Table>
+                    <TableHeader className='bg-slate-50/80'>
+                      <TableRow>
+                        <TableHead className='text-[11px] font-semibold uppercase'>Ticket</TableHead>
+                        <TableHead className='text-[11px] font-semibold uppercase'>Cliente</TableHead>
+                        <TableHead className='text-[11px] font-semibold uppercase'>Estado</TableHead>
+                        <TableHead className='text-right text-[11px] font-semibold uppercase'>Total</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {closingSummary.dayRows.length === 0 ? (
+                        <TableRow>
+                          <TableCell colSpan={4} className='py-6 text-center text-xs text-muted-foreground'>
+                            No hay tickets POS registrados para la fecha {closingDate}.
+                          </TableCell>
+                        </TableRow>
+                      ) : (
+                        closingSummary.dayRows.map((row) => (
+                          <TableRow key={row.name}>
+                            <TableCell className='font-mono text-xs font-semibold'>{row.name}</TableCell>
+                            <TableCell className='text-xs'>{row.customer_name || row.customer}</TableCell>
+                            <TableCell className='text-xs'>{translateStatus(row.status)}</TableCell>
+                            <TableCell className='text-right font-mono text-xs font-semibold tabular-nums'>
+                              ${Number(row.grand_total || 0).toLocaleString('es-CO')}
+                            </TableCell>
+                          </TableRow>
+                        ))
+                      )}
+                    </TableBody>
+                  </Table>
+                </div>
+              </>
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button type='button' variant='outline' onClick={() => setClosingOpen(false)}>
+              Cerrar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Hoja Corporativa de Impresión para Cierre de Caja */}
+      <div className='hidden print:block'>
+        <div className='border-b-2 border-emerald-800 pb-3'>
+          <div className='flex items-center justify-between'>
+            <div className='flex items-center gap-3'>
+              <img src='/logo-real.png' alt="Mani's Castle" className='h-12 w-auto object-contain' />
+              <div>
+                <h2 className='text-lg font-bold text-emerald-900'>MANI&apos;S CASTLE · CIERRE DE CAJA POS</h2>
+                <p className='text-xs text-slate-600'>Fecha de cierre: {closingDate}</p>
+              </div>
+            </div>
+            <div className='text-right text-xs text-slate-600'>
+              <div>Generado: {new Date().toLocaleString('es-CO')}</div>
+              <div>Responsable: {activeRole?.name || 'Cajero / Admin'}</div>
+            </div>
+          </div>
+        </div>
+        <div className='mt-4 grid grid-cols-4 gap-3 text-xs'>
+          <div className='rounded border p-2.5'>
+            <div className='uppercase text-slate-500'>Total Vendido</div>
+            <div className='mt-1 text-base font-bold'>${closingSummary.totalSales.toLocaleString('es-CO')}</div>
+          </div>
+          <div className='rounded border p-2.5'>
+            <div className='uppercase text-slate-500'>Tickets Confirmados</div>
+            <div className='mt-1 text-base font-bold'>{closingSummary.confirmed.length}</div>
+          </div>
+          <div className='rounded border p-2.5'>
+            <div className='uppercase text-slate-500'>Borradores</div>
+            <div className='mt-1 text-base font-bold'>{closingSummary.drafts.length}</div>
+          </div>
+          <div className='rounded border p-2.5'>
+            <div className='uppercase text-slate-500'>Anulados</div>
+            <div className='mt-1 text-base font-bold'>${closingSummary.totalCancelled.toLocaleString('es-CO')}</div>
+          </div>
+        </div>
+        <div className='mt-10 grid grid-cols-2 gap-12 pt-8 text-center text-xs'>
+          <div className='border-t border-slate-400 pt-2 font-medium'>Firma Cajero / Responsable de Turno</div>
+          <div className='border-t border-slate-400 pt-2 font-medium'>Firma Supervisor / Gerencia</div>
+        </div>
+      </div>
     </div>
   );
 }

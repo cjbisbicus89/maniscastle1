@@ -110,6 +110,7 @@ export default function EmailManagerPage() {
   const [testEmail, setTestEmail] = useState('');
   const [testing, setTesting] = useState(false);
   const [dispatching, setDispatching] = useState(false);
+  const [runningFefoAlert, setRunningFefoAlert] = useState(false);
   const [retryingId, setRetryingId] = useState<string | null>(null);
 
   const [logs, setLogs] = useState<EmailLogItem[]>([]);
@@ -233,6 +234,22 @@ export default function EmailManagerPage() {
     }
   };
 
+  const handleRunFefoAlert = async () => {
+    setRunningFefoAlert(true);
+    try {
+      const res = await emailManagerService.runFefoStockAlert({
+        expiryDays: 30,
+        lowStockThreshold: 10,
+      });
+      toast.success(res.message);
+      await loadLogs();
+    } catch (err: any) {
+      toast.error(err?.message || 'Error al ejecutar la alerta FEFO y Stock');
+    } finally {
+      setRunningFefoAlert(false);
+    }
+  };
+
   const handleDispatchQueue = async () => {
     setDispatching(true);
     try {
@@ -290,6 +307,17 @@ export default function EmailManagerPage() {
           >
             <IconRefresh className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
             Actualizar
+          </Button>
+          <Button
+            type='button'
+            variant='outline'
+            size='sm'
+            onClick={handleRunFefoAlert}
+            disabled={runningFefoAlert}
+            className='h-9 gap-1.5 border-emerald-300 bg-white text-xs text-emerald-800 hover:bg-emerald-50'
+          >
+            <IconFlask className='h-4 w-4' />
+            {runningFefoAlert ? 'Revisando...' : 'Alerta FEFO / Stock'}
           </Button>
           <Button
             type='button'
