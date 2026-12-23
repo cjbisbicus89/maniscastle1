@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
   Registra la tarea programada diaria (8:00 PM) en Windows para respaldar Mani's Castle ERP.
 .DESCRIPTION

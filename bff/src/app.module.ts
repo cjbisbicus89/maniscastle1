@@ -23,6 +23,8 @@ import { AuthPasswordResetEntity } from "./modules/auth/entities/auth-password-r
 import { NotificationReadEntity } from "./modules/notifications/entities/notification-read.entity";
 import { AuditRecordEntity } from "./modules/users/entities/audit-record.entity";
 import { SystemAuditEventEntity } from "./modules/users/entities/system-audit-event.entity";
+import { EmailConfigEntity } from "./modules/email/entities/email-config.entity";
+import { EmailLogEntity } from "./modules/email/entities/email-log.entity";
 
 @Module({
   imports: [
@@ -51,6 +53,8 @@ import { SystemAuditEventEntity } from "./modules/users/entities/system-audit-ev
           NotificationReadEntity,
           AuditRecordEntity,
           SystemAuditEventEntity,
+          EmailConfigEntity,
+          EmailLogEntity,
         ],
         synchronize: true,
         retryAttempts: 10,

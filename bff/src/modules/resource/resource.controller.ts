@@ -2,6 +2,8 @@ import { Controller, Get, Post, Put, Delete, Body, Param, Headers, Query, UseGua
 import { ApiTags, ApiOperation, ApiResponse, ApiParam, ApiBearerAuth } from '@nestjs/swagger';
 import { ResourceService } from './resource.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { EmailService } from '../email/email.service';
+import type { EmailModuleKey } from '../email/entities/email-config.entity';
 
 /**
  * ResourceController - Controller genérico para recursos de ERPNext
@@ -51,7 +53,39 @@ export class ResourceController {
     'uom': 'UOM',
   };
 
-  constructor(private readonly resourceService: ResourceService) {}
+  constructor(
+    private readonly resourceService: ResourceService,
+    private readonly emailService: EmailService,
+  ) {}
+
+  private mapDoctypeToEmailModule(erpDoctype: string): { module: EmailModuleKey; label: string } | null {
+    switch (erpDoctype) {
+      case 'Purchase Order':
+        return { module: 'compras', label: 'Orden de Compra' };
+      case 'Purchase Receipt':
+        return { module: 'compras', label: 'Recepción de Compra' };
+      case 'Quality Inspection':
+        return { module: 'calidad', label: 'Inspección de Calidad' };
+      case 'Batch':
+        return { module: 'calidad', label: 'Lote' };
+      case 'BOM':
+        return { module: 'produccion', label: 'Receta (BOM)' };
+      case 'Work Order':
+        return { module: 'produccion', label: 'Orden de Producción' };
+      case 'Job Card':
+        return { module: 'produccion', label: 'Tarjeta de Operación' };
+      case 'Stock Entry':
+        return { module: 'inventario', label: 'Movimiento de Inventario' };
+      case 'Sales Invoice':
+        return { module: 'ventas', label: 'Factura de Venta' };
+      case 'POS Invoice':
+        return { module: 'ventas', label: 'Ticket POS' };
+      case 'Payment Entry':
+        return { module: 'ventas', label: 'Pago Registrado' };
+      default:
+        return null;
+    }
+  }
 
   private getDoctype(routeName: string): string {
     return this.doctypeMap[routeName] || routeName;
@@ -82,7 +116,23 @@ export class ResourceController {
   @ApiParam({ name: 'doctype', description: 'Nombre del doctype (ej: purchase-order)' })
   @ApiResponse({ status: 201, description: 'Documento creado' })
   async create(@Param('doctype') doctype: string, @Body() data: any) {
-    return await this.resourceService.create(this.getDoctype(doctype), data);
+    const erpDoctype = this.getDoctype(doctype);
+    const created = await this.resourceService.create(erpDoctype, data);
+    const mapped = this.mapDoctypeToEmailModule(erpDoctype);
+    if (mapped) {
+      const refId = created?.data?.name || created?.name || '';
+      const extra = data?.supplier_name || data?.supplier || data?.customer_name || data?.customer || data?.item_name || data?.item || '';
+      this.emailService
+        .notifyModuleEvent({
+          module: mapped.module,
+          eventKey: `${doctype}.created`,
+          title: `Nuevo registro: ${mapped.label}`,
+          summary: `Se creó ${mapped.label}${refId ? ` ${refId}` : ''}${extra ? ` (${extra})` : ''}.`,
+          referenceId: refId || undefined,
+        })
+        .catch(() => {});
+    }
+    return created;
   }
 
   @Put(':doctype/:id')
@@ -100,7 +150,21 @@ export class ResourceController {
   @ApiParam({ name: 'id', description: 'ID del documento' })
   @ApiResponse({ status: 200, description: 'Documento enviado a aprobación' })
   async submit(@Param('doctype') doctype: string, @Param('id') id: string) {
-    return await this.resourceService.submit(this.getDoctype(doctype), id);
+    const erpDoctype = this.getDoctype(doctype);
+    const res = await this.resourceService.submit(erpDoctype, id);
+    const mapped = this.mapDoctypeToEmailModule(erpDoctype);
+    if (mapped) {
+      this.emailService
+        .notifyModuleEvent({
+          module: mapped.module,
+          eventKey: `${doctype}.submitted`,
+          title: `${mapped.label} confirmada`,
+          summary: `El documento ${id} (${mapped.label}) fue confirmado en ERPNext.`,
+          referenceId: id,
+        })
+        .catch(() => {});
+    }
+    return res;
   }
 
   @Put(':doctype/:id/cancel')
@@ -113,7 +177,19 @@ export class ResourceController {
     @Param('id') id: string,
     @Body() body?: { reason?: string },
   ) {
-    return await this.resourceService.cancel(this.getDoctype(doctype), id, body?.reason);
+    const erpDoctype = this.getDoctype(doctype);
+    const res = await this.resourceService.cancel(erpDoctype, id, body?.reason);
+    const mapped = this.mapDoctypeToEmailModule(erpDoctype);
+    this.emailService
+      .notifyModuleEvent({
+        module: 'auditoria',
+        eventKey: `${doctype}.cancelled`,
+        title: `Documento anulado: ${mapped?.label || erpDoctype}`,
+        summary: `Se anuló el documento ${id}${body?.reason ? ` · Motivo: ${body.reason}` : ''}.`,
+        referenceId: id,
+      })
+      .catch(() => {});
+    return res;
   }
 
   @Delete(':doctype/:id')

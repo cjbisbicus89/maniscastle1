@@ -1,45 +1,92 @@
-import { Controller, Post, Body, HttpCode, HttpStatus, Logger } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiBody } from '@nestjs/swagger';
+import {
+  Controller,
+  Get,
+  Put,
+  Post,
+  Body,
+  Param,
+  Query,
+  HttpCode,
+  HttpStatus,
+  UseGuards,
+} from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { EmailService } from './email.service';
+import { EmailModulesConfig } from './entities/email-config.entity';
 
 @ApiTags('Email')
+@ApiBearerAuth()
+@UseGuards(JwtAuthGuard)
 @Controller('email')
 export class EmailController {
-  private readonly logger = new Logger(EmailController.name);
-
   constructor(private readonly emailService: EmailService) {}
 
-  @Post('test-notification')
-  @ApiOperation({ summary: 'Send a test order notification email' })
-  @ApiBody({
-    schema: {
-      type: 'object',
-      properties: {
-        to: { type: 'string', example: 'test@example.com' },
-        customerName: { type: 'string', example: 'Cliente de Prueba' },
-        orderId: { type: 'string', example: 'ORD-2026-0001' },
-        status: { type: 'string', example: 'Despachado' },
-      },
+  @Get('config')
+  @ApiOperation({ summary: 'Obtener configuración del Gestor de Correos (contraseña enmascarada)' })
+  async getConfig() {
+    const data = await this.emailService.getPublicConfig();
+    return { success: true, data };
+  }
+
+  @Put('config')
+  @ApiOperation({ summary: 'Actualizar configuración Gmail/SMTP e interruptores por módulo' })
+  async updateConfig(
+    @Body()
+    body: {
+      enabled?: boolean;
+      provider?: 'gmail' | 'smtp' | 'resend';
+      smtpHost?: string;
+      smtpPort?: number;
+      smtpSecure?: boolean;
+      smtpUser?: string;
+      smtpPass?: string;
+      fromName?: string;
+      fromEmail?: string;
+      digestIntervalMinutes?: number;
+      modules?: Partial<EmailModulesConfig>;
     },
-  })
-  @ApiResponse({ status: 200, description: 'Email sent successfully or mocked if no API key is provided' })
-  @HttpCode(HttpStatus.OK)
-  async sendTestNotification(
-    @Body() body: { to: string; customerName?: string; orderId?: string; status?: string },
   ) {
-    this.logger.log(`Received test email request for ${body.to}`);
-    
-    return this.emailService.sendOrderNotification(body.to, {
-      orderId: body.orderId || 'ORD-2026-9999',
-      customerName: body.customerName || 'Cliente VIP',
-      status: body.status || 'En Proceso',
-      itemsCount: body['items']?.length || 5,
-      totalAmount: body['totalAmount'] || 250000,
-      items: body['items'] || [
-        { item_code: 'MP-001', item_name: 'Nueces de la India', qty: 2, uom: 'kg' },
-        { item_code: 'MP-005', item_name: 'Almendras Tostadas', qty: 1, uom: 'kg' }
-      ],
-      shippingAddress: body['shippingAddress'] || 'Calle 123 #45-67, Medellín, Colombia',
+    const data = await this.emailService.updateConfig(body);
+    return { success: true, data };
+  }
+
+  @Get('logs')
+  @ApiOperation({ summary: 'Listar bandeja de salida e historial de correos' })
+  async getLogs(
+    @Query('module') module?: string,
+    @Query('status') status?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    const result = await this.emailService.getLogs({
+      module,
+      status,
+      page: page ? Number(page) : 1,
+      limit: limit ? Number(limit) : 20,
     });
+    return { success: true, ...result };
+  }
+
+  @Post('test')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Enviar correo de prueba para validar conexión Gmail/SMTP' })
+  async sendTest(@Body() body: { to?: string }) {
+    return this.emailService.sendTestEmail(body?.to || '');
+  }
+
+  @Post('dispatch-queue')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Consolidar y enviar ahora mismo los correos agrupados en cola' })
+  async dispatchQueue() {
+    const data = await this.emailService.dispatchQueuedDigests();
+    return { success: true, data };
+  }
+
+  @Post('logs/:id/retry')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Reintentar envío de un correo fallido' })
+  async retryLog(@Param('id') id: string) {
+    return this.emailService.retryLog(id);
   }
 }

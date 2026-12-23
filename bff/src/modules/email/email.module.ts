@@ -1,8 +1,13 @@
-import { Module } from '@nestjs/common';
+import { Global, Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
 import { EmailService } from './email.service';
 import { EmailController } from './email.controller';
+import { EmailConfigEntity } from './entities/email-config.entity';
+import { EmailLogEntity } from './entities/email-log.entity';
 
+@Global()
 @Module({
+  imports: [TypeOrmModule.forFeature([EmailConfigEntity, EmailLogEntity])],
   controllers: [EmailController],
   providers: [EmailService],
   exports: [EmailService],
