@@ -8,7 +8,7 @@ import { FilterToggleButton } from '@/components/ui/filter-toggle-button';
 import { MovementHistoryTable } from '@/features/inventario/components/MovementHistoryTable';
 import inventoryManagementService from '@/features/inventario/services/inventory-management.service';
 import { realtimeStockService } from '@/features/inventario/services/realtime-stock.service';
-import { IconDownload, IconRefresh, IconSearch, IconX } from '@tabler/icons-react';
+import { IconDownload, IconPrinter, IconRefresh, IconSearch, IconX } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { useQueryClient } from '@tanstack/react-query';
 
@@ -125,7 +125,17 @@ export default function HistorialMovimientosPage() {
       scrollable={true}
       pageTitle='Historial de Movimientos'
       pageHeaderAction={
-        <div className='flex flex-wrap items-center gap-2'>
+        <div className='flex flex-wrap items-center gap-2 print:hidden'>
+          <Button
+            type='button'
+            variant='outline'
+            size='sm'
+            onClick={() => window.print()}
+            className='h-9 gap-1.5 border-emerald-700/30 bg-white text-xs font-semibold text-emerald-800 hover:bg-emerald-50'
+          >
+            <IconPrinter className='h-4 w-4' />
+            Exportar PDF
+          </Button>
           <Button
             type='button'
             variant='outline'
@@ -151,12 +161,30 @@ export default function HistorialMovimientosPage() {
         </div>
       }
     >
+      <div className='mb-4 hidden items-center justify-between border-b-2 border-emerald-800 pb-3 print:flex'>
+        <div className='flex items-center gap-3'>
+          <img src='/images/logo-real.png' alt="Mani's Castle" className='h-11 w-auto object-contain' />
+          <div>
+            <p className='text-base font-bold text-emerald-900'>Mani&apos;s Castle S.A.S.</p>
+            <p className='text-xs font-semibold uppercase tracking-wide text-slate-600'>
+              Acta Oficial de Trazabilidad y Auditoría de Movimientos (Kardex)
+            </p>
+          </div>
+        </div>
+        <div className='text-right text-xs text-slate-600'>
+          <p className='font-semibold text-slate-900'>
+            Periodo: {filters.date_from || 'Inicio'} — {filters.date_to || 'Actual'}
+          </p>
+          <p>Emitido: {new Date().toLocaleString('es-CO')}</p>
+        </div>
+      </div>
+
       <form
         onSubmit={(e) => {
           e.preventDefault();
           handleRefresh(true);
         }}
-        className='mb-4 flex flex-col gap-2.5 rounded-xl border border-emerald-950/10 bg-white p-3 shadow-xs dark:bg-card'
+        className='mb-4 flex flex-col gap-2.5 rounded-xl border border-emerald-950/10 bg-white p-3 shadow-xs dark:bg-card print:hidden'
       >
         <div className='flex flex-wrap items-center justify-between gap-2'>
           <div className='flex w-full items-center gap-2 sm:w-auto sm:flex-1'>
@@ -313,6 +341,21 @@ export default function HistorialMovimientosPage() {
           limit: 200,
         }}
       />
+
+      <div className='mt-10 hidden grid-cols-3 gap-8 pt-6 text-center text-xs text-slate-700 print:grid'>
+        <div className='border-t border-slate-400 pt-2'>
+          <p className='font-semibold'>Responsable de Bodega</p>
+          <p className='text-[11px] text-slate-500'>Registro de movimientos</p>
+        </div>
+        <div className='border-t border-slate-400 pt-2'>
+          <p className='font-semibold'>Calidad / Auditoría Interna</p>
+          <p className='text-[11px] text-slate-500'>Verificación de trazabilidad</p>
+        </div>
+        <div className='border-t border-slate-400 pt-2'>
+          <p className='font-semibold'>Vo. Bo. Gerencia</p>
+          <p className='text-[11px] text-slate-500'>Mani&apos;s Castle S.A.S.</p>
+        </div>
+      </div>
     </PageContainer>
   );
 }

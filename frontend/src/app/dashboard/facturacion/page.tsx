@@ -26,6 +26,7 @@ import {
   IconEye,
   IconFileInvoice,
   IconPlus,
+  IconPrinter,
   IconRefresh,
   IconSearch,
   IconWallet,
@@ -291,7 +292,17 @@ export default function FacturacionCentroPage() {
       scrollable={true}
       pageTitle='Centro de Facturación y Cartera'
       pageHeaderAction={
-        <div className='flex flex-wrap items-center gap-2'>
+        <div className='flex flex-wrap items-center gap-2 print:hidden'>
+          <Button
+            variant='outline'
+            size='sm'
+            onClick={() => window.print()}
+            disabled={loading || filteredRows.length === 0}
+            className='h-9 gap-1.5 border-emerald-700/30 bg-white text-xs font-semibold text-emerald-800 hover:bg-emerald-50'
+          >
+            <IconPrinter className='h-4 w-4' />
+            Exportar PDF
+          </Button>
           <Button
             variant='outline'
             size='sm'
@@ -335,6 +346,24 @@ export default function FacturacionCentroPage() {
       }
     >
       <div className='space-y-5'>
+        <div className='hidden items-center justify-between border-b-2 border-emerald-800 pb-3 print:flex'>
+          <div className='flex items-center gap-3'>
+            <img src='/images/logo-real.png' alt="Mani's Castle" className='h-11 w-auto object-contain' />
+            <div>
+              <p className='text-base font-bold text-emerald-900'>Mani&apos;s Castle S.A.S.</p>
+              <p className='text-xs font-semibold uppercase tracking-wide text-slate-600'>
+                Libro Consolidado de Facturación y Cartera
+              </p>
+            </div>
+          </div>
+          <div className='text-right text-xs text-slate-600'>
+            <p className='font-semibold text-slate-900'>
+              Periodo: {dateFrom || 'Inicio'} — {dateTo || 'Actual'}
+            </p>
+            <p>Emitido: {new Date().toLocaleString('es-CO')}</p>
+          </div>
+        </div>
+
         {/* KPIs Financieros compactos */}
         <div className='grid grid-cols-2 gap-3 lg:grid-cols-4'>
           <div className='flex min-h-[76px] flex-col justify-center rounded-xl border border-emerald-950/10 bg-white px-4 py-3 shadow-xs dark:bg-card'>
@@ -385,7 +414,7 @@ export default function FacturacionCentroPage() {
                 e.preventDefault();
                 loadBillingData();
               }}
-              className='flex flex-col gap-2.5'
+              className='flex flex-col gap-2.5 print:hidden'
             >
               <div className='flex flex-wrap items-center justify-between gap-2'>
                 <div className='flex w-full items-center gap-2 sm:w-auto sm:flex-1'>
@@ -584,6 +613,20 @@ export default function FacturacionCentroPage() {
             )}
           </CardContent>
         </Card>
+        <div className='mt-8 hidden grid-cols-3 gap-8 pt-6 text-center text-xs text-slate-700 print:grid'>
+          <div className='border-t border-slate-400 pt-2'>
+            <p className='font-semibold'>Facturación y Cartera</p>
+            <p className='text-[11px] text-slate-500'>Elaboración de soporte</p>
+          </div>
+          <div className='border-t border-slate-400 pt-2'>
+            <p className='font-semibold'>Contabilidad</p>
+            <p className='text-[11px] text-slate-500'>Revisión y conciliación</p>
+          </div>
+          <div className='border-t border-slate-400 pt-2'>
+            <p className='font-semibold'>Vo. Bo. Gerencia</p>
+            <p className='text-[11px] text-slate-500'>Mani&apos;s Castle S.A.S.</p>
+          </div>
+        </div>
       </div>
     </PageContainer>
   );

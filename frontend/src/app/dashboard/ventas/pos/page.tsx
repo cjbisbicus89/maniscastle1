@@ -137,8 +137,14 @@ export default function POSPage() {
     setClosingOpen(true);
     setLoadingClosing(true);
     try {
-      const res = await ventasManagementService.getPOSInvoices({ limit: 200, page: 1 });
-      setClosingInvoices(res.data || []);
+      const res = await ventasManagementService.getPOSInvoices({ page_size: 200, page: 1 });
+      const raw = res?.data as unknown;
+      const list = Array.isArray(raw)
+        ? (raw as POSInvoice[])
+        : Array.isArray((raw as { data?: POSInvoice[] })?.data)
+          ? ((raw as { data: POSInvoice[] }).data)
+          : [];
+      setClosingInvoices(list);
     } catch {
       setClosingInvoices(invoices);
     } finally {
