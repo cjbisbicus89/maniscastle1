@@ -271,7 +271,7 @@ export default function PedidosModuloPortal() {
                 <IconTruckDelivery className='h-5 w-5' />
               </span>
               <div className='min-w-0'>
-                <h1 className='truncate text-base font-bold text-foreground sm:text-lg'>
+                <h1 className='text-base leading-tight font-bold text-foreground sm:text-lg'>
                   {activeModuleLabel}
                 </h1>
                 <p className='text-xs text-muted-foreground'>

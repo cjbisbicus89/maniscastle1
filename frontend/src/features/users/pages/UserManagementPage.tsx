@@ -140,7 +140,7 @@ export const UserManagementPage: React.FC = () => {
           <span className='flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70'>
             <ShieldCheck className='h-4 w-4' />
           </span>
-          <h1 className='truncate text-lg font-bold tracking-tight text-foreground sm:text-xl'>
+          <h1 className='text-base leading-tight font-bold tracking-tight text-foreground sm:text-lg lg:text-xl'>
             {activeTab === 'audit'
               ? viewParam === 'records'
                 ? 'Control Dual y Aprobaciones'

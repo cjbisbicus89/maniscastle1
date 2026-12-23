@@ -1316,7 +1316,7 @@ export function DynamicRbacMenuManager() {
           <span className='flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70'>
             <IconShield className='h-4 w-4' />
           </span>
-          <h1 className='truncate text-lg font-bold tracking-tight text-foreground sm:text-xl'>
+          <h1 className='text-base leading-tight font-bold tracking-tight text-foreground sm:text-lg lg:text-xl'>
             Menú Dinámico, Roles y Permisos (Vista en Árbol)
           </h1>
         </div>
@@ -1538,7 +1538,7 @@ export function DynamicRbacMenuManager() {
                       </button>
                     </div>
                   )}
-                  <div className='min-w-[620px]'>
+                  <div className='border-b border-emerald-950/5 bg-slate-50/90 px-3 py-1.5 text-[11px] font-medium text-slate-600 md:hidden'>Desliza horizontalmente para ver todas las columnas de permisos →</div><div className='min-w-[620px]'>
                     {/* Encabezado de matriz estilo enterprise */}
                     <div className='grid grid-cols-[minmax(260px,1fr)_92px_68px_64px_64px_68px] items-center border-b-2 border-border bg-slate-50/95 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:bg-muted/80 dark:text-muted-foreground'>
                       <div className='flex items-center gap-2 px-4 py-2.5'>
@@ -1723,8 +1723,8 @@ export function DynamicRbacMenuManager() {
               </div>
             </CardHeader>
             <CardContent>
-              <div className='overflow-x-auto rounded-xl border border-border/70 bg-background shadow-2xs'>
-                <div className='min-w-[540px]'>
+              <div className='overflow-x-auto rounded-xl border border-border/70 bg-background shadow-2xs [touch-action:pan-x_pan-y] [-webkit-overflow-scrolling:touch]'>
+                <div className='border-b border-emerald-950/5 bg-slate-50/90 px-3 py-1.5 text-[11px] font-medium text-slate-600 md:hidden'>Desliza horizontalmente para ver las acciones del menú →</div><div className='min-w-[540px]'>
                   {/* Encabezado sticky estilo enterprise */}
                   <div className='sticky top-0 z-10 grid grid-cols-[minmax(0,1fr)_64px_64px_156px] items-center border-b border-border bg-slate-100/95 text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:bg-slate-800/95 dark:text-slate-300'>
                     <div className='px-4 py-2.5'>Módulo / Submenú</div>

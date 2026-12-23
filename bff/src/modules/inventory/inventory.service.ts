@@ -264,26 +264,43 @@ export class InventoryService {
         entry.workflow_state = entry.docstatus === 0 ? 'Alistado' : 'Despachado';
       }
 
-      if (entry.items) {
-        // Enriquecer ítems con datos del maestro
-        const enrichedItems = await Promise.all(entry.items.map(async (item: any) => {
+      if (entry.items && entry.items.length > 0) {
+        // Enriquecer ítems en bloque (1 sola consulta a ERPNext en vez de N+1)
+        const uniqueCodes = Array.from(
+          new Set(entry.items.map((it: any) => it.item_code).filter(Boolean))
+        ) as string[];
+        const itemMap = new Map<string, any>();
+        if (uniqueCodes.length > 0) {
           try {
-            const itemRes = await this.erpNextClient.getResource('Item', item.item_code, {
-              fields: JSON.stringify(['item_group', 'stock_uom', 'item_name'])
-            }, erpSid);
-            const itemMaster = itemRes.data || itemRes;
-            return {
-              ...item,
-              item_group: itemMaster.item_group,
-              uom: itemMaster.stock_uom,
-              presentation: 1, // Fallback si no hay custom field
-              item_type: 'R'  // Fallback si no hay custom field
-            };
-          } catch (e) {
-            return item;
+            const bulkRes = await this.erpNextClient.getResource(
+              'Item',
+              undefined,
+              {
+                fields: JSON.stringify(['name', 'item_group', 'stock_uom', 'item_name']),
+                filters: JSON.stringify([['name', 'in', uniqueCodes]]),
+                limit_page_length: uniqueCodes.length,
+              },
+              erpSid
+            );
+            const bulkItems = Array.isArray(bulkRes) ? bulkRes : (bulkRes?.data || []);
+            for (const doc of bulkItems) {
+              if (doc?.name) itemMap.set(doc.name, doc);
+            }
+          } catch {
+            // Fallback silencioso si falla enriquecimiento en bloque
           }
-        }));
-        entry.items = enrichedItems;
+        }
+        entry.items = entry.items.map((item: any) => {
+          const itemMaster = itemMap.get(item.item_code);
+          if (!itemMaster) return item;
+          return {
+            ...item,
+            item_group: itemMaster.item_group,
+            uom: itemMaster.stock_uom,
+            presentation: 1,
+            item_type: 'R',
+          };
+        });
       }
     }
     
@@ -1060,49 +1077,125 @@ export class InventoryService {
     const result = await this.erpNextClient.getResource('Stock Ledger Entry', undefined, params, erpSid);
     const rawData = Array.isArray(result) ? result : (result?.data || []);
 
-    // Pre-fetch expiry_date de lotes únicos presentes en los SLE
+    // Pre-fetch en bloque de lotes únicos + vouchers agrupados por tipo (elimina N+1)
     const uniqueBatchNos: string[] = [
       ...new Set(rawData.filter((e: any) => e.batch_no).map((e: any) => e.batch_no as string)),
     ] as string[];
     const batchExpiryMap = new Map<string, string | null>();
-    await Promise.all(
-      uniqueBatchNos.map(async (batchNo) => {
-        try {
-          const batchRes = await this.erpNextClient.getResource('Batch', batchNo, undefined, erpSid);
-          const batchDoc = batchRes?.data || batchRes;
-          batchExpiryMap.set(batchNo, batchDoc.expiry_date || null);
-        } catch {
-          batchExpiryMap.set(batchNo, null);
-        }
-      })
-    );
 
-    // Enriquecer con descripción del voucher padre (JOIN)
-    const voucherCache = new Map<string, any>();
-    const enriched = await Promise.all(
-      rawData.map(async (entry: any) => {
-        const cacheKey = `${entry.voucher_type}:${entry.voucher_no}`;
-        let voucherDetail: any;
-        if (voucherCache.has(cacheKey)) {
-          voucherDetail = voucherCache.get(cacheKey);
-        } else {
-          voucherDetail = await this.getVoucherDescription(entry.voucher_type, entry.voucher_no, erpSid);
-          voucherCache.set(cacheKey, voucherDetail);
+    const vouchersByType = new Map<string, Set<string>>();
+    for (const entry of rawData) {
+      if (entry.voucher_type && entry.voucher_no) {
+        if (!vouchersByType.has(entry.voucher_type)) {
+          vouchersByType.set(entry.voucher_type, new Set<string>());
         }
+        vouchersByType.get(entry.voucher_type)!.add(entry.voucher_no);
+      }
+    }
 
-        const isEntry = entry.actual_qty > 0;
-        return {
-          ...entry,
-          movement_type: isEntry ? 'ENTRADA' : 'SALIDA',
-          qty_display: Math.abs(entry.actual_qty),
-          rate_used: isEntry ? entry.incoming_rate : entry.outgoing_rate,
-          value_impact: entry.stock_value_difference,
-          description: voucherDetail.description,
-          voucher_metadata: voucherDetail.metadata,
-          batch_expiry_date: entry.batch_no ? (batchExpiryMap.get(entry.batch_no) ?? null) : null,
-        };
-      })
-    );
+    const voucherFieldsByType: Record<string, string[]> = {
+      'Stock Entry': ['name', 'remarks', 'stock_entry_type', 'purpose'],
+      'Purchase Receipt': ['name', 'remarks', 'supplier', 'supplier_name'],
+      'Delivery Note': ['name', 'remarks', 'customer', 'customer_name'],
+      'Sales Invoice': ['name', 'remarks', 'customer', 'customer_name'],
+      'POS Invoice': ['name', 'remarks', 'customer', 'customer_name'],
+    };
+
+    const voucherCache = new Map<string, { description: string; metadata: any }>();
+
+    const bulkTasks: Promise<void>[] = [];
+
+    if (uniqueBatchNos.length > 0) {
+      bulkTasks.push(
+        this.erpNextClient
+          .getResource(
+            'Batch',
+            undefined,
+            {
+              fields: JSON.stringify(['name', 'expiry_date']),
+              filters: JSON.stringify([['name', 'in', uniqueBatchNos]]),
+              limit_page_length: uniqueBatchNos.length,
+            },
+            erpSid
+          )
+          .then((res: any) => {
+            const list = Array.isArray(res) ? res : (res?.data || []);
+            for (const b of list) {
+              if (b?.name) batchExpiryMap.set(b.name, b.expiry_date || null);
+            }
+          })
+          .catch(() => {})
+      );
+    }
+
+    for (const [vType, idSet] of vouchersByType.entries()) {
+      const ids = Array.from(idSet);
+      const fields = voucherFieldsByType[vType];
+      if (!fields || ids.length === 0) continue;
+
+      bulkTasks.push(
+        this.erpNextClient
+          .getResource(
+            vType,
+            undefined,
+            {
+              fields: JSON.stringify(fields),
+              filters: JSON.stringify([['name', 'in', ids]]),
+              limit_page_length: ids.length,
+            },
+            erpSid
+          )
+          .then((res: any) => {
+            const list = Array.isArray(res) ? res : (res?.data || []);
+            for (const v of list) {
+              if (!v?.name) continue;
+              const cacheKey = `${vType}:${v.name}`;
+              if (vType === 'Stock Entry') {
+                voucherCache.set(cacheKey, {
+                  description: v.remarks || `${v.stock_entry_type || 'Stock Entry'}`,
+                  metadata: {
+                    stock_entry_type: v.stock_entry_type,
+                    purpose: v.purpose,
+                  },
+                });
+              } else if (vType === 'Purchase Receipt') {
+                voucherCache.set(cacheKey, {
+                  description: v.remarks || `Recepción de ${v.supplier_name || v.supplier || 'proveedor'}`,
+                  metadata: { supplier: v.supplier, supplier_name: v.supplier_name },
+                });
+              } else {
+                voucherCache.set(cacheKey, {
+                  description: v.remarks || `Venta a ${v.customer_name || v.customer || 'cliente'}`,
+                  metadata: { customer: v.customer, customer_name: v.customer_name },
+                });
+              }
+            }
+          })
+          .catch(() => {})
+      );
+    }
+
+    await Promise.all(bulkTasks);
+
+    const enriched = rawData.map((entry: any) => {
+      const cacheKey = `${entry.voucher_type}:${entry.voucher_no}`;
+      const voucherDetail = voucherCache.get(cacheKey) || {
+        description: `${entry.voucher_type || ''} ${entry.voucher_no || ''}`.trim(),
+        metadata: {},
+      };
+
+      const isEntry = entry.actual_qty > 0;
+      return {
+        ...entry,
+        movement_type: isEntry ? 'ENTRADA' : 'SALIDA',
+        qty_display: Math.abs(entry.actual_qty),
+        rate_used: isEntry ? entry.incoming_rate : entry.outgoing_rate,
+        value_impact: entry.stock_value_difference,
+        description: voucherDetail.description,
+        voucher_metadata: voucherDetail.metadata,
+        batch_expiry_date: entry.batch_no ? (batchExpiryMap.get(entry.batch_no) ?? null) : null,
+      };
+    });
 
     // Agrupar transferencias (mismo voucher_no con qty +/-)
     const grouped = this.groupTransfers(enriched);

@@ -197,8 +197,8 @@ export default function FacturaDetallePage({ params }: { params: Promise<{ id: s
 
           <div>
             <h3 className="mb-3 text-sm font-semibold">Ítems</h3>
-            <div className="overflow-x-auto rounded-lg border border-emerald-950/10">
-              <table className="w-full text-sm">
+            <div className="overflow-x-auto [touch-action:pan-x_pan-y] [-webkit-overflow-scrolling:touch] rounded-lg border border-emerald-950/10">
+              <div className='mb-1 text-[11px] font-medium text-slate-500 sm:hidden print:hidden'>Desliza horizontalmente para ver el detalle completo →</div><table className="w-full text-sm">
                 <thead className="bg-muted/35 text-[11px] font-semibold uppercase text-muted-foreground">
                   <tr className="border-b">
                     <th className="p-3 text-left">Código</th>

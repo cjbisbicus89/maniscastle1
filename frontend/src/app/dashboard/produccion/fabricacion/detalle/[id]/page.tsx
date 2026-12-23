@@ -254,8 +254,8 @@ export default function DetalleFabricacionPage() {
             </CardHeader>
             <Separator />
             <CardContent className='p-0'>
-              <div className='overflow-x-auto'>
-                <table className='w-full text-sm'>
+              <div className='overflow-x-auto [touch-action:pan-x_pan-y] [-webkit-overflow-scrolling:touch]'>
+                <div className='mb-1 text-[11px] font-medium text-slate-500 sm:hidden print:hidden'>Desliza horizontalmente para ver el detalle completo →</div><table className='w-full text-sm'>
                   <thead>
                     <tr className='border-b bg-muted/35 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground'>
                       <th className='w-10 px-3 py-2.5 text-center'>#</th>

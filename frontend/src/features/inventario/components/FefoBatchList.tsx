@@ -80,8 +80,12 @@ export function FefoBatchList({ item_code, warehouse }: Props) {
   }
 
   return (
-    <div className='rounded-md border overflow-x-auto'>
-      <table className='w-full text-sm'>
+    <div className='overflow-hidden rounded-xl border border-emerald-950/10 bg-white shadow-xs dark:bg-card'>
+      <div className='border-b border-emerald-950/5 bg-slate-50/90 px-3 py-1.5 text-[11px] font-medium text-slate-600 sm:hidden'>
+        Desliza horizontalmente para ver todas las columnas →
+      </div>
+      <div className='overflow-x-auto [touch-action:pan-x_pan-y] [-webkit-overflow-scrolling:touch]'>
+        <table className='w-full text-sm'>
         <thead className='bg-muted/50'>
           <tr>
             <th className='p-3 text-left font-medium'>Orden FEFO</th>
@@ -132,6 +136,7 @@ export function FefoBatchList({ item_code, warehouse }: Props) {
           </tr>
         </tfoot>
       </table>
+    </div>
     </div>
   );
 }
