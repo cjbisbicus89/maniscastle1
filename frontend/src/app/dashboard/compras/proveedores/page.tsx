@@ -8,6 +8,7 @@ import { downloadCsv } from '@/lib/export-csv';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { FilterToggleButton } from '@/components/ui/filter-toggle-button';
+import { TablePagination } from '@/components/ui/table-pagination';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
@@ -194,6 +195,18 @@ export default function ProveedoresPage() {
         .some((v) => normalizeSearchText(v).includes(q));
     });
   }, [suppliers, search, groupFilter]);
+
+  const PAGE_SIZE = 15;
+  const [currentPage, setCurrentPage] = useState(1);
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, groupFilter, suppliers.length]);
+  const totalPages = Math.max(1, Math.ceil(filteredSuppliers.length / PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedSuppliers = useMemo(
+    () => filteredSuppliers.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE),
+    [filteredSuppliers, safePage]
+  );
 
   const resetForm = () => {
     setEditingSupplierId(null);
@@ -720,7 +733,7 @@ export default function ProveedoresPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filteredSuppliers.map((sup) => {
+                  {paginatedSuppliers.map((sup) => {
                     const typeLabel =
                       sup.supplier_type === 'Individual'
                         ? 'Persona Natural'
@@ -792,6 +805,19 @@ export default function ProveedoresPage() {
                 </TableBody>
               </Table>
             </div>
+          )}
+          {!loading && filteredSuppliers.length > 0 && (
+            <TablePagination
+              className='mt-3'
+              page={safePage}
+              totalPages={totalPages}
+              totalItems={filteredSuppliers.length}
+              pageSize={PAGE_SIZE}
+              currentCount={paginatedSuppliers.length}
+              onPageChange={setCurrentPage}
+              loading={loading}
+              itemLabel='proveedores'
+            />
           )}
         </CardContent>
       </Card>

@@ -29,6 +29,25 @@ export interface ApiError {
   lockedUntil?: string;
 }
 
+// 🔹 Resolución dinámica de URL del BFF (soporta localhost y red Wi-Fi privada LAN)
+export const resolveApiBaseUrl = (): string => {
+  const configured = appConfig.api.baseUrl;
+  if (typeof window !== 'undefined') {
+    const host = window.location.hostname;
+    const isLanHost =
+      host !== 'localhost' &&
+      host !== '127.0.0.1' &&
+      /^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[0-1])\.)/.test(host);
+    if (
+      isLanHost &&
+      (!configured || configured.includes('localhost') || configured.includes('127.0.0.1'))
+    ) {
+      return `${window.location.protocol}//${host}:3000`;
+    }
+  }
+  return configured;
+};
+
 // 🔹 Configuración del cliente Axios
 const createApiClient = (): AxiosInstance => {
   const client = axios.create({
@@ -39,10 +58,11 @@ const createApiClient = (): AxiosInstance => {
     },
   });
 
-  // 🔹 Request Interceptor - Agregar token de autenticación
+  // 🔹 Request Interceptor - Agregar token de autenticación y resolver host LAN
   client.interceptors.request.use(
     (config: InternalAxiosRequestConfig) => {
       if (typeof window !== 'undefined') {
+        config.baseURL = resolveApiBaseUrl();
         const token = localStorage.getItem('auth_access_token');
         if (token) {
           config.headers.Authorization = `Bearer ${token}`;

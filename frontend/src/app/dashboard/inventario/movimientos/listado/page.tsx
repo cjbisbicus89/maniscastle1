@@ -259,14 +259,14 @@ export default function MovimientosListadoPage() {
   const totalPages = Math.ceil(total / pageSize);
 
   return (
-    <div className='w-full min-w-0 max-w-full space-y-4 overflow-x-hidden p-4 md:p-6'>
+    <div className='w-full min-w-0 max-w-full space-y-4 overflow-x-clip p-4 md:p-6'>
       {/* Cabecera ejecutiva blanca */}
-      <div className='flex flex-col justify-between gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3.5 shadow-xs dark:bg-card sm:flex-row sm:items-center'>
+      <div className='flex flex-col justify-between gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3.5 shadow-xs dark:bg-card lg:flex-row lg:items-center'>
         <div className='flex min-w-0 items-center gap-2.5'>
           <span className='flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70'>
             <IconTruckDelivery className='h-4 w-4' />
           </span>
-          <h1 className='truncate text-lg font-bold tracking-tight text-foreground sm:text-xl'>
+          <h1 className='text-base leading-tight font-bold tracking-tight text-foreground sm:text-lg lg:text-xl'>
             {t('inventory:movements.title')}
           </h1>
         </div>

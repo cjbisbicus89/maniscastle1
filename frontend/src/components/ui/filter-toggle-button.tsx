@@ -73,7 +73,7 @@ export function FilterToggleButton({
           }`}
         >
           <IconX className='h-3.5 w-3.5' />
-          <span className='hidden sm:inline'>{clearLabel}</span>
+          <span>{clearLabel}</span>
         </Button>
       )}
     </div>

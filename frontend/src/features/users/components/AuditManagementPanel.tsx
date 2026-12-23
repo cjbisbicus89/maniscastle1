@@ -1223,8 +1223,8 @@ export const AuditManagementPanel: React.FC<AuditManagementPanelProps> = ({
                                 </div>
                               </TableCell>
 
-                              <TableCell className='text-right'>
-                                <div className='flex flex-wrap items-center justify-end gap-1.5'>
+                              <TableCell className='text-right whitespace-nowrap'>
+                                <div className='inline-flex flex-nowrap items-center justify-end gap-1.5 whitespace-nowrap'>
                                   <Button
                                     type='button'
                                     variant='outline'

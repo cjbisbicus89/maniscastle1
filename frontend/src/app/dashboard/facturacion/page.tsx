@@ -7,6 +7,7 @@ import PageContainer from '@/components/layout/page-container';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { FilterToggleButton } from '@/components/ui/filter-toggle-button';
+import { TablePagination } from '@/components/ui/table-pagination';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
@@ -205,6 +206,18 @@ export default function FacturacionCentroPage() {
   const activeRows = useMemo(
     () => filteredRows.filter((r) => r.docstatus !== 2 && r.status !== 'Cancelled'),
     [filteredRows]
+  );
+
+  const PAGE_SIZE = 20;
+  const [currentPage, setCurrentPage] = useState(1);
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [channelFilter, statusFilter, dateFrom, dateTo, searchQuery, unifiedRows.length]);
+  const totalPages = Math.max(1, Math.ceil(filteredRows.length / PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedRows = useMemo(
+    () => filteredRows.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE),
+    [filteredRows, safePage]
   );
 
   const totalBilled = useMemo(
@@ -502,7 +515,7 @@ export default function FacturacionCentroPage() {
                         </TableCell>
                       </TableRow>
                     ) : (
-                      filteredRows.map((row) => {
+                      paginatedRows.map((row) => {
                         const isCancelled = row.docstatus === 2 || row.status === 'Cancelled';
                         return (
                           <TableRow key={`${row.kind}-${row.id}`} className={isCancelled ? 'opacity-60' : ''}>
@@ -555,6 +568,19 @@ export default function FacturacionCentroPage() {
                   </TableBody>
                 </Table>
               </div>
+            )}
+            {!loading && filteredRows.length > 0 && (
+              <TablePagination
+                className='mt-3'
+                page={safePage}
+                totalPages={totalPages}
+                totalItems={filteredRows.length}
+                pageSize={PAGE_SIZE}
+                currentCount={paginatedRows.length}
+                onPageChange={setCurrentPage}
+                loading={loading}
+                itemLabel='documentos'
+              />
             )}
           </CardContent>
         </Card>

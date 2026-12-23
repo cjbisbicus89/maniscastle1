@@ -76,12 +76,12 @@ export default function PageContainer({
   const inner = (
     <div className='flex w-full min-w-0 flex-1 flex-col p-3 sm:p-4 md:px-6'>
       {hasHeader && (
-        <div className='mb-4 flex flex-col justify-between gap-3 rounded-xl border border-emerald-950/10 bg-white px-3.5 py-3 shadow-xs dark:bg-card sm:flex-row sm:items-center sm:px-4 sm:py-3.5'>
+        <div className='mb-4 flex flex-col justify-between gap-3 rounded-xl border border-emerald-950/10 bg-white px-3.5 py-3 shadow-xs dark:bg-card lg:flex-row lg:items-center sm:px-4 sm:py-3.5'>
           <div className='flex min-w-0 items-center gap-2.5'>
             <span className='flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70'>
               <IconLayoutGrid className='h-4 w-4' />
             </span>
-            <h1 className='truncate text-base font-bold tracking-tight text-foreground sm:text-lg md:text-xl'>
+            <h1 className='text-base leading-tight font-bold tracking-tight text-foreground sm:text-lg lg:text-xl'>
               {pageTitle ?? ''}
             </h1>
           </div>

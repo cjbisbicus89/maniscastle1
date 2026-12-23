@@ -614,8 +614,8 @@ export default function ListadoCalidadPage() {
                                 : translateStatus(inspection.status || '')}
                           </Badge>
                         </TableCell>
-                        <TableCell className='text-right'>
-                          <div className='flex flex-wrap items-center justify-end gap-1'>
+                        <TableCell className='text-right whitespace-nowrap'>
+                          <div className='inline-flex flex-nowrap items-center justify-end gap-1 whitespace-nowrap'>
                             <Link
                               href={`/dashboard/compras/calidad/detalle/${encodeURIComponent(inspection.name)}`}
                             >

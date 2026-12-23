@@ -486,7 +486,7 @@ export default function RecetasListadoPage() {
                         className={isCancelled ? 'opacity-60' : 'hover:bg-emerald-50/30'}
                       >
                         <TableCell className='font-mono text-xs font-semibold text-foreground'>
-                          <div className='flex flex-wrap items-center gap-1.5'>
+                          <div className='inline-flex flex-nowrap items-center gap-1.5 whitespace-nowrap'>
                             <span>{bom.name}</span>
                             {Boolean(bom.is_default) && (
                               <Badge

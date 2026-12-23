@@ -646,7 +646,7 @@ export const UserList: React.FC<UserListProps> = ({
                       </TableCell>
                       <TableCell className='text-right'>
                         {showActions && (
-                          <div className='flex flex-wrap items-center justify-end gap-1.5'>
+                          <div className='inline-flex flex-nowrap items-center justify-end gap-1.5 whitespace-nowrap'>
                             <Button
                               type='button'
                               variant='outline'

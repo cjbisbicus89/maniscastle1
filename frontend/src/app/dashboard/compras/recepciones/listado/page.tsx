@@ -513,8 +513,8 @@ export default function ListadoRecepcionesPage() {
                           </Badge>
                         </TableCell>
                         <FormattedTableCell value={receipt.grand_total} decimals={2} />
-                        <TableCell className='text-right'>
-                          <div className='flex flex-wrap items-center justify-end gap-1'>
+                        <TableCell className='text-right whitespace-nowrap'>
+                          <div className='inline-flex flex-nowrap items-center justify-end gap-1 whitespace-nowrap'>
                             <Link href={`/dashboard/compras/recepciones/detalle/${encodeURIComponent(receipt.name)}`}>
                               <Button variant='outline' size='sm' className='h-7 px-2 text-xs'>
                                 <IconEye className='mr-1 h-3.5 w-3.5' />

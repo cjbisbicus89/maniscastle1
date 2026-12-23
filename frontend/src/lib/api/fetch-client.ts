@@ -6,6 +6,7 @@
  */
 
 import { sessionManager } from '@/lib/auth/session-manager';
+import { resolveApiBaseUrl } from '@/lib/api/client';
 
 export interface ApiResponse<T> {
   success: boolean;
@@ -18,7 +19,7 @@ export const fetchClient = async <T>(
   endpoint: string,
   options: RequestInit = {}
 ): Promise<ApiResponse<T>> => {
-  const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
+  const API_BASE_URL = resolveApiBaseUrl();
   const url = endpoint.startsWith('http') ? endpoint : `${API_BASE_URL}${endpoint}`;
   
   const token = typeof window !== 'undefined' ? localStorage.getItem('auth_access_token') : null;

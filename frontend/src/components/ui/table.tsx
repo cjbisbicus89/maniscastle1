@@ -42,24 +42,43 @@ function Table({ className, ...props }: React.ComponentProps<'table'>) {
     };
   }, []);
 
+  const scrollByAmount = (delta: number) => {
+    containerRef.current?.scrollBy({ left: delta, behavior: 'smooth' });
+  };
+
   return (
     <div className='relative w-full'>
       {scrollState.overflow && (
-        <div
-          aria-hidden='true'
-          className='flex items-center justify-between border-b border-emerald-950/5 bg-slate-50/90 px-3 py-1 text-[11px] font-medium text-slate-500 sm:hidden dark:bg-muted/40'
-        >
-          <span>
+        <div className='flex items-center justify-between gap-2 border-b border-emerald-950/5 bg-slate-50/90 px-3 py-1.5 text-[11px] font-medium text-slate-600 sm:hidden dark:bg-muted/40'>
+          <span className='truncate'>
             {scrollState.atEnd
               ? '← Desliza para volver'
               : 'Desliza horizontalmente para ver más columnas →'}
           </span>
+          <div className='flex shrink-0 items-center gap-1'>
+            <button
+              type='button'
+              onClick={() => scrollByAmount(-220)}
+              aria-label='Desplazar tabla a la izquierda'
+              className='flex h-6 w-6 items-center justify-center rounded border border-emerald-950/15 bg-white text-slate-700 active:bg-emerald-50'
+            >
+              ‹
+            </button>
+            <button
+              type='button'
+              onClick={() => scrollByAmount(220)}
+              aria-label='Desplazar tabla a la derecha'
+              className='flex h-6 w-6 items-center justify-center rounded border border-emerald-950/15 bg-white text-slate-700 active:bg-emerald-50'
+            >
+              ›
+            </button>
+          </div>
         </div>
       )}
       <div
         ref={containerRef}
         data-slot='table-container'
-        className='relative w-full overflow-x-auto overscroll-x-contain [-webkit-overflow-scrolling:touch]'
+        className='relative w-full overflow-x-auto overscroll-x-contain [touch-action:pan-x_pan-y] [-webkit-overflow-scrolling:touch]'
       >
         <table
           data-slot='table'
@@ -122,7 +141,7 @@ function TableHead({ className, ...props }: React.ComponentProps<'th'>) {
     <th
       data-slot='table-head'
       className={cn(
-        'text-foreground h-10 px-2 text-left align-middle font-medium whitespace-nowrap [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]',
+        'text-foreground h-10 px-3 text-left align-middle font-medium whitespace-nowrap [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]',
         className
       )}
       {...props}
@@ -135,7 +154,7 @@ function TableCell({ className, ...props }: React.ComponentProps<'td'>) {
     <td
       data-slot='table-cell'
       className={cn(
-        'p-2 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]',
+        'px-3 py-2.5 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]',
         className
       )}
       {...props}

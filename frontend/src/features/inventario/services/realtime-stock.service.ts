@@ -10,8 +10,7 @@ import type {
   MovementHistoryFilters,
 } from '../types/realtime-stock.types';
 import { sessionManager } from '@/lib/auth/session-manager';
-
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
+import { resolveApiBaseUrl } from '@/lib/api/client';
 
 function getToken(): string {
   if (typeof window === 'undefined') return '';
@@ -19,7 +18,7 @@ function getToken(): string {
 }
 
 async function bffGet<T>(path: string, params: Record<string, any> = {}): Promise<T> {
-  const url = new URL(`${API_BASE}${path}`);
+  const url = new URL(`${resolveApiBaseUrl()}${path}`);
   Object.entries(params).forEach(([k, v]) => {
     if (v !== undefined && v !== null && v !== '') {
       url.searchParams.append(k, String(v));

@@ -273,12 +273,12 @@ export default function ListadoVentasPage() {
   return (
     <div className='space-y-5 p-6'>
       {/* Cabecera ejecutiva blanca */}
-      <div className='flex flex-col justify-between gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3.5 shadow-xs dark:bg-card sm:flex-row sm:items-center'>
+      <div className='flex flex-col justify-between gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3.5 shadow-xs dark:bg-card lg:flex-row lg:items-center'>
         <div className='flex min-w-0 items-center gap-2.5'>
           <span className='flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70'>
             <IconFileText className='h-4 w-4' />
           </span>
-          <h1 className='truncate text-lg font-bold tracking-tight text-foreground sm:text-xl'>
+          <h1 className='text-base leading-tight font-bold tracking-tight text-foreground sm:text-lg lg:text-xl'>
             Facturas de Ventas
           </h1>
         </div>
@@ -490,8 +490,8 @@ export default function ListadoVentasPage() {
                             {isCancelled ? 'Anulada' : translateStatus(invoice.status || '')}
                           </Badge>
                         </TableCell>
-                        <TableCell className='text-right'>
-                          <div className='flex flex-wrap items-center justify-end gap-1.5'>
+                        <TableCell className='text-right whitespace-nowrap'>
+                          <div className='inline-flex flex-nowrap items-center justify-end gap-1.5 whitespace-nowrap'>
                             <Link
                               href={`/dashboard/ventas/listado/detalle/${encodeURIComponent(invoice.name)}`}
                             >

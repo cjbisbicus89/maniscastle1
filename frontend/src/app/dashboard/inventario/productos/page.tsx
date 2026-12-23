@@ -5,6 +5,7 @@ import PageContainer from '@/components/layout/page-container';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { FilterToggleButton } from '@/components/ui/filter-toggle-button';
+import { TablePagination } from '@/components/ui/table-pagination';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
@@ -301,6 +302,18 @@ export default function CatalogoProductosPage() {
     });
   }, [items, search, groupFilter, stockFilter]);
 
+  const PAGE_SIZE = 20;
+  const [currentPage, setCurrentPage] = useState(1);
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, groupFilter, stockFilter, includeDisabled]);
+  const totalPages = Math.max(1, Math.ceil(filteredItems.length / PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedItems = useMemo(
+    () => filteredItems.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE),
+    [filteredItems, safePage]
+  );
+
   const stats = useMemo(() => {
     const active = items.filter((i) => !i.disabled);
     const inStock = active.filter((i) => Number(i.total_stock || 0) > 0);
@@ -487,12 +500,12 @@ export default function CatalogoProductosPage() {
     <PageContainer scrollable={true}>
       <div className='w-full min-w-0 space-y-5'>
         {/* Cabecera ejecutiva blanca */}
-        <div className='flex flex-col justify-between gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3.5 shadow-xs dark:bg-card sm:flex-row sm:items-center'>
+        <div className='flex flex-col justify-between gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3.5 shadow-xs dark:bg-card lg:flex-row lg:items-center'>
           <div className='flex min-w-0 items-center gap-2.5'>
             <span className='flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70'>
               <IconPackage className='h-4 w-4' />
             </span>
-            <h1 className='truncate text-lg font-bold tracking-tight text-foreground sm:text-xl'>
+            <h1 className='text-base leading-tight font-bold tracking-tight text-foreground sm:text-lg lg:text-xl'>
               Catálogo de Productos
             </h1>
           </div>
@@ -681,7 +694,7 @@ export default function CatalogoProductosPage() {
                   </TableCell>
                 </TableRow>
               ) : (
-                filteredItems.map((it) => {
+                paginatedItems.map((it) => {
                   const stockQtyNum = Number(it.total_stock || 0);
                   return (
                     <TableRow key={it.item_code} className={it.disabled ? 'opacity-60' : ''}>
@@ -721,7 +734,7 @@ export default function CatalogoProductosPage() {
                         </div>
                       </TableCell>
                       <TableCell>
-                        <div className='flex flex-wrap gap-1'>
+                        <div className='inline-flex flex-nowrap items-center gap-1 whitespace-nowrap'>
                           {it.is_stock_item ? (
                             <Badge variant='outline' className='border-blue-300 bg-blue-50 text-[10px] text-blue-800'>
                               Stock
@@ -792,6 +805,19 @@ export default function CatalogoProductosPage() {
             </TableBody>
           </Table>
         </div>
+
+        {filteredItems.length > 0 && (
+          <TablePagination
+            page={safePage}
+            totalPages={totalPages}
+            totalItems={filteredItems.length}
+            pageSize={PAGE_SIZE}
+            currentCount={paginatedItems.length}
+            onPageChange={setCurrentPage}
+            loading={loading}
+            itemLabel='productos'
+          />
+        )}
       </div>
 
       {/* Modal Crear / Editar Producto */}

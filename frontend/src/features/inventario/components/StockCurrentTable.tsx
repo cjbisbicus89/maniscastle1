@@ -1,20 +1,49 @@
 'use client';
 
+import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useCurrentStock } from '../hooks/useRealtimeStock';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableFooter,
+  TableHead,
+  TableHeader,
+  TableRow
+} from '@/components/ui/table';
+import { TablePagination } from '@/components/ui/table-pagination';
 import { Eye } from 'lucide-react';
 import type { StockCurrentFilters } from '../types/realtime-stock.types';
 
 const fmt = (n: number, max = 2) =>
-  new Intl.NumberFormat('es-CO', { minimumFractionDigits: 0, maximumFractionDigits: max }).format(n);
+  new Intl.NumberFormat('es-CO', {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: max
+  }).format(n);
+
+const PAGE_SIZE = 20;
 
 export function StockCurrentTable({ filters = {} }: { filters?: StockCurrentFilters }) {
   const router = useRouter();
   const { data, isLoading, error } = useCurrentStock(filters);
   const rows = data?.data || [];
+
+  const [currentPage, setCurrentPage] = useState(1);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [filters, rows.length]);
+
+  const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedRows = useMemo(
+    () => rows.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE),
+    [rows, safePage]
+  );
 
   const handleView = (item_code: string, warehouse: string) => {
     router.push(
@@ -25,7 +54,7 @@ export function StockCurrentTable({ filters = {} }: { filters?: StockCurrentFilt
   if (isLoading) return <TableSkeleton />;
   if (error) {
     return (
-      <div className='p-6 border rounded-md bg-red-50 text-red-700'>
+      <div className='rounded-xl border border-red-200 bg-red-50 p-6 text-sm text-red-700'>
         Error cargando stock: {String(error)}
       </div>
     );
@@ -33,99 +62,150 @@ export function StockCurrentTable({ filters = {} }: { filters?: StockCurrentFilt
 
   if (!rows.length) {
     return (
-      <div className='p-6 border rounded-md bg-muted/30 text-center text-muted-foreground'>
+      <div className='rounded-xl border border-emerald-950/10 bg-white p-8 text-center text-sm text-muted-foreground shadow-xs dark:bg-card'>
         No hay stock disponible con los filtros actuales.
       </div>
     );
   }
 
   return (
-    <div className='rounded-md border overflow-x-auto'>
-      <table className='w-full text-sm'>
-        <thead className='bg-muted/50 sticky top-0'>
-          <tr>
-            <th className='p-3 text-left'>Producto</th>
-            <th className='p-3 text-left'>Bodega</th>
-            <th className='p-3 text-right'>Stock Actual</th>
-            <th className='p-3 text-right'>Reservado</th>
-            <th className='p-3 text-right'>Por Recibir</th>
-            <th className='p-3 text-right'>Proyectado</th>
-            <th className='p-3 text-right'>Valor COP</th>
-            <th className='p-3 text-right'>Costo Unit.</th>
-            <th className='p-3 text-center'>UOM</th>
-            <th className='p-3 text-center'>Acciones</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((bin) => (
-            <tr key={bin.name} className='border-t hover:bg-muted/30'>
-              <td className='p-3 font-medium'>{bin.item_code}</td>
-              <td className='p-3 text-muted-foreground text-xs'>{bin.warehouse}</td>
-              <td className='p-3 text-right font-bold text-green-700'>{fmt(bin.actual_qty)}</td>
-              <td className='p-3 text-right text-orange-600'>{fmt(bin.reserved_qty)}</td>
-              <td className='p-3 text-right text-amber-600'>{fmt(bin.ordered_qty)}</td>
-              <td className='p-3 text-right text-blue-600 font-medium'>{fmt(bin.projected_qty)}</td>
-              <td className='p-3 text-right font-mono'>${fmt(bin.stock_value, 0)}</td>
-              <td className='p-3 text-right text-xs text-muted-foreground font-mono'>${fmt(bin.valuation_rate, 2)}</td>
-              <td className='p-3 text-center'>
-                <Badge variant='outline'>{bin.stock_uom}</Badge>
-              </td>
-              <td className='p-3 text-center'>
-                <Button
-                  size='sm'
-                  variant='outline'
-                  onClick={() => handleView(bin.item_code, bin.warehouse)}
-                >
-                  <Eye className='h-3 w-3 mr-1' />
-                  Ver
-                </Button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-        <tfoot className='bg-muted/30 border-t-2'>
-          <tr>
-            <td className='p-3 font-semibold' colSpan={2}>Total: {rows.length} registros</td>
-            <td className='p-3 text-right font-bold text-green-700'>
-              {fmt(rows.reduce((s, r) => s + r.actual_qty, 0))}
-            </td>
-            <td colSpan={3}></td>
-            <td className='p-3 text-right font-bold'>
-              ${fmt(rows.reduce((s, r) => s + r.stock_value, 0), 0)}
-            </td>
-            <td colSpan={3}></td>
-          </tr>
-        </tfoot>
-      </table>
+    <div className='space-y-3'>
+      <div className='overflow-hidden rounded-xl border border-emerald-950/10 bg-white shadow-xs dark:bg-card'>
+        <Table>
+          <TableHeader className='bg-slate-50/80 dark:bg-muted/40'>
+            <TableRow>
+              <TableHead className='text-[11px] font-semibold uppercase tracking-wider text-slate-500'>
+                Producto
+              </TableHead>
+              <TableHead className='text-[11px] font-semibold uppercase tracking-wider text-slate-500'>
+                Bodega
+              </TableHead>
+              <TableHead className='text-right text-[11px] font-semibold uppercase tracking-wider text-slate-500'>
+                Stock Actual
+              </TableHead>
+              <TableHead className='text-right text-[11px] font-semibold uppercase tracking-wider text-slate-500'>
+                Reservado
+              </TableHead>
+              <TableHead className='text-right text-[11px] font-semibold uppercase tracking-wider text-slate-500'>
+                Por Recibir
+              </TableHead>
+              <TableHead className='text-right text-[11px] font-semibold uppercase tracking-wider text-slate-500'>
+                Proyectado
+              </TableHead>
+              <TableHead className='text-right text-[11px] font-semibold uppercase tracking-wider text-slate-500'>
+                Valor COP
+              </TableHead>
+              <TableHead className='text-right text-[11px] font-semibold uppercase tracking-wider text-slate-500'>
+                Costo Unit.
+              </TableHead>
+              <TableHead className='text-center text-[11px] font-semibold uppercase tracking-wider text-slate-500'>
+                UOM
+              </TableHead>
+              <TableHead className='text-right text-[11px] font-semibold uppercase tracking-wider text-slate-500'>
+                Acciones
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {paginatedRows.map((bin) => (
+              <TableRow key={bin.name} className='hover:bg-emerald-50/30'>
+                <TableCell className='font-mono text-xs font-semibold text-foreground'>
+                  {bin.item_code}
+                </TableCell>
+                <TableCell className='text-xs text-muted-foreground'>{bin.warehouse}</TableCell>
+                <TableCell className='text-right font-bold tabular-nums text-emerald-700'>
+                  {fmt(bin.actual_qty)}
+                </TableCell>
+                <TableCell className='text-right tabular-nums text-orange-600'>
+                  {fmt(bin.reserved_qty)}
+                </TableCell>
+                <TableCell className='text-right tabular-nums text-amber-600'>
+                  {fmt(bin.ordered_qty)}
+                </TableCell>
+                <TableCell className='text-right font-medium tabular-nums text-blue-600'>
+                  {fmt(bin.projected_qty)}
+                </TableCell>
+                <TableCell className='text-right font-mono text-xs tabular-nums'>
+                  ${fmt(bin.stock_value, 0)}
+                </TableCell>
+                <TableCell className='text-right font-mono text-xs tabular-nums text-muted-foreground'>
+                  ${fmt(bin.valuation_rate, 2)}
+                </TableCell>
+                <TableCell className='text-center'>
+                  <Badge variant='outline' className='text-[11px]'>
+                    {bin.stock_uom}
+                  </Badge>
+                </TableCell>
+                <TableCell className='text-right whitespace-nowrap'>
+                  <Button
+                    size='sm'
+                    variant='outline'
+                    className='h-7 px-2.5 text-xs'
+                    onClick={() => handleView(bin.item_code, bin.warehouse)}
+                  >
+                    <Eye className='mr-1 h-3.5 w-3.5' />
+                    Ver
+                  </Button>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+          <TableFooter className='border-t bg-slate-50/80 dark:bg-muted/30'>
+            <TableRow>
+              <TableCell className='text-xs font-semibold' colSpan={2}>
+                Total general: {rows.length} registros
+              </TableCell>
+              <TableCell className='text-right font-bold tabular-nums text-emerald-700'>
+                {fmt(rows.reduce((s, r) => s + r.actual_qty, 0))}
+              </TableCell>
+              <TableCell colSpan={3} />
+              <TableCell className='text-right font-mono text-xs font-bold tabular-nums'>
+                ${fmt(rows.reduce((s, r) => s + r.stock_value, 0), 0)}
+              </TableCell>
+              <TableCell colSpan={3} />
+            </TableRow>
+          </TableFooter>
+        </Table>
+      </div>
+
+      <TablePagination
+        page={safePage}
+        totalPages={totalPages}
+        totalItems={rows.length}
+        pageSize={PAGE_SIZE}
+        currentCount={paginatedRows.length}
+        onPageChange={setCurrentPage}
+        itemLabel='registros'
+      />
     </div>
   );
 }
 
 function TableSkeleton() {
   return (
-    <div className='rounded-md border'>
-      <table className='w-full'>
-        <thead className='bg-muted/50'>
-          <tr>
+    <div className='overflow-hidden rounded-xl border border-emerald-950/10 bg-white shadow-xs dark:bg-card'>
+      <Table>
+        <TableHeader className='bg-slate-50/80'>
+          <TableRow>
             {[...Array(10)].map((_, i) => (
-              <th key={i} className='p-3'>
+              <TableHead key={i}>
                 <Skeleton className='h-4 w-full' />
-              </th>
+              </TableHead>
             ))}
-          </tr>
-        </thead>
-        <tbody>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
           {[...Array(6)].map((_, i) => (
-            <tr key={i} className='border-t'>
+            <TableRow key={i}>
               {[...Array(10)].map((_, j) => (
-                <td key={j} className='p-3'>
+                <TableCell key={j}>
                   <Skeleton className='h-4 w-full' />
-                </td>
+                </TableCell>
               ))}
-            </tr>
+            </TableRow>
           ))}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
     </div>
   );
 }

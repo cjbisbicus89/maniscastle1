@@ -17,6 +17,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { TablePagination } from '@/components/ui/table-pagination';
 import {
   IconCheck,
   IconEdit,
@@ -181,6 +182,18 @@ export default function ModulosPinsPage() {
     );
   }, [modules, searchQuery]);
 
+  const PAGE_SIZE = 15;
+  const [currentPage, setCurrentPage] = useState(1);
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, modules.length]);
+  const totalPages = Math.max(1, Math.ceil(filteredModules.length / PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedModules = useMemo(
+    () => filteredModules.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE),
+    [filteredModules, safePage]
+  );
+
   const activeCount = modules.filter((m) => !m.disabled).length;
   const withPinCount = modules.filter((m) => m.has_pin).length;
 
@@ -188,12 +201,12 @@ export default function ModulosPinsPage() {
     <PageContainer scrollable>
       <div className='w-full min-w-0 space-y-5'>
         {/* Cabecera ejecutiva blanca */}
-        <div className='flex flex-col justify-between gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3.5 shadow-xs dark:bg-card sm:flex-row sm:items-center'>
+        <div className='flex flex-col justify-between gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3.5 shadow-xs dark:bg-card lg:flex-row lg:items-center'>
           <div className='flex min-w-0 items-center gap-2.5'>
             <span className='flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70'>
               <IconShieldLock className='h-4 w-4' />
             </span>
-            <h1 className='truncate text-lg font-bold tracking-tight text-foreground sm:text-xl'>
+            <h1 className='text-base leading-tight font-bold tracking-tight text-foreground sm:text-lg lg:text-xl'>
               Módulos y PINs · Portal de Pedidos
             </h1>
           </div>
@@ -424,7 +437,7 @@ export default function ModulosPinsPage() {
                     </TableCell>
                   </TableRow>
                 ) : (
-                  filteredModules.map((m) => (
+                  paginatedModules.map((m) => (
                     <TableRow key={m.name}>
                       <TableCell className='px-4 py-3'>
                         <div className='font-semibold text-foreground'>{m.customer_name}</div>
@@ -490,6 +503,19 @@ export default function ModulosPinsPage() {
                 )}
               </TableBody>
             </Table>
+            {filteredModules.length > 0 && (
+              <TablePagination
+                embedded
+                page={safePage}
+                totalPages={totalPages}
+                totalItems={filteredModules.length}
+                pageSize={PAGE_SIZE}
+                currentCount={paginatedModules.length}
+                onPageChange={setCurrentPage}
+                loading={loading}
+                itemLabel='módulos'
+              />
+            )}
           </CardContent>
         </Card>
       </div>

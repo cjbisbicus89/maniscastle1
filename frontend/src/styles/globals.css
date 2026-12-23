@@ -15,7 +15,6 @@
     width: 100%;
     max-width: 100%;
     overflow-x: clip;
-    overflow-y: auto;
   }
   [data-slot='sidebar-wrapper'],
   [data-slot='infobar-wrapper'],
