@@ -61,8 +61,7 @@ import { Batch } from '@/features/inventario/types/inventory.types';
 import { useDynamicMenu } from '@/hooks/use-dynamic-menu';
 import { QrScannerDialogButton } from '@/features/inventario/components/QrProductLabel';
 import { exportCorporateWorkbook } from '@/lib/export-excel';
-import CorporatePrintHeader from '@/components/print/CorporatePrintHeader';
-import CorporateSignaturesFooter from '@/components/print/CorporateSignaturesFooter';
+import CorporatePdfReport from '@/components/print/CorporatePdfReport';
 import PrintWithSignaturesButton, { usePrintSignatures } from '@/components/print/PrintWithSignaturesButton';
 
 type FefoStatus = 'EXPIRED' | 'EXPIRING_SOON' | 'VALID' | 'NO_DATE';
@@ -408,8 +407,8 @@ export default function LotesPTListadoPage() {
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
   return (
-    <div className='space-y-5 p-6'>
-<CorporatePrintHeader title='Reporte en Tiempo Real — Lotes Fabricados (PT)' subtitle='Control FEFO y Cuarentena de Producto Terminado' />
+    <>
+    <div className='space-y-5 p-6 print:hidden'>
       {/* Cabecera ejecutiva blanca */}
       <div className='flex flex-col justify-between gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3.5 shadow-xs dark:bg-card lg:flex-row lg:items-center'>
         <div className='flex min-w-0 items-center gap-2.5'>
@@ -896,10 +895,40 @@ export default function LotesPTListadoPage() {
             </Button>
           </DialogFooter>
         </DialogContent>
-      <div className='hidden print:block'>
-        <CorporateSignaturesFooter labels={pdfSignatureLabels} slots={pdfSignatureSlots} />
-      </div>
       </Dialog>
     </div>
+    <CorporatePdfReport
+      title='Control Oficial de Lotes Fabricados — Producto Terminado (Tiempo Real)'
+      subtitle='Trazabilidad FEFO y Cuarentena'
+      kpis={[
+        { label: 'Total Lotes PT', value: stats.total },
+        { label: 'Vigentes', value: stats.valid },
+        { label: 'Alerta FEFO (≤30d)', value: stats.alertFefo },
+        { label: 'En Cuarentena', value: stats.quarantine },
+      ]}
+      columns={[
+        { header: 'Código Lote', key: 'code' },
+        { header: 'Código Ítem', key: 'item' },
+        { header: 'Producto', key: 'itemName' },
+        { header: 'Fabricación', key: 'mfg', align: 'center' },
+        { header: 'Vencimiento', key: 'exp', align: 'center' },
+        { header: 'Cantidad', key: 'qty', align: 'right' },
+        { header: 'Estado FEFO', key: 'fefo', align: 'center' },
+        { header: 'Disponibilidad', key: 'avail', align: 'center' },
+      ]}
+      rows={filteredBatches.map((b) => ({
+        code: b.batch_id || b.name,
+        item: b.item || '—',
+        itemName: b.item_name || b.item || '—',
+        mfg: b.manufacturing_date || '—',
+        exp: b.expiry_date || 'Sin vencimiento',
+        qty: `${Number(b.batch_qty || 0).toLocaleString('es-CO')} ${b.stock_uom || 'Und'}`,
+        fefo: getFefoInfo(b.expiry_date).label,
+        avail: b.disabled ? 'En Cuarentena' : 'Disponible',
+      }))}
+      signatureLabels={pdfSignatureLabels}
+      signatureSlots={pdfSignatureSlots}
+    />
+    </>
   );
 }

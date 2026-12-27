@@ -49,8 +49,7 @@ import ventasManagementService from '@/features/ventas/services/ventas-managemen
 import { POSInvoice } from '@/features/ventas/types/ventas.types';
 import { useStatusTranslation } from '@/lib/utils/translation-utils';
 import { useDynamicMenu } from '@/hooks/use-dynamic-menu';
-import CorporatePrintHeader from '@/components/print/CorporatePrintHeader';
-import CorporateSignaturesFooter from '@/components/print/CorporateSignaturesFooter';
+import CorporatePdfReport from '@/components/print/CorporatePdfReport';
 import PrintWithSignaturesButton, { usePrintSignatures } from '@/components/print/PrintWithSignaturesButton';
 import { buildArchiveExcelFilename, exportCorporateWorkbook, type ExcelSheetSpec } from '@/lib/export-excel';
 import { ExcelExportDialog, formatAppliedFiltersSummary, type ExcelExportFilterValues } from '@/components/ui/excel-export-dialog';
@@ -321,8 +320,8 @@ export default function POSPage() {
   const totalPages = Math.ceil(total / pageSize);
 
   return (
-    <div className='space-y-5 p-6'>
-<CorporatePrintHeader title='Reporte en Tiempo Real — Ventas al Contado (POS)' subtitle='Tickets de Punto de Venta y Recaudo' />
+    <>
+    <div className='space-y-5 p-6 print:hidden'>
       {/* Cabecera ejecutiva blanca */}
       <div className='flex flex-col justify-between gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3.5 shadow-xs dark:bg-card lg:flex-row lg:items-center'>
         <div className='flex min-w-0 items-center gap-2.5'>
@@ -945,9 +944,6 @@ export default function POSPage() {
         </div>
       </div>
 
-      <div className='hidden print:block'>
-        <CorporateSignaturesFooter labels={pdfSignatureLabels} slots={pdfSignatureSlots} />
-      </div>
       <ExcelExportDialog
         open={exportDialogOpen}
         onOpenChange={setExportDialogOpen}
@@ -1059,5 +1055,39 @@ export default function POSPage() {
         }}
       />
     </div>
+    <CorporatePdfReport
+      title='Reporte Oficial de Ventas al Contado — POS (Tiempo Real)'
+      subtitle='Tickets de Punto de Venta y Recaudo'
+      kpis={[
+        { label: 'Total Tickets POS', value: total },
+        { label: 'Confirmados', value: filteredInvoices.filter((i) => i.docstatus === 1).length },
+        { label: 'Anulados', value: filteredInvoices.filter((i) => i.docstatus === 2).length },
+        { label: 'Total Vendido COP', value: `$${Math.round(filteredInvoices.filter((i) => i.docstatus !== 2).reduce((a, i) => a + Number(i.grand_total || 0), 0)).toLocaleString('es-CO')}` },
+      ]}
+      columns={[
+        { header: 'ID Ticket POS', key: 'code' },
+        { header: 'Cliente', key: 'customer' },
+        { header: 'Fecha', key: 'date', align: 'center' },
+        { header: 'Total COP', key: 'total', align: 'right' },
+        { header: 'Pagado COP', key: 'paid', align: 'right' },
+        { header: 'Estado', key: 'status', align: 'center' },
+      ]}
+      rows={filteredInvoices.map((inv) => ({
+        code: inv.name,
+        customer: inv.customer_name || inv.customer || 'Cliente Contado',
+        date: inv.posting_date || '—',
+        total: `$${Math.round(Number(inv.grand_total || 0)).toLocaleString('es-CO')}`,
+        paid: `$${Math.round(Number(inv.paid_amount || 0)).toLocaleString('es-CO')}`,
+        status: inv.docstatus === 2 ? 'Anulada' : translateStatus(inv.status || ''),
+      }))}
+      totalsRow={{
+        code: 'TOTAL VENTAS POS',
+        total: `$${Math.round(filteredInvoices.filter((i) => i.docstatus !== 2).reduce((a, i) => a + Number(i.grand_total || 0), 0)).toLocaleString('es-CO')}`,
+        paid: `$${Math.round(filteredInvoices.filter((i) => i.docstatus !== 2).reduce((a, i) => a + Number(i.paid_amount || 0), 0)).toLocaleString('es-CO')}`,
+      }}
+      signatureLabels={pdfSignatureLabels}
+      signatureSlots={pdfSignatureSlots}
+    />
+    </>
   );
 }

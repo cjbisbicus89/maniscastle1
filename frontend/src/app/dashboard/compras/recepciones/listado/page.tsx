@@ -51,8 +51,7 @@ import { useStatusTranslation } from '@/lib/utils/translation-utils';
 import { useDynamicMenu } from '@/hooks/use-dynamic-menu';
 import PageContainer from '@/components/layout/page-container';
 import { downloadCsv } from '@/lib/export-csv';
-import CorporatePrintHeader from '@/components/print/CorporatePrintHeader';
-import CorporateSignaturesFooter from '@/components/print/CorporateSignaturesFooter';
+import CorporatePdfReport from '@/components/print/CorporatePdfReport';
 import PrintWithSignaturesButton, { usePrintSignatures } from '@/components/print/PrintWithSignaturesButton';
 
 function parseQualityRequiredError(message: string): { isQualityRequired: boolean; itemCode?: string } {
@@ -349,8 +348,7 @@ export default function ListadoRecepcionesPage() {
 
   return (
     <PageContainer scrollable>
-      <div className='w-full min-w-0 space-y-4'>
-<CorporatePrintHeader title='Acta en Tiempo Real — Recepciones de Mercancía' subtitle='Control de Ingreso de Materia Prima e Insumos' />
+      <div className='w-full min-w-0 space-y-4 print:hidden'>
         {/* Cabecera ejecutiva */}
         <div className='flex flex-col justify-between gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3.5 shadow-xs dark:bg-card lg:flex-row lg:items-center'>
           <div className='min-w-0'>
@@ -851,10 +849,37 @@ export default function ListadoRecepcionesPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <div className='hidden print:block'>
-        <CorporateSignaturesFooter labels={pdfSignatureLabels} slots={pdfSignatureSlots} />
       </div>
-      </div>
+      <CorporatePdfReport
+        title='Acta Oficial de Recepciones de Mercancía (Tiempo Real)'
+        subtitle='Control de Ingreso de Materia Prima e Insumos'
+        kpis={[
+          { label: 'Total Recepciones', value: total },
+          { label: 'Registros Visibles', value: filteredReceipts.length },
+          { label: 'Confirmadas', value: filteredReceipts.filter((r) => r.docstatus === 1).length },
+          { label: 'Iniciadas / Borrador', value: filteredReceipts.filter((r) => r.docstatus === 0).length },
+        ]}
+        columns={[
+          { header: 'Código Recepción', key: 'code' },
+          { header: 'Proveedor', key: 'supplier' },
+          { header: 'Fecha', key: 'date', align: 'center' },
+          { header: 'Total COP', key: 'total', align: 'right' },
+          { header: 'Estado', key: 'status', align: 'center' },
+        ]}
+        rows={filteredReceipts.map((r) => ({
+          code: r.name,
+          supplier: r.supplier_name || r.supplier || '—',
+          date: r.posting_date || '—',
+          total: `$${Math.round(Number(r.grand_total || 0)).toLocaleString('es-CO')}`,
+          status: translateStatus(r.status || (r.docstatus === 0 ? 'Draft' : r.docstatus === 2 ? 'Cancelled' : '')),
+        }))}
+        totalsRow={{
+          code: 'TOTAL RECEPCIONES',
+          total: `$${Math.round(filteredReceipts.filter((r) => r.docstatus !== 2).reduce((a, r) => a + Number(r.grand_total || 0), 0)).toLocaleString('es-CO')}`,
+        }}
+        signatureLabels={pdfSignatureLabels}
+        signatureSlots={pdfSignatureSlots}
+      />
     </PageContainer>
   );
 }

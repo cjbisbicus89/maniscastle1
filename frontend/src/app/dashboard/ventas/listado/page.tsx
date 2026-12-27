@@ -47,8 +47,7 @@ import ventasManagementService from '@/features/ventas/services/ventas-managemen
 import { SalesInvoice } from '@/features/ventas/types/ventas.types';
 import { useStatusTranslation } from '@/lib/utils/translation-utils';
 import { useDynamicMenu } from '@/hooks/use-dynamic-menu';
-import CorporatePrintHeader from '@/components/print/CorporatePrintHeader';
-import CorporateSignaturesFooter from '@/components/print/CorporateSignaturesFooter';
+import CorporatePdfReport from '@/components/print/CorporatePdfReport';
 import PrintWithSignaturesButton, { usePrintSignatures } from '@/components/print/PrintWithSignaturesButton';
 import { buildArchiveExcelFilename, exportCorporateWorkbook, type ExcelSheetSpec } from '@/lib/export-excel';
 import { ExcelExportDialog, formatAppliedFiltersSummary, type ExcelExportFilterValues } from '@/components/ui/excel-export-dialog';
@@ -391,8 +390,8 @@ export default function ListadoVentasPage() {
   const totalPages = Math.ceil(total / pageSize);
 
   return (
-    <div className='space-y-5 p-6'>
-<CorporatePrintHeader title='Reporte en Tiempo Real — Facturas de Ventas' subtitle='Facturación Comercial y Cartera' />
+    <>
+    <div className='space-y-5 p-6 print:hidden'>
       {/* Cabecera ejecutiva blanca */}
       <div className='flex flex-col justify-between gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3.5 shadow-xs dark:bg-card lg:flex-row lg:items-center'>
         <div className='flex min-w-0 items-center gap-2.5'>
@@ -848,9 +847,6 @@ export default function ListadoVentasPage() {
         </DialogContent>
       </Dialog>
 
-      <div className='hidden print:block'>
-        <CorporateSignaturesFooter labels={pdfSignatureLabels} slots={pdfSignatureSlots} />
-      </div>
       <ExcelExportDialog
         open={exportDialogOpen}
         onOpenChange={setExportDialogOpen}
@@ -867,5 +863,41 @@ export default function ListadoVentasPage() {
         onExport={handleExportExcel}
       />
     </div>
+    <CorporatePdfReport
+      title='Reporte Oficial de Facturas de Ventas (Tiempo Real)'
+      subtitle='Facturación Comercial y Cartera'
+      kpis={[
+        { label: 'Total Facturas', value: total },
+        { label: 'Confirmadas', value: filteredInvoices.filter((i) => i.docstatus === 1).length },
+        { label: 'Borradores', value: filteredInvoices.filter((i) => i.docstatus === 0).length },
+        { label: 'Monto Visible COP', value: `$${Math.round(filteredInvoices.filter((i) => i.docstatus !== 2).reduce((a, i) => a + Number(i.grand_total || 0), 0)).toLocaleString('es-CO')}` },
+      ]}
+      columns={[
+        { header: 'Código Factura', key: 'code' },
+        { header: 'Cliente', key: 'customer' },
+        { header: 'Fecha Emisión', key: 'date', align: 'center' },
+        { header: 'Vencimiento', key: 'due', align: 'center' },
+        { header: 'Total COP', key: 'total', align: 'right' },
+        { header: 'Saldo Pendiente', key: 'pending', align: 'right' },
+        { header: 'Estado', key: 'status', align: 'center' },
+      ]}
+      rows={filteredInvoices.map((inv) => ({
+        code: inv.name,
+        customer: inv.customer_name || inv.customer || '—',
+        date: inv.posting_date || '—',
+        due: inv.due_date || '—',
+        total: `$${Math.round(Number(inv.grand_total || 0)).toLocaleString('es-CO')}`,
+        pending: `$${Math.round(Number(inv.outstanding_amount || 0)).toLocaleString('es-CO')}`,
+        status: translateStatus(inv.status || (inv.docstatus === 0 ? 'Draft' : inv.docstatus === 2 ? 'Cancelled' : '')),
+      }))}
+      totalsRow={{
+        code: 'TOTAL FACTURAS',
+        total: `$${Math.round(filteredInvoices.filter((i) => i.docstatus !== 2).reduce((a, i) => a + Number(i.grand_total || 0), 0)).toLocaleString('es-CO')}`,
+        pending: `$${Math.round(filteredInvoices.filter((i) => i.docstatus !== 2).reduce((a, i) => a + Number(i.outstanding_amount || 0), 0)).toLocaleString('es-CO')}`,
+      }}
+      signatureLabels={pdfSignatureLabels}
+      signatureSlots={pdfSignatureSlots}
+    />
+    </>
   );
 }

@@ -53,8 +53,7 @@ import { useDynamicMenu } from '@/hooks/use-dynamic-menu';
 import PageContainer from '@/components/layout/page-container';
 import { QrScannerDialogButton } from '@/features/inventario/components/QrProductLabel';
 import { exportCorporateWorkbook } from '@/lib/export-excel';
-import CorporatePrintHeader from '@/components/print/CorporatePrintHeader';
-import CorporateSignaturesFooter from '@/components/print/CorporateSignaturesFooter';
+import CorporatePdfReport from '@/components/print/CorporatePdfReport';
 import PrintWithSignaturesButton, { usePrintSignatures } from '@/components/print/PrintWithSignaturesButton';
 import { getBatchDestination } from '@/features/compras/utils/batch-destination';
 
@@ -500,8 +499,7 @@ export function LotesListadoView({
 
   return (
     <PageContainer scrollable>
-      <div className='w-full min-w-0 space-y-4'>
-<CorporatePrintHeader title='Reporte en Tiempo Real — Control de Lotes y FEFO' subtitle='Trazabilidad de Lotes para Proceso y Lotes Comerciales' />
+      <div className='w-full min-w-0 space-y-4 print:hidden'>
         {/* Cabecera ejecutiva */}
         <div className='flex flex-col justify-between gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3.5 shadow-xs dark:bg-card lg:flex-row lg:items-center'>
           <div className='min-w-0'>
@@ -1092,10 +1090,41 @@ export function LotesListadoView({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <div className='hidden print:block'>
-        <CorporateSignaturesFooter labels={pdfSignatureLabels} slots={pdfSignatureSlots} />
       </div>
-      </div>
+      <CorporatePdfReport
+        title={destinoFilter === 'DIRECTO' ? 'Control Oficial de Lotes Comerciales (Tiempo Real)' : 'Control Oficial de Lotes para Proceso MP (Tiempo Real)'}
+        subtitle='Trazabilidad FEFO, Durabilidad y Cuarentena'
+        kpis={[
+          { label: 'Total Lotes', value: filteredBatches.length },
+          { label: 'Activos', value: filteredBatches.filter((b) => !b.disabled).length },
+          { label: 'En Cuarentena', value: filteredBatches.filter((b) => b.disabled).length },
+          { label: 'Unidades Totales', value: filteredBatches.reduce((a, b) => a + Number(b.batch_qty || 0), 0).toLocaleString('es-CO') },
+        ]}
+        columns={[
+          { header: 'ID Lote', key: 'id' },
+          { header: 'Código', key: 'item' },
+          { header: 'Producto', key: 'itemName' },
+          { header: 'Cantidad', key: 'qty', align: 'right' },
+          { header: 'Fabricación', key: 'mfg', align: 'center' },
+          { header: 'Vencimiento', key: 'exp', align: 'center' },
+          { header: 'Estado', key: 'status', align: 'center' },
+        ]}
+        rows={filteredBatches.map((b) => ({
+          id: b.batch_id || b.name,
+          item: b.item || '—',
+          itemName: b.item_name || b.item || '—',
+          qty: Number(b.batch_qty || 0).toLocaleString('es-CO'),
+          mfg: b.manufacturing_date || '—',
+          exp: b.expiry_date || 'Sin vencimiento',
+          status: b.disabled ? 'Cuarentena' : 'Activo',
+        }))}
+        totalsRow={{
+          id: 'TOTAL UNIDADES',
+          qty: filteredBatches.reduce((a, b) => a + Number(b.batch_qty || 0), 0).toLocaleString('es-CO'),
+        }}
+        signatureLabels={pdfSignatureLabels}
+        signatureSlots={pdfSignatureSlots}
+      />
     </PageContainer>
   );
 }

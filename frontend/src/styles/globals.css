@@ -155,12 +155,18 @@
     size: A4 portrait;
   }
 
-  /* ── 4. Reset general ── */
+  /* ── 4. Reset general en Blanco y Negro corporativo ── */
   body {
     background: white !important;
     color: black !important;
     font-size: 10pt;
     line-height: 1.4;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  img {
+    filter: grayscale(100%) !important;
   }
 
   /* ── 5. Contenedor principal: quitar padding lateral ── */

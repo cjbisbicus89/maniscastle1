@@ -49,8 +49,7 @@ import PageContainer from '@/components/layout/page-container';
 import { formatNumber } from '@/lib/utils';
 import { useStatusTranslation } from '@/lib/utils/translation-utils';
 import { useDynamicMenu } from '@/hooks/use-dynamic-menu';
-import CorporatePrintHeader from '@/components/print/CorporatePrintHeader';
-import CorporateSignaturesFooter from '@/components/print/CorporateSignaturesFooter';
+import CorporatePdfReport from '@/components/print/CorporatePdfReport';
 import PrintWithSignaturesButton, { usePrintSignatures } from '@/components/print/PrintWithSignaturesButton';
 import { buildArchiveExcelFilename, exportCorporateWorkbook, type ExcelSheetSpec } from '@/lib/export-excel';
 import { ExcelExportDialog, formatAppliedFiltersSummary, type ExcelExportFilterValues } from '@/components/ui/excel-export-dialog';
@@ -400,8 +399,7 @@ export default function ListadoOrdenesPage() {
 
   return (
     <PageContainer scrollable>
-      <div className='w-full min-w-0 space-y-4'>
-<CorporatePrintHeader title='Reporte en Tiempo Real — Órdenes de Compra' subtitle='Módulo de Compras y Abastecimiento' />
+      <div className='w-full min-w-0 space-y-4 print:hidden'>
         {/* Cabecera ejecutiva blanca */}
         <div className='flex flex-col justify-between gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3.5 shadow-xs dark:bg-card lg:flex-row lg:items-center'>
           <div className='min-w-0'>
@@ -843,10 +841,39 @@ export default function ListadoOrdenesPage() {
         ]}
         onExport={handleExportExcel}
       />
-      <div className='hidden print:block'>
-        <CorporateSignaturesFooter labels={pdfSignatureLabels} slots={pdfSignatureSlots} />
       </div>
-      </div>
+      <CorporatePdfReport
+        title='Reporte Oficial de Órdenes de Compra (Tiempo Real)'
+        subtitle='Módulo de Compras y Abastecimiento'
+        kpis={[
+          { label: 'Total Órdenes', value: total },
+          { label: 'Pendientes Recepción', value: pageStats.pendingReceipt },
+          { label: 'Borradores', value: pageStats.drafts },
+          { label: 'Monto Visible COP', value: `$${Math.round(pageStats.pageAmount).toLocaleString('es-CO')}` },
+        ]}
+        columns={[
+          { header: 'Código OC', key: 'code' },
+          { header: 'Proveedor', key: 'supplier' },
+          { header: 'Fecha Orden', key: 'orderDate', align: 'center' },
+          { header: 'Fecha Entrega', key: 'deliveryDate', align: 'center' },
+          { header: 'Total COP', key: 'total', align: 'right' },
+          { header: 'Estado', key: 'status', align: 'center' },
+        ]}
+        rows={filteredOrders.map((o) => ({
+          code: o.name,
+          supplier: o.supplier_name || o.supplier || '—',
+          orderDate: o.transaction_date || '—',
+          deliveryDate: o.schedule_date || '—',
+          total: `$${Math.round(Number(o.grand_total || 0)).toLocaleString('es-CO')}`,
+          status: translateStatus(o.status || (o.docstatus === 0 ? 'Draft' : o.docstatus === 2 ? 'Cancelled' : '')),
+        }))}
+        totalsRow={{
+          code: 'TOTAL GENERAL',
+          total: `$${Math.round(pageStats.pageAmount).toLocaleString('es-CO')}`,
+        }}
+        signatureLabels={pdfSignatureLabels}
+        signatureSlots={pdfSignatureSlots}
+      />
     </PageContainer>
   );
 }

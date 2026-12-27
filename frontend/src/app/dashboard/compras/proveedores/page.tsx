@@ -5,8 +5,7 @@ import { fetchClient } from '@/lib/api/fetch-client';
 import { useDynamicMenu } from '@/hooks/use-dynamic-menu';
 import PageContainer from '@/components/layout/page-container';
 import { downloadCsv } from '@/lib/export-csv';
-import CorporatePrintHeader from '@/components/print/CorporatePrintHeader';
-import CorporateSignaturesFooter from '@/components/print/CorporateSignaturesFooter';
+import CorporatePdfReport from '@/components/print/CorporatePdfReport';
 import PrintWithSignaturesButton, { usePrintSignatures } from '@/components/print/PrintWithSignaturesButton';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -417,8 +416,7 @@ export default function ProveedoresPage() {
 
   return (
     <PageContainer scrollable>
-      <div className='w-full min-w-0 space-y-4'>
-<CorporatePrintHeader title='Directorio en Tiempo Real — Proveedores' subtitle='Gestión de Proveedores · Manis Castle' />
+      <div className='w-full min-w-0 space-y-4 print:hidden'>
         {/* Encabezado ejecutivo blanco */}
         <div className='flex flex-col justify-between gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3.5 shadow-xs dark:bg-card lg:flex-row lg:items-center'>
           <div className='min-w-0'>
@@ -919,10 +917,34 @@ export default function ProveedoresPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <div className='hidden print:block'>
-        <CorporateSignaturesFooter labels={pdfSignatureLabels} slots={pdfSignatureSlots} />
       </div>
-      </div>
+      <CorporatePdfReport
+        title='Directorio Oficial de Proveedores (Tiempo Real)'
+        subtitle='Módulo de Compras y Abastecimiento'
+        kpis={[
+          { label: 'Total Proveedores', value: suppliers.length },
+          { label: 'Proveedores Activos', value: activeCount },
+          { label: 'Registros Filtrados', value: filteredSuppliers.length },
+        ]}
+        columns={[
+          { header: 'Proveedor', key: 'name' },
+          { header: 'Grupo / Categoría', key: 'group' },
+          { header: 'Tipo', key: 'type', align: 'center' },
+          { header: 'NIT / ID Fiscal', key: 'taxId', align: 'center' },
+          { header: 'País', key: 'country', align: 'center' },
+          { header: 'Estado', key: 'status', align: 'center' },
+        ]}
+        rows={filteredSuppliers.map((s) => ({
+          name: s.supplier_name || s.name,
+          group: s.supplier_group || '—',
+          type: s.supplier_type || '—',
+          taxId: s.tax_id || '—',
+          country: s.country || 'Colombia',
+          status: s.disabled ? 'Inactivo' : 'Activo',
+        }))}
+        signatureLabels={pdfSignatureLabels}
+        signatureSlots={pdfSignatureSlots}
+      />
     </PageContainer>
   );
 }

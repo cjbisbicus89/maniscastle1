@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import PageContainer from '@/components/layout/page-container';
 import CorporateSignaturesFooter from '@/components/print/CorporateSignaturesFooter';
+import { CorporatePrintWatermark } from '@/components/print/CorporatePdfReport';
 import PrintWithSignaturesButton, {
   usePrintSignatures,
 } from '@/components/print/PrintWithSignaturesButton';
@@ -161,21 +162,22 @@ export default function StockActualPage() {
         </div>
       }
     >
-      <div className='mb-4 hidden items-center justify-between border-b-2 border-emerald-800 pb-3 print:flex'>
+      <CorporatePrintWatermark />
+      <div className='mb-4 hidden items-center justify-between border-b-2 border-black pb-3 grayscale print:flex'>
         <div className='flex items-center gap-3'>
-          <img src='/logo-real.png' alt="Mani's Castle" className='h-11 w-auto object-contain' />
+          <img src='/logo-real.png' alt="Mani's Castle" className='h-11 w-auto object-contain grayscale contrast-125' />
           <div>
-            <p className='text-base font-bold text-emerald-900'>Mani&apos;s Castle S.A.S.</p>
-            <p className='text-xs font-semibold uppercase tracking-wide text-slate-600'>
+            <p className='text-base font-bold text-black'>Mani&apos;s Castle S.A.S.</p>
+            <p className='text-xs font-semibold uppercase tracking-wide text-neutral-700'>
               Planilla Oficial de Stock Actual y Conteo Físico
             </p>
           </div>
         </div>
-        <div className='text-right text-xs text-slate-600'>
-          <p className='font-semibold text-slate-900'>
+        <div className='text-right text-xs text-neutral-700'>
+          <p className='font-semibold text-black'>
             Bodega: {warehouseFilter || 'Todas las bodegas'}
           </p>
-          <p>Emitido: {new Date().toLocaleString('es-CO')}</p>
+          <p>Emitido en tiempo real: {new Date().toLocaleString('es-CO')}</p>
         </div>
       </div>
 
