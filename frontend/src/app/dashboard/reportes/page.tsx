@@ -3,15 +3,17 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import PageContainer from '@/components/layout/page-container';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import { fetchClient } from '@/lib/api/fetch-client';
 import { downloadCsv } from '@/lib/export-csv';
 import { useDynamicMenu } from '@/hooks/use-dynamic-menu';
@@ -21,137 +23,71 @@ import {
   IconArrowRight,
   IconBuildingFactory,
   IconCash,
-  IconChartBar,
-  IconClipboardList,
   IconDownload,
   IconFileInvoice,
   IconHistory,
+  IconMail,
   IconPackage,
   IconPrinter,
   IconRefresh,
+  IconSearch,
   IconShieldCheck,
   IconShieldLock,
   IconShoppingCart,
   IconTruckDelivery,
+  IconX,
 } from '@tabler/icons-react';
 
-interface ReportCardConfig {
+type ReportArea =
+  | 'Comercial'
+  | 'Inventario'
+  | 'Producción'
+  | 'Compras'
+  | 'Calidad'
+  | 'Administración';
+
+type ReportType =
+  | 'Financiero'
+  | 'Tiempo Real'
+  | 'FEFO'
+  | 'Logística'
+  | 'Operativo'
+  | 'Auditoría';
+
+interface ReportMetrics {
+  totalBilled: number;
+  pendingReceivable: number;
+  salesCount: number;
+  workOrdersTotal: number;
+  workOrdersActive: number;
+  batchesTotal: number;
+  fefoAlertCount: number;
+  suppliers: number;
+  purchaseOrders: number;
+  purchaseReceipts: number;
+  qualityInspections: number;
+}
+
+interface ReportRowConfig {
+  id: string;
   title: string;
   description: string;
   href: string;
-  category:
-    | 'Comercial'
-    | 'Inventario'
-    | 'Producción'
-    | 'Compras'
-    | 'Calidad'
-    | 'Administración';
+  category: ReportArea;
+  reportType: ReportType;
   icon: React.ComponentType<{ className?: string }>;
-  accent: string;
-  badgeText?: string;
+  iconBoxClass: string;
+  getLiveStat: (m: ReportMetrics) => string;
 }
 
-const REPORT_CARDS: ReportCardConfig[] = [
-  {
-    title: 'Centro de Facturación y Cartera',
-    description:
-      'Consolidado financiero de facturas emitidas, ventas POS, recaudo efectivo y saldo pendiente por cliente.',
-    href: '/dashboard/facturacion',
-    category: 'Comercial',
-    icon: IconCash,
-    accent: 'text-emerald-700',
-    badgeText: 'Financiero',
-  },
-  {
-    title: 'Listado de Ventas y POS',
-    description:
-      'Detalle operativo de ventas en punto de venta, facturas comerciales y desempeño diario.',
-    href: '/dashboard/ventas/listado',
-    category: 'Comercial',
-    icon: IconFileInvoice,
-    accent: 'text-teal-600',
-    badgeText: 'Proceso 4',
-  },
-  {
-    title: 'Stock Actual en Tiempo Real',
-    description:
-      'Existencias actualizadas de materia prima y producto terminado por bodega con alertas de reposición.',
-    href: '/dashboard/inventario/stock',
-    category: 'Inventario',
-    icon: IconPackage,
-    accent: 'text-blue-600',
-    badgeText: 'Tiempo real',
-  },
-  {
-    title: 'Lotes PT y Control FEFO',
-    description:
-      'Trazabilidad de producto terminado, semáforo de vencimientos próximos (≤30 días) y lotes en cuarentena.',
-    href: '/dashboard/inventario/lotes-pt/listado',
-    category: 'Inventario',
-    icon: IconAlertTriangle,
-    accent: 'text-amber-600',
-    badgeText: 'FEFO',
-  },
-  {
-    title: 'Historial de Movimientos de Inventario',
-    description:
-      'Trazabilidad completa de ingresos, salidas, traslados del Proceso 3 y despachos a módulos.',
-    href: '/dashboard/inventario/historial',
-    category: 'Inventario',
-    icon: IconHistory,
-    accent: 'text-indigo-600',
-    badgeText: 'Proceso 3',
-  },
-  {
-    title: 'Órdenes de Fabricación y Merma',
-    description:
-      'Avance de producción en planta, consumo de materia prima, estaciones y control de merma.',
-    href: '/dashboard/produccion/ordenes/listado',
-    category: 'Producción',
-    icon: IconBuildingFactory,
-    accent: 'text-orange-600',
-    badgeText: 'Proceso 2',
-  },
-  {
-    title: 'Reportes de Compras y Proveedores',
-    description:
-      'Análisis de órdenes de compra, recepciones físicas por proveedor y montos acumulados.',
-    href: '/dashboard/compras/reportes',
-    category: 'Compras',
-    icon: IconShoppingCart,
-    accent: 'text-green-600',
-    badgeText: 'Proceso 1',
-  },
-  {
-    title: 'Control de Calidad Materia Prima',
-    description:
-      'Resumen de inspecciones de humedad, inocuidad, aprobaciones y rechazos por lote recibido.',
-    href: '/dashboard/compras/calidad/listado',
-    category: 'Calidad',
-    icon: IconShieldCheck,
-    accent: 'text-green-700',
-    badgeText: 'Inocuidad',
-  },
-  {
-    title: 'Auditoría y Control Interno',
-    description:
-      'Historial automático de cambios (dato anterior → nuevo) y aprobaciones con Control Dual.',
-    href: '/dashboard/user-admin?tab=audit',
-    category: 'Administración',
-    icon: IconShieldLock,
-    accent: 'text-rose-600',
-    badgeText: 'Control Interno',
-  },
-];
-
-function extractList(res: PromiseSettledResult<any>): any[] {
-  if (res.status !== 'fulfilled') return [];
-  const val = res.value;
-  if (Array.isArray(val?.data?.data)) return val.data.data;
-  if (Array.isArray(val?.data)) return val.data;
-  if (Array.isArray(val)) return val;
-  return [];
-}
+const AREA_BADGE_CLASSES: Record<ReportArea, string> = {
+  Comercial: 'border-emerald-200 bg-emerald-50 text-emerald-800',
+  Inventario: 'border-blue-200 bg-blue-50 text-blue-800',
+  Producción: 'border-amber-200 bg-amber-50 text-amber-800',
+  Compras: 'border-green-200 bg-green-50 text-green-800',
+  Calidad: 'border-teal-200 bg-teal-50 text-teal-800',
+  Administración: 'border-rose-200 bg-rose-50 text-rose-800',
+};
 
 function formatCop(amount: number): string {
   try {
@@ -163,6 +99,170 @@ function formatCop(amount: number): string {
   } catch {
     return `$${Math.round(Number(amount) || 0).toLocaleString('es-CO')}`;
   }
+}
+
+const REPORT_ROWS: ReportRowConfig[] = [
+  {
+    id: 'facturacion',
+    title: 'Centro de Facturación y Cartera',
+    description: 'Facturas emitidas, recaudos confirmados y saldo pendiente por cliente.',
+    href: '/dashboard/facturacion',
+    category: 'Comercial',
+    reportType: 'Financiero',
+    icon: IconCash,
+    iconBoxClass: 'bg-emerald-50 text-emerald-700 ring-emerald-200/70',
+    getLiveStat: (m) => `${formatCop(m.totalBilled)} facturado`,
+  },
+  {
+    id: 'pos-caja',
+    title: 'Punto de Venta y Cierre de Caja Diario',
+    description: 'Ventas de mostrador, arqueo diario y planilla imprimible de cierre de caja.',
+    href: '/dashboard/ventas/pos',
+    category: 'Comercial',
+    reportType: 'Financiero',
+    icon: IconFileInvoice,
+    iconBoxClass: 'bg-teal-50 text-teal-700 ring-teal-200/70',
+    getLiveStat: (m) => `${m.salesCount} confirmadas`,
+  },
+  {
+    id: 'ventas-listado',
+    title: 'Listado General de Ventas',
+    description: 'Histórico comercial por cliente, estado de pago y documentos emitidos.',
+    href: '/dashboard/ventas/listado',
+    category: 'Comercial',
+    reportType: 'Operativo',
+    icon: IconFileInvoice,
+    iconBoxClass: 'bg-emerald-50 text-emerald-700 ring-emerald-200/70',
+    getLiveStat: (m) => `${formatCop(m.pendingReceivable)} por cobrar`,
+  },
+  {
+    id: 'stock-actual',
+    title: 'Stock Actual, Alertas FEFO y Cuarentena',
+    description: 'Existencias por bodega, productos próximos a vencer, cuarentena y bajas.',
+    href: '/dashboard/inventario/stock',
+    category: 'Inventario',
+    reportType: 'Tiempo Real',
+    icon: IconPackage,
+    iconBoxClass: 'bg-blue-50 text-blue-700 ring-blue-200/70',
+    getLiveStat: (m) =>
+      m.fefoAlertCount > 0 ? `${m.fefoAlertCount} alertas FEFO` : 'Stock al día',
+  },
+  {
+    id: 'rutas-entrega',
+    title: 'Rutas de Entrega y Control de Reparto',
+    description: 'Las 3 rutas de distribución, vehículos, conductores y horarios de salida.',
+    href: '/dashboard/inventario/rutas',
+    category: 'Inventario',
+    reportType: 'Logística',
+    icon: IconTruckDelivery,
+    iconBoxClass: 'bg-blue-50 text-blue-700 ring-blue-200/70',
+    getLiveStat: () => '3 rutas activas',
+  },
+  {
+    id: 'historial-movimientos',
+    title: 'Historial de Movimientos de Inventario',
+    description: 'Entradas, salidas, mermas, traslados entre bodegas y saldos resultantes.',
+    href: '/dashboard/inventario/historial',
+    category: 'Inventario',
+    reportType: 'Auditoría',
+    icon: IconHistory,
+    iconBoxClass: 'bg-indigo-50 text-indigo-700 ring-indigo-200/70',
+    getLiveStat: () => 'Trazabilidad completa',
+  },
+  {
+    id: 'lotes-fabricados',
+    title: 'Lotes Fabricados y Control FEFO',
+    description: 'Lotes de producto terminado, vida útil, vencimientos y cuarentena.',
+    href: '/dashboard/inventario/lotes-pt/listado',
+    category: 'Inventario',
+    reportType: 'FEFO',
+    icon: IconAlertTriangle,
+    iconBoxClass: 'bg-amber-50 text-amber-700 ring-amber-200/70',
+    getLiveStat: (m) => `${m.batchesTotal} lotes activos`,
+  },
+  {
+    id: 'lotes-comerciales',
+    title: 'Lotes Comerciales (Ingreso Directo)',
+    description: 'Productos ya procesados listos para venta directa sin pasar por planta.',
+    href: '/dashboard/compras/lotes-directos',
+    category: 'Inventario',
+    reportType: 'Operativo',
+    icon: IconPackage,
+    iconBoxClass: 'bg-sky-50 text-sky-700 ring-sky-200/70',
+    getLiveStat: () => 'Listo para venta',
+  },
+  {
+    id: 'ordenes-produccion',
+    title: 'Órdenes de Producción y Mermas',
+    description: 'Avance de planta, consumo de materia prima, empaque y sellado.',
+    href: '/dashboard/produccion/ordenes/listado',
+    category: 'Producción',
+    reportType: 'Operativo',
+    icon: IconBuildingFactory,
+    iconBoxClass: 'bg-orange-50 text-orange-700 ring-orange-200/70',
+    getLiveStat: (m) => `${m.workOrdersActive} activas / ${m.workOrdersTotal} tot.`,
+  },
+  {
+    id: 'reportes-compras',
+    title: 'Reportes de Compras y Proveedores',
+    description: 'Análisis de órdenes de compra, recepciones físicas y montos por proveedor.',
+    href: '/dashboard/compras/reportes',
+    category: 'Compras',
+    reportType: 'Financiero',
+    icon: IconShoppingCart,
+    iconBoxClass: 'bg-green-50 text-green-700 ring-green-200/70',
+    getLiveStat: (m) => `${m.purchaseOrders} órdenes · ${m.purchaseReceipts} recep.`,
+  },
+  {
+    id: 'calidad-mp',
+    title: 'Control de Calidad e Inocuidad',
+    description: 'Inspecciones de humedad, aprobaciones y rechazos de lotes recibidos.',
+    href: '/dashboard/compras/calidad/listado',
+    category: 'Calidad',
+    reportType: 'FEFO',
+    icon: IconShieldCheck,
+    iconBoxClass: 'bg-teal-50 text-teal-700 ring-teal-200/70',
+    getLiveStat: (m) => `${m.qualityInspections} inspecciones`,
+  },
+  {
+    id: 'correos-alertas',
+    title: 'Gestor de Correos y Alertas Diarias',
+    description: 'Envío de alertas automáticas FEFO/Stock, historial de correos y plantillas.',
+    href: '/dashboard/correos',
+    category: 'Administración',
+    reportType: 'Operativo',
+    icon: IconMail,
+    iconBoxClass: 'bg-rose-50 text-rose-700 ring-rose-200/70',
+    getLiveStat: () => 'Alerta 8:00 AM',
+  },
+  {
+    id: 'auditoria',
+    title: 'Auditoría y Control Interno',
+    description: 'Registro de cambios por usuario, permisos RBAC y control dual.',
+    href: '/dashboard/user-admin?tab=audit',
+    category: 'Administración',
+    reportType: 'Auditoría',
+    icon: IconShieldLock,
+    iconBoxClass: 'bg-rose-50 text-rose-700 ring-rose-200/70',
+    getLiveStat: () => 'Control dual activo',
+  },
+];
+
+function normalizeText(value: string): string {
+  return value
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim();
+}
+
+function extractList(res: PromiseSettledResult<any>): any[] {
+  if (res.status !== 'fulfilled') return [];
+  const val = res.value;
+  if (Array.isArray(val?.data?.data)) return val.data.data;
+  if (Array.isArray(val?.data)) return val.data;
+  if (Array.isArray(val)) return val;
+  return [];
 }
 
 function diffDaysFromToday(dateStr?: string | null): number | null {
@@ -178,18 +278,16 @@ export default function CentroReportesPage() {
   const { activeRole, canAccessPath } = useDynamicMenu();
   const [loading, setLoading] = useState(true);
   const [selectedCategory, setSelectedCategory] = useState<string>('Todos');
-  const [metrics, setMetrics] = useState({
-    // Comercial
+  const [selectedType, setSelectedType] = useState<string>('ALL');
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [metrics, setMetrics] = useState<ReportMetrics>({
     totalBilled: 0,
     pendingReceivable: 0,
     salesCount: 0,
-    // Producción
     workOrdersTotal: 0,
     workOrdersActive: 0,
-    // Inventario / FEFO
     batchesTotal: 0,
     fefoAlertCount: 0,
-    // Compras y Calidad
     suppliers: 0,
     purchaseOrders: 0,
     purchaseReceipts: 0,
@@ -234,9 +332,7 @@ export default function CentroReportesPage() {
             ? fetchClient<any>(`/api/resource/Work%20Order${q(['name', 'status', 'docstatus'])}`)
             : Promise.resolve({ data: [] }),
           canInventario
-            ? fetchClient<any>(
-                `/api/resource/Batch${q(['name', 'disabled', 'expiry_date'])}`,
-              )
+            ? fetchClient<any>(`/api/resource/Batch${q(['name', 'disabled', 'expiry_date'])}`)
             : Promise.resolve({ data: [] }),
           canVentas
             ? fetchClient<any>(
@@ -312,7 +408,7 @@ export default function CentroReportesPage() {
   }, [loadMetrics]);
 
   const visibleReports = useMemo(
-    () => REPORT_CARDS.filter((card) => canAccessPath(card.href)),
+    () => REPORT_ROWS.filter((row) => canAccessPath(row.href)),
     [canAccessPath],
   );
 
@@ -321,10 +417,28 @@ export default function CentroReportesPage() {
     return ['Todos', ...cats];
   }, [visibleReports]);
 
+  const availableTypes = useMemo(
+    () => Array.from(new Set(visibleReports.map((r) => r.reportType))),
+    [visibleReports],
+  );
+
   const filteredReports = useMemo(() => {
-    if (selectedCategory === 'Todos') return visibleReports;
-    return visibleReports.filter((r) => r.category === selectedCategory);
-  }, [visibleReports, selectedCategory]);
+    const q = normalizeText(searchQuery);
+    return visibleReports.filter((r) => {
+      if (selectedCategory !== 'Todos' && r.category !== selectedCategory) return false;
+      if (selectedType !== 'ALL' && r.reportType !== selectedType) return false;
+      if (!q) return true;
+      return (
+        normalizeText(r.title).includes(q) ||
+        normalizeText(r.description).includes(q) ||
+        normalizeText(r.category).includes(q) ||
+        normalizeText(r.reportType).includes(q)
+      );
+    });
+  }, [visibleReports, selectedCategory, selectedType, searchQuery]);
+
+  const hasActiveFilters =
+    selectedCategory !== 'Todos' || selectedType !== 'ALL' || searchQuery.trim().length > 0;
 
   const handleExportSummary = () => {
     const rows: Array<Array<string | number>> = [];
@@ -338,8 +452,8 @@ export default function CentroReportesPage() {
       rows.push(['Inventario', 'Lotes en Alerta FEFO (≤30 días o vencidos)', metrics.fefoAlertCount]);
     }
     if (canProduccion) {
-      rows.push(['Producción', 'Órdenes de Fabricación Totales', metrics.workOrdersTotal]);
-      rows.push(['Producción', 'Órdenes de Fabricación Activas', metrics.workOrdersActive]);
+      rows.push(['Producción', 'Órdenes de Producción Totales', metrics.workOrdersTotal]);
+      rows.push(['Producción', 'Órdenes de Producción Activas', metrics.workOrdersActive]);
     }
     if (canCompras) {
       rows.push(['Compras', 'Proveedores Registrados', metrics.suppliers]);
@@ -401,12 +515,16 @@ export default function CentroReportesPage() {
         </div>
       }
     >
-      <div className='space-y-6'>
+      <div className='space-y-5'>
         {/* Encabezado Ejecutivo Corporativo solo visible en Impresión / PDF */}
         <div className='hidden border-b-2 border-emerald-800 pb-4 print:block'>
           <div className='flex items-center justify-between'>
             <div className='flex items-center gap-3'>
-              <img src='/logo-real.png' alt="Mani's Castle" className='h-12 w-auto object-contain' />
+              <img
+                src='/images/logo-real.png'
+                alt="Mani's Castle"
+                className='h-12 w-auto object-contain'
+              />
               <div>
                 <h2 className='text-lg font-bold text-emerald-900'>
                   MANI&apos;S CASTLE · REPORTE EJECUTIVO GENERAL
@@ -422,6 +540,7 @@ export default function CentroReportesPage() {
             </div>
           </div>
         </div>
+
         {/* Bloque 1: Indicadores Comerciales, Producción e Inventario */}
         {(canVentas || canProduccion || canInventario) && (
           <div className='grid grid-cols-2 gap-3 lg:grid-cols-4'>
@@ -465,14 +584,14 @@ export default function CentroReportesPage() {
                 }`}
               >
                 <p
-                  className={`text-[11px] font-semibold uppercase tracking-wide ${
+                  className={`truncate text-[11px] font-semibold uppercase tracking-wide ${
                     metrics.fefoAlertCount > 0 ? 'text-rose-700' : 'text-muted-foreground'
                   }`}
                 >
                   Alertas FEFO (≤30d)
                 </p>
                 <p
-                  className={`mt-1 text-2xl font-bold ${
+                  className={`mt-1 truncate text-2xl font-bold leading-none tabular-nums ${
                     metrics.fefoAlertCount > 0 ? 'text-rose-700' : 'text-foreground'
                   }`}
                 >
@@ -524,85 +643,194 @@ export default function CentroReportesPage() {
           </div>
         )}
 
-        {/* Catálogo de Reportes habilitados por RBAC con filtro por área */}
-        <div className='space-y-4'>
-          <div className='flex flex-col gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3 shadow-xs dark:bg-card sm:flex-row sm:items-center sm:justify-between'>
-            <h2 className='text-base font-bold'>Reportes y Consultas Disponibles</h2>
-            {availableCategories.length > 2 && (
-              <div className='flex flex-wrap items-center gap-1.5'>
-                {availableCategories.map((cat) => (
-                  <Button
-                    key={cat}
+        {/* Barra profesional de búsqueda y filtros por área/tipo */}
+        <div className='space-y-3 rounded-xl border border-emerald-950/10 bg-white p-3.5 shadow-xs dark:bg-card print:hidden'>
+          <div className='flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between'>
+            <div className='flex flex-1 flex-wrap items-center gap-2'>
+              <div className='relative min-w-[220px] flex-1 sm:max-w-sm'>
+                <IconSearch className='pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground' />
+                <Input
+                  type='search'
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder='Buscar reporte (cartera, stock, rutas, lotes)...'
+                  className='h-9 bg-white pl-9 pr-8 text-xs'
+                />
+                {searchQuery && (
+                  <button
                     type='button'
-                    size='sm'
-                    variant={selectedCategory === cat ? 'default' : 'outline'}
-                    className={
-                      selectedCategory === cat
-                        ? 'h-8 bg-emerald-700 px-3 text-xs text-white hover:bg-emerald-800'
-                        : 'h-8 bg-white px-3 text-xs'
-                    }
-                    onClick={() => setSelectedCategory(cat)}
+                    onClick={() => setSearchQuery('')}
+                    aria-label='Limpiar búsqueda'
+                    className='absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:bg-muted'
                   >
-                    {cat}
-                  </Button>
-                ))}
+                    <IconX className='h-3.5 w-3.5' />
+                  </button>
+                )}
               </div>
-            )}
+
+              <select
+                aria-label='Filtrar por tipo de reporte'
+                value={selectedType}
+                onChange={(e) => setSelectedType(e.target.value)}
+                className='h-9 rounded-md border border-input bg-white px-2.5 text-xs font-medium'
+              >
+                <option value='ALL'>Todos los tipos</option>
+                {availableTypes.map((tp) => (
+                  <option key={tp} value={tp}>
+                    {tp}
+                  </option>
+                ))}
+              </select>
+
+              {hasActiveFilters && (
+                <Button
+                  type='button'
+                  size='sm'
+                  variant='ghost'
+                  onClick={() => {
+                    setSelectedCategory('Todos');
+                    setSelectedType('ALL');
+                    setSearchQuery('');
+                  }}
+                  className='h-9 gap-1 px-2.5 text-xs text-muted-foreground hover:text-foreground'
+                >
+                  <IconX className='h-3.5 w-3.5' />
+                  Limpiar
+                </Button>
+              )}
+            </div>
+
+            <div className='text-xs font-medium text-muted-foreground'>
+              Mostrando <strong className='text-foreground'>{filteredReports.length}</strong> de{' '}
+              {visibleReports.length} reportes
+            </div>
           </div>
 
-          {filteredReports.length === 0 ? (
-            <Card className='rounded-xl border border-emerald-950/10 bg-white shadow-xs dark:bg-card'>
-              <CardContent className='py-8 text-center text-sm text-muted-foreground'>
-                Tu rol actual no tiene módulos de reporte habilitados en esta categoría. Solicita
-                acceso a un Administrador si necesitas consultar reportes adicionales.
-              </CardContent>
-            </Card>
-          ) : (
-            <div className='grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3'>
-              {filteredReports.map((report) => {
-                const Icon = report.icon;
-                return (
-                  <Card
-                    key={report.href}
-                    className='flex flex-col justify-between rounded-xl border border-emerald-950/10 bg-white shadow-xs transition hover:border-emerald-300/80 hover:shadow-sm dark:bg-card'
-                  >
-                    <CardHeader className='space-y-2'>
-                      <div className='flex items-center justify-between'>
-                        <div className='flex items-center gap-2'>
-                          <Icon className={`h-5 w-5 ${report.accent}`} />
-                          <span className='text-xs font-medium text-muted-foreground'>
-                            {report.category}
-                          </span>
-                        </div>
-                        {report.badgeText && (
-                          <Badge variant='outline' className='bg-slate-50 text-[11px]'>
-                            {report.badgeText}
-                          </Badge>
-                        )}
-                      </div>
-                      <CardTitle className='text-base'>{report.title}</CardTitle>
-                    </CardHeader>
-                    <CardContent className='pt-0'>
-                      <Link href={report.href}>
-                        <Button variant='outline' size='sm' className='h-9 w-full justify-between bg-white text-xs'>
-                          <span>Abrir reporte</span>
-                          <IconArrowRight className='h-4 w-4' />
-                        </Button>
-                      </Link>
-                    </CardContent>
-                  </Card>
-                );
-              })}
+          {availableCategories.length > 2 && (
+            <div className='flex flex-wrap items-center gap-1.5 border-t border-emerald-950/10 pt-2.5'>
+              {availableCategories.map((cat) => (
+                <Button
+                  key={cat}
+                  type='button'
+                  size='sm'
+                  variant={selectedCategory === cat ? 'default' : 'outline'}
+                  className={
+                    selectedCategory === cat
+                      ? 'h-8 bg-emerald-700 px-3 text-xs font-semibold text-white hover:bg-emerald-800'
+                      : 'h-8 bg-white px-3 text-xs text-slate-700 hover:bg-emerald-50'
+                  }
+                  onClick={() => setSelectedCategory(cat)}
+                >
+                  {cat}
+                </Button>
+              ))}
             </div>
           )}
         </div>
 
+        {/* Lista Ejecutiva Corporativa (reemplaza los cuadros grandes) */}
+        <div className='overflow-hidden rounded-xl border border-emerald-950/10 bg-white shadow-xs dark:bg-card'>
+          <Table>
+            <TableHeader className='bg-slate-50/80 dark:bg-muted/40'>
+              <TableRow>
+                <TableHead className='min-w-[260px] text-[11px] font-semibold uppercase tracking-wider text-slate-500'>
+                  Reporte / Descripción
+                </TableHead>
+                <TableHead className='w-[130px] text-[11px] font-semibold uppercase tracking-wider text-slate-500'>
+                  Área
+                </TableHead>
+                <TableHead className='w-[120px] text-[11px] font-semibold uppercase tracking-wider text-slate-500'>
+                  Tipo
+                </TableHead>
+                <TableHead className='w-[175px] text-right text-[11px] font-semibold uppercase tracking-wider text-slate-500'>
+                  Indicador en Vivo
+                </TableHead>
+                <TableHead className='w-[110px] text-right text-[11px] font-semibold uppercase tracking-wider text-slate-500 print:hidden'>
+                  Acción
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filteredReports.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={5} className='py-10 text-center text-sm text-muted-foreground'>
+                    No se encontraron reportes con los filtros seleccionados.
+                  </TableCell>
+                </TableRow>
+              ) : (
+                filteredReports.map((report) => {
+                  const Icon = report.icon;
+                  return (
+                    <TableRow key={report.id} className='hover:bg-emerald-50/30'>
+                      <TableCell>
+                        <div className='flex items-start gap-3'>
+                          <span
+                            className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ring-1 ${report.iconBoxClass}`}
+                          >
+                            <Icon className='h-4 w-4' />
+                          </span>
+                          <div className='min-w-0'>
+                            <p className='text-sm font-semibold text-foreground'>{report.title}</p>
+                            <p className='mt-0.5 text-xs text-muted-foreground'>
+                              {report.description}
+                            </p>
+                          </div>
+                        </div>
+                      </TableCell>
+                      <TableCell className='whitespace-nowrap'>
+                        <Badge
+                          variant='outline'
+                          className={`text-[11px] font-semibold ${AREA_BADGE_CLASSES[report.category]}`}
+                        >
+                          {report.category}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className='whitespace-nowrap'>
+                        <Badge
+                          variant='outline'
+                          className='border-slate-200 bg-slate-50 text-[11px] font-medium text-slate-700'
+                        >
+                          {report.reportType}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className='whitespace-nowrap text-right font-mono text-xs font-semibold tabular-nums text-slate-800'>
+                        {loading ? '...' : report.getLiveStat(metrics)}
+                      </TableCell>
+                      <TableCell className='whitespace-nowrap text-right print:hidden'>
+                        <Link href={report.href}>
+                          <Button
+                            variant='outline'
+                            size='sm'
+                            className='h-8 gap-1 border-emerald-700/25 bg-white px-3 text-xs font-semibold text-emerald-800 hover:bg-emerald-50'
+                          >
+                            Abrir
+                            <IconArrowRight className='h-3.5 w-3.5' />
+                          </Button>
+                        </Link>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })
+              )}
+            </TableBody>
+          </Table>
+        </div>
+
         {/* Pie de Firmas Ejecutivo solo visible en Impresión / PDF */}
         <div className='hidden pt-10 print:block'>
-          <div className='grid grid-cols-3 gap-8 pt-8 text-center text-xs'>
-            <div className='border-t border-slate-400 pt-2 font-medium'>Elaborado por</div>
-            <div className='border-t border-slate-400 pt-2 font-medium'>Revisado por (Contabilidad / Auditoría)</div>
-            <div className='border-t border-slate-400 pt-2 font-medium'>Aprobado por (Gerencia)</div>
+          <div className='grid grid-cols-3 gap-8 text-center text-xs text-slate-700'>
+            <div className='border-t border-slate-400 pt-2'>
+              <p className='font-semibold'>Elaborado por</p>
+              <p className='text-[11px] text-slate-500'>{activeRole?.name || 'Administración'}</p>
+            </div>
+            <div className='border-t border-slate-400 pt-2'>
+              <p className='font-semibold'>Revisado por</p>
+              <p className='text-[11px] text-slate-500'>Contabilidad / Operaciones</p>
+            </div>
+            <div className='border-t border-slate-400 pt-2'>
+              <p className='font-semibold'>Aprobado por</p>
+              <p className='text-[11px] text-slate-500'>Gerencia General · Mani&apos;s Castle</p>
+            </div>
           </div>
         </div>
       </div>
