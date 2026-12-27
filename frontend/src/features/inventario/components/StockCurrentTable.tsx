@@ -6,10 +6,21 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { useCurrentStock } from '../hooks/useRealtimeStock';
 import purchaseManagementService from '@/features/compras/services/purchase-management.service';
+import inventoryManagementService from '@/features/inventario/services/inventory-management.service';
 import type { Batch } from '@/features/compras/types/purchase.types';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle
+} from '@/components/ui/dialog';
 import {
   Table,
   TableBody,
@@ -20,8 +31,31 @@ import {
   TableRow
 } from '@/components/ui/table';
 import { TablePagination } from '@/components/ui/table-pagination';
-import { AlertTriangle, CheckCircle2, Eye, ShieldAlert, XCircle } from 'lucide-react';
+import {
+  AlertTriangle,
+  ArrowRightLeft,
+  CheckCircle2,
+  Eye,
+  Loader2,
+  ShieldAlert,
+  ShieldCheck,
+  Trash2,
+  XCircle
+} from 'lucide-react';
 import type { StockCurrentFilters } from '../types/realtime-stock.types';
+
+interface StockBinRow {
+  name: string;
+  item_code: string;
+  warehouse: string;
+  actual_qty: number;
+  reserved_qty: number;
+  ordered_qty: number;
+  projected_qty: number;
+  stock_value: number;
+  valuation_rate: number;
+  stock_uom: string;
+}
 
 const fmt = (n: number, max = 2) =>
   new Intl.NumberFormat('es-CO', {
@@ -31,7 +65,17 @@ const fmt = (n: number, max = 2) =>
 
 const PAGE_SIZE = 20;
 
+const WRITE_OFF_REASONS = [
+  'Producto vencido (FEFO)',
+  'Daño / Humedad / Contaminación',
+  'Merma de proceso / empaque',
+  'Rechazo de Control de Calidad',
+  'Ajuste por conteo físico',
+  'Otro motivo'
+];
+
 type RotationFilter = 'ALL' | 'EXPIRING_SOON' | 'EXPIRED' | 'QUARANTINE';
+type ActionTab = 'ISSUE' | 'TRANSFER' | 'QUARANTINE';
 
 interface ItemFefoSummary {
   status: 'EXPIRED' | 'EXPIRING_SOON' | 'VALID' | 'NO_BATCH';
@@ -42,6 +86,7 @@ interface ItemFefoSummary {
   quarantineCount: number;
   quarantineBatches: Batch[];
   activeBatchesCount: number;
+  allBatches: Batch[];
 }
 
 function getDaysUntil(expiryDate?: string): number | null {
@@ -59,7 +104,7 @@ export function StockCurrentTable({ filters = {} }: { filters?: StockCurrentFilt
   const { data, isLoading, error } = useCurrentStock(filters);
   const rows = data?.data || [];
 
-  // Consultar lotes vía BFF para cruzar alertas FEFO (vencidos / por vencer <= 30d) y Cuarentena
+  // Consultar lotes vía BFF para cruzar alertas FEFO y Cuarentena
   const { data: batchesRaw } = useQuery({
     queryKey: ['inventory', 'current-stock', 'batches-fefo'],
     queryFn: async (): Promise<Batch[]> => {
@@ -70,7 +115,8 @@ export function StockCurrentTable({ filters = {} }: { filters?: StockCurrentFilt
           order_by: 'expiry_date',
           order: 'asc'
         });
-        const list = res?.data?.data || (Array.isArray(res?.data) ? (res.data as unknown as Batch[]) : []);
+        const list =
+          res?.data?.data || (Array.isArray(res?.data) ? (res.data as unknown as Batch[]) : []);
         return Array.isArray(list) ? list : [];
       } catch {
         return [];
@@ -79,10 +125,36 @@ export function StockCurrentTable({ filters = {} }: { filters?: StockCurrentFilt
     staleTime: 30_000
   });
 
+  // Bodegas para traslados
+  const { data: warehousesRaw } = useQuery({
+    queryKey: ['inventory', 'warehouses-active'],
+    queryFn: async (): Promise<Array<{ name: string; warehouse_name?: string }>> => {
+      try {
+        const res = await inventoryManagementService.getWarehouses();
+        return res.success && Array.isArray(res.data) ? res.data : [];
+      } catch {
+        return [];
+      }
+    },
+    staleTime: 60_000
+  });
+
   const batches = batchesRaw || [];
+  const warehouses = warehousesRaw || [];
+
   const [rotationFilter, setRotationFilter] = useState<RotationFilter>('ALL');
   const [togglingBatch, setTogglingBatch] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
+
+  // Estado del modal Gestionar Stock (Dar de Baja / Trasladar / Cuarentena)
+  const [actionBin, setActionBin] = useState<StockBinRow | null>(null);
+  const [actionTab, setActionTab] = useState<ActionTab>('ISSUE');
+  const [actionQty, setActionQty] = useState<string>('1');
+  const [actionBatch, setActionBatch] = useState<string>('');
+  const [actionReason, setActionReason] = useState<string>(WRITE_OFF_REASONS[0]);
+  const [actionNote, setActionNote] = useState<string>('');
+  const [targetWarehouse, setTargetWarehouse] = useState<string>('');
+  const [submittingAction, setSubmittingAction] = useState(false);
 
   const fefoByItem = useMemo(() => {
     const map = new Map<string, ItemFefoSummary>();
@@ -129,7 +201,8 @@ export function StockCurrentTable({ filters = {} }: { filters?: StockCurrentFilt
         expiringSoonCount,
         quarantineCount: quarantineBatches.length,
         quarantineBatches,
-        activeBatchesCount: activeBatches.length
+        activeBatchesCount: activeBatches.length,
+        allBatches: itemBatches
       });
     }
 
@@ -164,7 +237,6 @@ export function StockCurrentTable({ filters = {} }: { filters?: StockCurrentFilt
       return true;
     });
 
-    // Ordenar prioridad FEFO: vencidos y por vencer primero para facilitar la rotación en planta
     const rank = (itemCode: string) => {
       const info = fefoByItem.get(itemCode);
       if (!info) return 4;
@@ -202,16 +274,121 @@ export function StockCurrentTable({ filters = {} }: { filters?: StockCurrentFilt
     );
   };
 
-  const handleQuickQuarantine = async (batch: Batch) => {
+  const openManageModal = (bin: StockBinRow, initialTab: ActionTab = 'ISSUE') => {
+    const info = fefoByItem.get(bin.item_code);
+    setActionBin(bin);
+    setActionTab(initialTab);
+    setActionQty(String(bin.actual_qty > 0 ? bin.actual_qty : 1));
+    const defaultBatch =
+      info?.urgentBatch?.name ||
+      info?.quarantineBatches?.[0]?.name ||
+      info?.allBatches?.[0]?.name ||
+      '';
+    setActionBatch(defaultBatch);
+    setActionReason(
+      info?.status === 'EXPIRED' ? 'Producto vencido (FEFO)' : 'Merma de proceso / empaque'
+    );
+    setActionNote('');
+    const otherWh = warehouses.find((w) => w.name !== bin.warehouse)?.name || '';
+    setTargetWarehouse(otherWh);
+  };
+
+  const handleToggleQuarantine = async (batch: Batch) => {
+    const nextDisabled = batch.disabled ? 0 : 1;
     try {
       setTogglingBatch(batch.name);
-      await purchaseManagementService.updateBatch(batch.name, { disabled: 1 });
-      toast.success(`Lote ${batch.batch_id || batch.name} enviado a Cuarentena.`);
+      await purchaseManagementService.updateBatch(batch.name, { disabled: nextDisabled });
+      toast.success(
+        nextDisabled === 1
+          ? `Lote ${batch.batch_id || batch.name} enviado a Cuarentena.`
+          : `Lote ${batch.batch_id || batch.name} liberado de Cuarentena y reactivado.`
+      );
       await qc.invalidateQueries({ queryKey: ['inventory', 'current-stock'] });
     } catch (err: any) {
-      toast.error(err?.message || 'No se pudo enviar el lote a cuarentena.');
+      toast.error(err?.message || 'No se pudo cambiar el estado de cuarentena.');
     } finally {
       setTogglingBatch(null);
+    }
+  };
+
+  const handleExecuteStockAction = async () => {
+    if (!actionBin) return;
+    const qty = Number(actionQty);
+    if (!Number.isFinite(qty) || qty <= 0) {
+      toast.error('Ingresa una cantidad válida mayor a 0.');
+      return;
+    }
+    if (qty > actionBin.actual_qty) {
+      toast.error(
+        `La cantidad (${qty}) supera el stock disponible (${actionBin.actual_qty} ${actionBin.stock_uom}).`
+      );
+      return;
+    }
+    if (actionTab === 'TRANSFER' && (!targetWarehouse || targetWarehouse === actionBin.warehouse)) {
+      toast.error('Selecciona una bodega de destino diferente a la bodega actual.');
+      return;
+    }
+
+    const selectedBatchObj = actionBatch
+      ? fefoByItem.get(actionBin.item_code)?.allBatches.find((b) => b.name === actionBatch)
+      : undefined;
+    const wasDisabled = Boolean(selectedBatchObj?.disabled);
+
+    setSubmittingAction(true);
+    try {
+      // Si el lote está en cuarentena (disabled=1) y se va a dar de baja o trasladar,
+      // ERPNext requiere habilitarlo brevemente para procesar el Stock Entry y luego restaurar su estado.
+      if (selectedBatchObj && wasDisabled) {
+        await purchaseManagementService.updateBatch(selectedBatchObj.name, { disabled: 0 });
+      }
+
+      const today = new Date().toISOString().split('T')[0];
+      const isIssue = actionTab === 'ISSUE';
+      const detailText = isIssue
+        ? `BAJA / MERMA: ${actionReason}${actionNote.trim() ? ` — ${actionNote.trim()}` : ''}`
+        : `TRASLADO: ${actionBin.warehouse} → ${targetWarehouse}${actionNote.trim() ? ` — ${actionNote.trim()}` : ''}`;
+
+      const createRes = await inventoryManagementService.createStockEntry({
+        stock_entry_type: isIssue ? 'Material Issue' : 'Material Transfer',
+        purpose: isIssue ? 'Material Issue' : 'Material Transfer',
+        posting_date: today,
+        company: "Mani's Castle",
+        items: [
+          {
+            item_code: actionBin.item_code,
+            qty,
+            uom: actionBin.stock_uom || 'Kg',
+            s_warehouse: actionBin.warehouse,
+            t_warehouse: isIssue ? undefined : targetWarehouse,
+            batch_no: actionBatch || undefined,
+            description: detailText
+          }
+        ]
+      });
+
+      const seName = (createRes as any)?.data?.name;
+      if (seName) {
+        await inventoryManagementService.submitStockEntry(seName);
+      }
+
+      if (selectedBatchObj && wasDisabled) {
+        await purchaseManagementService.updateBatch(selectedBatchObj.name, { disabled: 1 }).catch(() => null);
+      }
+
+      toast.success(
+        isIssue
+          ? `Baja registrada (${seName || 'OK'}): se retiraron ${qty} ${actionBin.stock_uom} de ${actionBin.item_code}.`
+          : `Traslado confirmado (${seName || 'OK'}): ${qty} ${actionBin.stock_uom} enviados a ${targetWarehouse}.`
+      );
+      setActionBin(null);
+      await qc.invalidateQueries({ queryKey: ['inventory'] });
+    } catch (err: any) {
+      if (selectedBatchObj && wasDisabled) {
+        await purchaseManagementService.updateBatch(selectedBatchObj.name, { disabled: 1 }).catch(() => null);
+      }
+      toast.error(err?.message || 'No se pudo procesar el movimiento en ERPNext.');
+    } finally {
+      setSubmittingAction(false);
     }
   };
 
@@ -231,6 +408,8 @@ export function StockCurrentTable({ filters = {} }: { filters?: StockCurrentFilt
       </div>
     );
   }
+
+  const activeModalBatches = actionBin ? fefoByItem.get(actionBin.item_code)?.allBatches || [] : [];
 
   return (
     <div className='space-y-4'>
@@ -533,19 +712,27 @@ export function StockCurrentTable({ filters = {} }: { filters?: StockCurrentFilt
                           <Eye className='mr-1 h-3.5 w-3.5' />
                           Ver
                         </Button>
-                        {isExpired && fefo?.urgentBatch && (
-                          <Button
-                            size='sm'
-                            variant='outline'
-                            disabled={togglingBatch === fefo.urgentBatch.name}
-                            onClick={() => handleQuickQuarantine(fefo.urgentBatch!)}
-                            title='Enviar lote vencido a Cuarentena para bloquear consumo'
-                            className='h-7 border-purple-300 bg-purple-50 px-2 text-xs text-purple-800 hover:bg-purple-100'
-                          >
-                            <ShieldAlert className='mr-1 h-3.5 w-3.5' />
-                            Cuarentena
-                          </Button>
-                        )}
+                        <Button
+                          size='sm'
+                          variant='outline'
+                          onClick={() =>
+                            openManageModal(
+                              bin,
+                              isExpired ? 'ISSUE' : hasQuarantine ? 'QUARANTINE' : 'TRANSFER'
+                            )
+                          }
+                          title='Dar de baja por vencimiento/merma, trasladar de bodega o gestionar cuarentena'
+                          className={
+                            isExpired
+                              ? 'h-7 border-rose-300 bg-rose-50 px-2.5 text-xs font-semibold text-rose-800 hover:bg-rose-100'
+                              : hasQuarantine
+                                ? 'h-7 border-purple-300 bg-purple-50 px-2.5 text-xs font-semibold text-purple-800 hover:bg-purple-100'
+                                : 'h-7 border-emerald-300 bg-emerald-50/70 px-2.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100'
+                          }
+                        >
+                          <ArrowRightLeft className='mr-1 h-3.5 w-3.5' />
+                          Mover / Baja
+                        </Button>
                       </div>
                     </TableCell>
                   </TableRow>
@@ -580,6 +767,295 @@ export function StockCurrentTable({ filters = {} }: { filters?: StockCurrentFilt
         onPageChange={setCurrentPage}
         itemLabel='registros'
       />
+
+      {/* Modal Gestionar Stock: Dar de Baja / Trasladar / Control de Cuarentena */}
+      <Dialog open={Boolean(actionBin)} onOpenChange={(open) => !open && setActionBin(null)}>
+        <DialogContent className='max-h-[85dvh] overflow-y-auto sm:max-w-lg'>
+          <DialogHeader>
+            <DialogTitle className='flex items-center gap-2 text-base font-bold'>
+              <ArrowRightLeft className='h-4 w-4 text-emerald-700' />
+              Gestionar Stock: {actionBin?.item_code}
+            </DialogTitle>
+            <DialogDescription className='text-xs'>
+              Bodega actual: <strong>{actionBin?.warehouse}</strong> · Disponible:{' '}
+              <strong>
+                {fmt(actionBin?.actual_qty ?? 0)} {actionBin?.stock_uom}
+              </strong>
+            </DialogDescription>
+          </DialogHeader>
+
+          {/* 3 pestañas de acción */}
+          <div className='grid grid-cols-3 gap-1.5 rounded-lg bg-slate-100 p-1'>
+            <button
+              type='button'
+              onClick={() => setActionTab('ISSUE')}
+              className={`flex items-center justify-center gap-1 rounded-md px-2 py-1.5 text-xs font-semibold transition ${
+                actionTab === 'ISSUE'
+                  ? 'bg-rose-600 text-white shadow-xs'
+                  : 'text-slate-700 hover:bg-white'
+              }`}
+            >
+              <Trash2 className='h-3.5 w-3.5' />
+              Dar de Baja
+            </button>
+            <button
+              type='button'
+              onClick={() => setActionTab('TRANSFER')}
+              className={`flex items-center justify-center gap-1 rounded-md px-2 py-1.5 text-xs font-semibold transition ${
+                actionTab === 'TRANSFER'
+                  ? 'bg-emerald-700 text-white shadow-xs'
+                  : 'text-slate-700 hover:bg-white'
+              }`}
+            >
+              <ArrowRightLeft className='h-3.5 w-3.5' />
+              Trasladar
+            </button>
+            <button
+              type='button'
+              onClick={() => setActionTab('QUARANTINE')}
+              className={`flex items-center justify-center gap-1 rounded-md px-2 py-1.5 text-xs font-semibold transition ${
+                actionTab === 'QUARANTINE'
+                  ? 'bg-purple-700 text-white shadow-xs'
+                  : 'text-slate-700 hover:bg-white'
+              }`}
+            >
+              <ShieldAlert className='h-3.5 w-3.5' />
+              Cuarentena ({activeModalBatches.length})
+            </button>
+          </div>
+
+          {actionTab === 'ISSUE' && (
+            <div className='space-y-3 pt-1'>
+              <div className='rounded-lg border border-rose-200 bg-rose-50/70 p-2.5 text-xs text-rose-900'>
+                Registra una <strong>Salida de Inventario (Material Issue)</strong> oficial en ERPNext
+                para retirar producto vencido, dañado o merma. Queda trazado en el Kardex.
+              </div>
+
+              <div className='grid grid-cols-1 gap-3 sm:grid-cols-2'>
+                <div className='space-y-1'>
+                  <Label className='text-xs font-semibold'>
+                    Cantidad a retirar ({actionBin?.stock_uom})
+                  </Label>
+                  <Input
+                    type='number'
+                    min={0.01}
+                    max={actionBin?.actual_qty}
+                    step='any'
+                    value={actionQty}
+                    onChange={(e) => setActionQty(e.target.value)}
+                    className='h-9 bg-white text-xs'
+                  />
+                </div>
+
+                <div className='space-y-1'>
+                  <Label className='text-xs font-semibold'>Lote (si aplica)</Label>
+                  <select
+                    value={actionBatch}
+                    onChange={(e) => setActionBatch(e.target.value)}
+                    className='h-9 w-full rounded-md border border-input bg-white px-2.5 text-xs'
+                  >
+                    <option value=''>Sin lote específico</option>
+                    {activeModalBatches.map((b) => (
+                      <option key={b.name} value={b.name}>
+                        {b.batch_id || b.name}
+                        {b.disabled ? ' [CUARENTENA]' : ''}
+                        {b.expiry_date ? ` · Vence ${b.expiry_date}` : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className='space-y-1'>
+                <Label className='text-xs font-semibold'>Motivo de la baja</Label>
+                <select
+                  value={actionReason}
+                  onChange={(e) => setActionReason(e.target.value)}
+                  className='h-9 w-full rounded-md border border-input bg-white px-2.5 text-xs'
+                >
+                  {WRITE_OFF_REASONS.map((r) => (
+                    <option key={r} value={r}>
+                      {r}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className='space-y-1'>
+                <Label className='text-xs font-semibold'>Observación adicional (opcional)</Label>
+                <Input
+                  value={actionNote}
+                  onChange={(e) => setActionNote(e.target.value)}
+                  placeholder='Ej: Retiro por control de calidad o vencimiento...'
+                  className='h-9 bg-white text-xs'
+                />
+              </div>
+            </div>
+          )}
+
+          {actionTab === 'TRANSFER' && (
+            <div className='space-y-3 pt-1'>
+              <div className='rounded-lg border border-emerald-200 bg-emerald-50/70 p-2.5 text-xs text-emerald-900'>
+                Traslada stock desde <strong>{actionBin?.warehouse}</strong> hacia otra bodega
+                manteniendo su lote y registro en el Kardex.
+              </div>
+
+              <div className='space-y-1'>
+                <Label className='text-xs font-semibold'>Bodega de destino</Label>
+                <select
+                  value={targetWarehouse}
+                  onChange={(e) => setTargetWarehouse(e.target.value)}
+                  className='h-9 w-full rounded-md border border-input bg-white px-2.5 text-xs'
+                >
+                  <option value=''>Seleccionar bodega destino...</option>
+                  {warehouses
+                    .filter((w) => w.name !== actionBin?.warehouse)
+                    .map((w) => (
+                      <option key={w.name} value={w.name}>
+                        {w.warehouse_name || w.name}
+                      </option>
+                    ))}
+                </select>
+              </div>
+
+              <div className='grid grid-cols-1 gap-3 sm:grid-cols-2'>
+                <div className='space-y-1'>
+                  <Label className='text-xs font-semibold'>
+                    Cantidad a trasladar ({actionBin?.stock_uom})
+                  </Label>
+                  <Input
+                    type='number'
+                    min={0.01}
+                    max={actionBin?.actual_qty}
+                    step='any'
+                    value={actionQty}
+                    onChange={(e) => setActionQty(e.target.value)}
+                    className='h-9 bg-white text-xs'
+                  />
+                </div>
+
+                <div className='space-y-1'>
+                  <Label className='text-xs font-semibold'>Lote (si aplica)</Label>
+                  <select
+                    value={actionBatch}
+                    onChange={(e) => setActionBatch(e.target.value)}
+                    className='h-9 w-full rounded-md border border-input bg-white px-2.5 text-xs'
+                  >
+                    <option value=''>Sin lote específico</option>
+                    {activeModalBatches.map((b) => (
+                      <option key={b.name} value={b.name}>
+                        {b.batch_id || b.name}
+                        {b.disabled ? ' [CUARENTENA]' : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className='space-y-1'>
+                <Label className='text-xs font-semibold'>Nota del traslado (opcional)</Label>
+                <Input
+                  value={actionNote}
+                  onChange={(e) => setActionNote(e.target.value)}
+                  placeholder='Ej: Rotación hacia planta o punto de venta...'
+                  className='h-9 bg-white text-xs'
+                />
+              </div>
+            </div>
+          )}
+
+          {actionTab === 'QUARANTINE' && (
+            <div className='space-y-2.5 pt-1'>
+              {activeModalBatches.length === 0 ? (
+                <div className='rounded-lg border border-slate-200 bg-slate-50 p-4 text-center text-xs text-muted-foreground'>
+                  Este producto no tiene lotes registrados todavía.
+                </div>
+              ) : (
+                activeModalBatches.map((b) => {
+                  const d = getDaysUntil(b.expiry_date);
+                  const isDisabled = Boolean(b.disabled);
+                  return (
+                    <div
+                      key={b.name}
+                      className='flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white p-2.5'
+                    >
+                      <div className='min-w-0'>
+                        <div className='font-mono text-xs font-semibold text-foreground'>
+                          {b.batch_id || b.name}
+                        </div>
+                        <div className='mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground'>
+                          <span>Cant.: {fmt(b.batch_qty ?? 0)}</span>
+                          <span>·</span>
+                          <span>
+                            {b.expiry_date
+                              ? d !== null && d <= 0
+                                ? `Vencido (${Math.abs(d)}d)`
+                                : `Vence ${b.expiry_date}`
+                              : 'Sin fecha'}
+                          </span>
+                        </div>
+                      </div>
+
+                      <Button
+                        type='button'
+                        size='sm'
+                        variant='outline'
+                        disabled={togglingBatch === b.name}
+                        onClick={() => handleToggleQuarantine(b)}
+                        className={
+                          isDisabled
+                            ? 'h-7 gap-1 border-emerald-300 bg-emerald-50 px-2.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100'
+                            : 'h-7 gap-1 border-purple-300 bg-purple-50 px-2.5 text-xs font-semibold text-purple-800 hover:bg-purple-100'
+                        }
+                      >
+                        {isDisabled ? (
+                          <>
+                            <ShieldCheck className='h-3.5 w-3.5' />
+                            Liberar
+                          </>
+                        ) : (
+                          <>
+                            <ShieldAlert className='h-3.5 w-3.5' />
+                            Enviar a Cuarentena
+                          </>
+                        )}
+                      </Button>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          )}
+
+          <DialogFooter className='gap-2 pt-2'>
+            <Button
+              type='button'
+              variant='outline'
+              size='sm'
+              onClick={() => setActionBin(null)}
+              disabled={submittingAction}
+            >
+              Cerrar
+            </Button>
+            {actionTab !== 'QUARANTINE' && (
+              <Button
+                type='button'
+                size='sm'
+                disabled={submittingAction}
+                onClick={handleExecuteStockAction}
+                className={
+                  actionTab === 'ISSUE'
+                    ? 'gap-1.5 bg-rose-600 text-white hover:bg-rose-700'
+                    : 'gap-1.5 bg-emerald-700 text-white hover:bg-emerald-800'
+                }
+              >
+                {submittingAction && <Loader2 className='h-3.5 w-3.5 animate-spin' />}
+                {actionTab === 'ISSUE' ? 'Confirmar Baja / Salida' : 'Confirmar Traslado'}
+              </Button>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
