@@ -44,9 +44,11 @@ import {
   IconEye,
   IconLock,
   IconLogout,
+  IconSearch,
   IconSettings,
   IconShield,
-  IconUserCircle
+  IconUserCircle,
+  IconX
 } from '@tabler/icons-react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
@@ -469,27 +471,57 @@ function renderSubTree(
   );
 }
 
+function normalizeMenuText(value: string): string {
+  return value
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim();
+}
+
+function filterSidebarTree(
+  items: SidebarTreeItem[],
+  query: string
+): SidebarTreeItem[] {
+  const q = normalizeMenuText(query);
+  if (!q) return items;
+
+  const result: SidebarTreeItem[] = [];
+  for (const item of items) {
+    const selfMatches = normalizeMenuText(item.title).includes(q);
+    if (item.items && item.items.length > 0) {
+      if (selfMatches) {
+        result.push(item);
+      } else {
+        const matchedChildren = filterSidebarTree(item.items, q);
+        if (matchedChildren.length > 0) {
+          result.push({ ...item, items: matchedChildren });
+        }
+      }
+    } else if (selfMatches) {
+      result.push(item);
+    }
+  }
+  return result;
+}
+
 function SidebarTreeBranch({
   item,
   pathname,
   currentTab,
   currentView,
-  accent
+  accent,
+  open,
+  onOpenChange
 }: {
   item: SidebarTreeItem;
   pathname: string | null;
   currentTab: string | null;
   currentView: string | null;
   accent: ModuleAccent;
+  open: boolean;
+  onOpenChange: (nextOpen: boolean) => void;
 }) {
-  const [open, setOpen] = React.useState(Boolean(item.isActive));
-
-  React.useEffect(() => {
-    if (item.isActive) {
-      setOpen(true);
-    }
-  }, [item.isActive]);
-
   const Icon =
     item.icon && Icons[item.icon] ? Icons[item.icon] : Icons.logo;
   const directActive = isRouteMatch(
@@ -504,7 +536,7 @@ function SidebarTreeBranch({
     <Collapsible
       asChild
       open={open}
-      onOpenChange={setOpen}
+      onOpenChange={onOpenChange}
       className='group/collapsible'
     >
       <SidebarMenuItem>
@@ -626,6 +658,27 @@ export default function AppSidebar() {
     currentView
   ]);
 
+  // Buscador rápido y acordeón exclusivo (solo 1 módulo abierto a la vez)
+  const [menuSearch, setMenuSearch] = React.useState('');
+  const [openBranchId, setOpenBranchId] = React.useState<string | null>(null);
+
+  // Sincronizar el módulo abierto automáticamente con la ruta activa
+  React.useEffect(() => {
+    const activeParent = itemsToRender.find(
+      (item) => item.items && item.items.length > 0 && item.isActive
+    );
+    if (activeParent) {
+      setOpenBranchId(activeParent.id);
+    }
+  }, [pathname, currentTab, currentView, itemsToRender]);
+
+  const visibleItems = React.useMemo(
+    () => filterSidebarTree(itemsToRender, menuSearch),
+    [itemsToRender, menuSearch]
+  );
+
+  const isSearchingMenu = menuSearch.trim().length > 0;
+
   React.useEffect(() => {
     // Side effects based on sidebar state changes
   }, [isOpen]);
@@ -634,6 +687,29 @@ export default function AppSidebar() {
     <Sidebar collapsible='icon'>
       <SidebarHeader className='group-data-[collapsible=icon]:pt-4'>
         <OrgSwitcher />
+        <div className='px-1 pt-1 group-data-[collapsible=icon]:hidden'>
+          <div className='relative flex items-center'>
+            <IconSearch className='pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-muted-foreground' />
+            <input
+              type='text'
+              value={menuSearch}
+              onChange={(e) => setMenuSearch(e.target.value)}
+              placeholder='Buscar módulo...'
+              aria-label='Buscar módulo en el menú'
+              className='h-8 w-full rounded-lg border border-emerald-950/15 bg-white/90 pl-8 pr-7 text-xs text-foreground placeholder:text-muted-foreground focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 dark:bg-card'
+            />
+            {menuSearch && (
+              <button
+                type='button'
+                onClick={() => setMenuSearch('')}
+                aria-label='Limpiar búsqueda de menú'
+                className='absolute right-1.5 rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground'
+              >
+                <IconX className='h-3.5 w-3.5' />
+              </button>
+            )}
+          </div>
+        </div>
       </SidebarHeader>
 
       <SidebarContent className='overflow-x-hidden'>
@@ -649,8 +725,12 @@ export default function AppSidebar() {
                   />
                 ))}
               </div>
+            ) : visibleItems.length === 0 ? (
+              <div className='px-3 py-4 text-center text-xs text-muted-foreground group-data-[collapsible=icon]:hidden'>
+                Sin módulos que coincidan con &ldquo;{menuSearch.trim()}&rdquo;
+              </div>
             ) : (
-              itemsToRender.map((item) => {
+              visibleItems.map((item) => {
                 const accent = getModuleAccent(item.code, item.title);
                 if (item?.items && item.items.length > 0) {
                   return (
@@ -661,6 +741,11 @@ export default function AppSidebar() {
                       currentTab={currentTab}
                       currentView={currentView}
                       accent={accent}
+                      open={isSearchingMenu ? true : openBranchId === item.id}
+                      onOpenChange={(nextOpen) => {
+                        if (isSearchingMenu) return;
+                        setOpenBranchId(nextOpen ? item.id : null);
+                      }}
                     />
                   );
                 }
