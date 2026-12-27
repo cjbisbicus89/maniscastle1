@@ -39,6 +39,8 @@ export function DispatchLogisticsCard({
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
 
+  const todayIso = () => new Date().toISOString().slice(0, 10);
+
   const [form, setForm] = useState({
     route_code: 'RUTA-1',
     vehicle_plate: '',
@@ -46,6 +48,7 @@ export function DispatchLogisticsCard({
     driver_name: '',
     driver_phone: '',
     driver_id_number: '',
+    dispatch_date: dispatchDate || todayIso(),
     departure_time: '',
     notes: '',
   });
@@ -71,6 +74,7 @@ export function DispatchLogisticsCard({
             driver_name: existing.driver_name || '',
             driver_phone: existing.driver_phone || '',
             driver_id_number: existing.driver_id_number || '',
+            dispatch_date: existing.dispatch_date || dispatchDate || todayIso(),
             departure_time: existing.departure_time || '',
             notes: existing.notes || '',
           });
@@ -83,6 +87,7 @@ export function DispatchLogisticsCard({
             driver_name: first.default_driver_name || '',
             driver_phone: first.default_driver_phone || '',
             driver_id_number: first.default_driver_id || '',
+            dispatch_date: dispatchDate || todayIso(),
             departure_time: first.default_departure_time || '',
             notes: '',
           });
@@ -126,7 +131,7 @@ export function DispatchLogisticsCard({
       const saved = await deliveryRoutesService.upsertAssignment(stockEntryId, {
         ...form,
         route_name: matched?.name || form.route_code,
-        dispatch_date: dispatchDate || new Date().toISOString().slice(0, 10),
+        dispatch_date: form.dispatch_date || dispatchDate || todayIso(),
         destination_module: destinationModule || '',
       });
       setAssignment(saved);
@@ -225,10 +230,10 @@ export function DispatchLogisticsCard({
 
               <div className='rounded-lg border border-slate-200 bg-slate-50/50 p-3'>
                 <p className='flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500'>
-                  <IconClock className='h-3 w-3' /> Hora de Salida a Reparto
+                  <IconClock className='h-3 w-3' /> Fecha y Hora de Salida
                 </p>
-                <p className='mt-1 font-mono text-base font-bold text-emerald-800'>
-                  {assignment.departure_time || 'Por definir'}
+                <p className='mt-1 font-mono text-sm font-bold text-emerald-800'>
+                  {assignment.dispatch_date || todayIso()} · {assignment.departure_time || 'Por definir'}
                 </p>
                 {assignment.notes && (
                   <p className='mt-0.5 truncate text-[11px] text-muted-foreground' title={assignment.notes}>
@@ -324,6 +329,25 @@ export function DispatchLogisticsCard({
                   value={form.driver_id_number}
                   onChange={(e) => setForm((p) => ({ ...p, driver_id_number: e.target.value }))}
                   placeholder='Documento'
+                  className='h-9 bg-white text-xs'
+                />
+              </div>
+
+              <div className='space-y-1'>
+                <div className='flex items-center justify-between'>
+                  <Label className='text-xs font-semibold'>Fecha de Salida</Label>
+                  <button
+                    type='button'
+                    onClick={() => setForm((p) => ({ ...p, dispatch_date: todayIso() }))}
+                    className='text-[11px] font-semibold text-emerald-700 hover:underline'
+                  >
+                    Hoy
+                  </button>
+                </div>
+                <Input
+                  type='date'
+                  value={form.dispatch_date}
+                  onChange={(e) => setForm((p) => ({ ...p, dispatch_date: e.target.value }))}
                   className='h-9 bg-white text-xs'
                 />
               </div>

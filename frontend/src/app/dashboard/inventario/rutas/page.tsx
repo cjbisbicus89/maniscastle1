@@ -275,6 +275,15 @@ export default function RutasEntregaPage() {
                 onChange={(e) => setDateFilter(e.target.value)}
                 className='h-9 w-auto bg-white text-xs'
               />
+              <Button
+                type='button'
+                size='sm'
+                variant='outline'
+                onClick={() => setDateFilter(new Date().toISOString().slice(0, 10))}
+                className='h-9 border-emerald-300 bg-emerald-50/70 text-xs font-semibold text-emerald-800 hover:bg-emerald-100'
+              >
+                Hoy
+              </Button>
               {(routeFilter !== 'ALL' || dateFilter) && (
                 <Button
                   type='button'
