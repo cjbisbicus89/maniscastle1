@@ -15,12 +15,20 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
-import { ArrowLeft, Check, ChevronDown, Loader2, Sparkles } from 'lucide-react';
+import { ArrowLeft, Check, ChevronDown, Factory, Loader2, PackageCheck, Sparkles } from 'lucide-react';
+import { toast } from 'sonner';
 import purchaseManagementService from '@/features/compras/services/purchase-management.service';
+import inventoryManagementService from '@/features/inventario/services/inventory-management.service';
 import type { BatchFormData } from '@/features/compras/types/purchase.types';
 import RelatedSelect from '@/features/compras/components/RelatedSelect';
 import UOMSelect from '@/components/produccion/uom-select';
 import relatedDataService from '@/features/produccion/services/related-data.service';
+import {
+  BatchDestination,
+  buildAutoBatchId,
+  buildBatchDescription,
+  DEFAULT_WAREHOUSE_DIRECTO,
+} from '@/features/compras/utils/batch-destination';
 
 interface ExistingBatchOption {
   name: string;
@@ -28,21 +36,6 @@ interface ExistingBatchOption {
   item?: string;
   item_name?: string;
   batch_qty?: number;
-}
-
-function buildAutoMpBatchId(itemCode: string, seqOffset = 0): string {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  const d = String(now.getDate()).padStart(2, '0');
-  const hh = String(now.getHours()).padStart(2, '0');
-  const mm = String(now.getMinutes()).padStart(2, '0');
-  const ss = String(now.getSeconds()).padStart(2, '0');
-  const prefix = itemCode
-    ? itemCode.replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 8)
-    : 'MP';
-  const suffix = seqOffset > 0 ? `-${String(seqOffset).padStart(2, '0')}` : '';
-  return `MP-${prefix}-${y}${m}${d}-${hh}${mm}${ss}${suffix}`;
 }
 
 export default function NuevoLotePage() {
@@ -54,6 +47,13 @@ export default function NuevoLotePage() {
   const [error, setError] = useState<string | null>(null);
   const [genFlash, setGenFlash] = useState(false);
   const [genCounter, setGenCounter] = useState(0);
+
+  const initialDestino: BatchDestination =
+    (searchParams.get('destino') || '').toUpperCase() === 'DIRECTO' ? 'DIRECTO' : 'PROCESO';
+  const [destino, setDestino] = useState<BatchDestination>(initialDestino);
+  const [autoEnterStock, setAutoEnterStock] = useState<boolean>(initialDestino === 'DIRECTO');
+  const [directUnitCost, setDirectUnitCost] = useState<number>(0);
+  const [extraNotes, setExtraNotes] = useState<string>('');
 
   // Lista desplegable de lotes sugeridos y existentes en ERPNext
   const [batchMenuOpen, setBatchMenuOpen] = useState(false);
@@ -106,16 +106,17 @@ export default function NuevoLotePage() {
   const suggestedCodes = useMemo(() => {
     const now = new Date();
     const datePart = now.toISOString().slice(0, 10).replace(/-/g, '');
+    const tag = destino === 'DIRECTO' ? 'INV' : 'MP';
     const prefix = formData.item
       ? formData.item.replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 8)
-      : 'LOTE';
+      : tag;
     const nextNum = String(existingBatches.length + 1).padStart(3, '0');
     return [
-      `MP-${prefix}-${datePart}-${nextNum}`,
+      `${tag}-${prefix}-${datePart}-${nextNum}`,
       `LOTE-${prefix}-${datePart}-${nextNum}`,
-      `Lote-${nextNum}`,
+      `${tag}-${nextNum}`,
     ];
-  }, [formData.item, existingBatches.length]);
+  }, [formData.item, existingBatches.length, destino]);
 
   const filteredExistingBatches = useMemo(() => {
     const q = batchSearch.trim().toLowerCase();
@@ -131,10 +132,19 @@ export default function NuevoLotePage() {
       .slice(0, 30);
   }, [existingBatches, batchSearch]);
 
+  const handleDestinoChange = (next: BatchDestination) => {
+    setDestino(next);
+    setAutoEnterStock(next === 'DIRECTO');
+    if (formData.batch_id) {
+      const swapped = formData.batch_id.replace(/^(MP|INV)-/i, `${next === 'DIRECTO' ? 'INV' : 'MP'}-`);
+      setFormData((prev) => ({ ...prev, batch_id: swapped }));
+    }
+  };
+
   const handleGenerateBatchId = () => {
     const nextCount = genCounter + 1;
     setGenCounter(nextCount);
-    const nextId = buildAutoMpBatchId(formData.item, nextCount > 1 ? nextCount : 0);
+    const nextId = buildAutoBatchId(formData.item, destino, nextCount > 1 ? nextCount : 0);
     setFormData((prev) => ({ ...prev, batch_id: nextId }));
     setError(null);
     setGenFlash(true);
@@ -181,26 +191,71 @@ export default function NuevoLotePage() {
     setError(null);
 
     try {
-      const response = await purchaseManagementService.createBatch(formData);
+      const payload: BatchFormData = {
+        ...formData,
+        description: buildBatchDescription(destino, extraNotes),
+      };
+      const response = await purchaseManagementService.createBatch(payload);
       if (response.success) {
+        const createdBatchName = response.data?.name || formData.batch_id;
+
+        // Si es Lote Directo a Inventario (reventa) y tiene ingreso automático activado,
+        // registramos y confirmamos el ingreso de stock directo a Bodega PT Principal vía BFF.
+        if (
+          destino === 'DIRECTO' &&
+          autoEnterStock &&
+          !sourceInfo?.reference_name &&
+          Number(formData.batch_qty || 0) > 0
+        ) {
+          try {
+            const today = new Date().toISOString().split('T')[0];
+            const seRes = await inventoryManagementService.createStockEntry({
+              stock_entry_type: 'Material Receipt',
+              purpose: 'Material Receipt',
+              posting_date: today,
+              company: "Mani's Castle",
+              items: [
+                {
+                  item_code: formData.item,
+                  qty: Number(formData.batch_qty),
+                  t_warehouse: DEFAULT_WAREHOUSE_DIRECTO,
+                  batch_no: createdBatchName,
+                  uom: formData.stock_uom || 'Kg',
+                  basic_rate: directUnitCost > 0 ? directUnitCost : undefined,
+                },
+              ],
+            });
+            const seName = (seRes as any)?.data?.name;
+            if (seName) {
+              await inventoryManagementService.submitStockEntry(seName);
+              toast.success(
+                `Lote ${createdBatchName} ingresado directamente a ${DEFAULT_WAREHOUSE_DIRECTO} (listo para venta).`,
+              );
+            }
+          } catch (stockErr: any) {
+            toast.warning(
+              `Lote ${createdBatchName} creado, pero el ingreso automático a bodega requiere revisión: ${stockErr?.message || 'verifica costo/stock en Inventario'}`,
+            );
+          }
+        }
+
         // Si venimos de un PR, intentar actualizar el PR con el nuevo lote
         if (sourceInfo?.reference_name && sourceInfo.type === 'Quality Inspection') {
           try {
-            // Auto-asignar el lote al PR
             await purchaseManagementService.assignBatchToReceipt(
               sourceInfo.reference_name,
               formData.item,
               formData.batch_id
             );
-            // Redirigir al PR
             router.push(`/dashboard/compras/recepciones/detalle/${sourceInfo.reference_name}`);
           } catch (assignError) {
             console.error('Error auto-assigning batch:', assignError);
-            // Si falla la auto-asignación, al menos redirigir al PR para que el usuario lo intente
             router.push(`/dashboard/compras/recepciones/detalle/${sourceInfo.reference_name}`);
           }
+        } else if (destino === 'DIRECTO') {
+          router.push('/dashboard/compras/lotes-directos');
         } else {
-          router.push(`/dashboard/compras/lotes/detalle/${response.data.name}`);
+          router.push(`/dashboard/compras/lotes/detalle/${createdBatchName}`);
         }
       } else {
         setError(response.message || t('batch.error_create'));
@@ -221,14 +276,16 @@ export default function NuevoLotePage() {
     <div className="w-full space-y-5 p-6">
       <div className="flex items-center justify-between rounded-xl border border-emerald-950/10 bg-white px-4 py-3 shadow-xs dark:bg-card">
         <div className="flex items-center gap-3">
-          <Link href="/dashboard/compras/lotes/listado">
+          <Link href={destino === 'DIRECTO' ? '/dashboard/compras/lotes-directos' : '/dashboard/compras/lotes/listado'}>
             <Button variant="outline" size="sm" className="h-9 gap-1.5">
               <ArrowLeft className="h-4 w-4" /> {t('common:back')}
             </Button>
           </Link>
           <div>
             <h1 className="text-base font-bold tracking-tight text-foreground sm:text-lg">
-              {t('batch.new_title')}
+              {destino === 'DIRECTO'
+                ? 'Nuevo Lote Directo a Inventario (Reventa)'
+                : 'Nuevo Lote para Proceso (Empaque y Sellos)'}
             </h1>
           </div>
         </div>
@@ -240,6 +297,58 @@ export default function NuevoLotePage() {
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-6">
+            {/* Selector de Destino del Lote: Proceso vs Directo a Inventario */}
+            <div className="space-y-2">
+              <Label className="text-xs font-bold uppercase text-muted-foreground">
+                Tipo / Destino del Lote <span className="text-red-500">*</span>
+              </Label>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <button
+                  type="button"
+                  onClick={() => handleDestinoChange('PROCESO')}
+                  className={
+                    destino === 'PROCESO'
+                      ? 'flex items-start gap-3 rounded-xl border-2 border-emerald-600 bg-emerald-50/70 p-3.5 text-left transition'
+                      : 'flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-3.5 text-left transition hover:border-emerald-300'
+                  }
+                >
+                  <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-800">
+                    <Factory className="h-5 w-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-slate-900">
+                      Para Proceso / Empaque (MP)
+                    </p>
+                    <p className="mt-0.5 text-xs text-slate-600">
+                      Materia prima que pasa por empaque, colocación de sellos o transformación en Producción.
+                    </p>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleDestinoChange('DIRECTO')}
+                  className={
+                    destino === 'DIRECTO'
+                      ? 'flex items-start gap-3 rounded-xl border-2 border-blue-600 bg-blue-50/70 p-3.5 text-left transition'
+                      : 'flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-3.5 text-left transition hover:border-blue-300'
+                  }
+                >
+                  <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-100 text-blue-800">
+                    <PackageCheck className="h-5 w-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-slate-900">
+                      Directo a Inventario / Reventa
+                    </p>
+                    <p className="mt-0.5 text-xs text-slate-600">
+                      Producto ya procesado y empacado listo para vender directamente sin pasar por Producción.
+                    </p>
+                  </div>
+                </button>
+              </div>
+            </div>
+
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div>
                 <div className="mb-2 flex items-center justify-between gap-2">
@@ -392,7 +501,7 @@ export default function NuevoLotePage() {
                     setFormData((prev) => ({
                       ...prev,
                       item: value,
-                      batch_id: prev.batch_id || buildAutoMpBatchId(value),
+                      batch_id: prev.batch_id || buildAutoBatchId(value, destino),
                     }));
                   }}
                   entityType="item"
@@ -448,6 +557,47 @@ export default function NuevoLotePage() {
                 />
               </div>
             </div>
+
+            {destino === 'DIRECTO' && !sourceInfo?.reference_name && (
+              <div className="rounded-xl border border-blue-200 bg-blue-50/60 p-4 space-y-3">
+                <label className="flex cursor-pointer items-start gap-2.5 text-sm font-medium text-blue-950">
+                  <input
+                    type="checkbox"
+                    checked={autoEnterStock}
+                    onChange={(e) => setAutoEnterStock(e.target.checked)}
+                    className="mt-1 h-4 w-4 rounded border-blue-400 text-blue-700"
+                  />
+                  <span>
+                    Ingresar stock automáticamente a <strong>{DEFAULT_WAREHOUSE_DIRECTO}</strong> (disponible de inmediato en Inventario y Ventas/POS)
+                  </span>
+                </label>
+                {autoEnterStock && (
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <Label className="mb-1 block text-xs font-semibold text-blue-900">
+                        Costo Unitario de Compra (COP, opcional)
+                      </Label>
+                      <NumberInput
+                        value={directUnitCost}
+                        onChange={(val) => setDirectUnitCost(val)}
+                        decimals={0}
+                      />
+                    </div>
+                    <div>
+                      <Label className="mb-1 block text-xs font-semibold text-blue-900">
+                        Observación / Proveedor (opcional)
+                      </Label>
+                      <Input
+                        value={extraNotes}
+                        onChange={(e) => setExtraNotes(e.target.value)}
+                        placeholder="Ej: Compra lista para venta directa"
+                        className="h-9 bg-white text-xs"
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
 
             {error && (
               <Alert variant="destructive">

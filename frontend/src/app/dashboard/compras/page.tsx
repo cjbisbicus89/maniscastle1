@@ -51,11 +51,18 @@ const purchaseFlowSteps = [
     color: 'text-green-700',
   },
   {
-    step: 'Paso 5',
-    title: 'Lotes de Materia Prima',
+    step: 'Paso 5A',
+    title: 'Lotes para Proceso (MP)',
     href: '/dashboard/compras/lotes/listado',
     icon: IconKey,
-    color: 'text-purple-600',
+    color: 'text-emerald-700',
+  },
+  {
+    step: 'Paso 5B',
+    title: 'Lotes Directos (Inventario)',
+    href: '/dashboard/compras/lotes-directos',
+    icon: IconPackage,
+    color: 'text-blue-700',
   },
   {
     step: 'Análisis',
@@ -88,7 +95,7 @@ export default function ComprasHubPage() {
   return (
     <PageContainer
       scrollable={true}
-      pageTitle='Compras y Abastecimiento (Proceso 1)'
+      pageTitle='Compras y Abastecimiento'
       pageHeaderAction={
         <div className='flex flex-wrap items-center gap-2'>
           <Link
@@ -112,7 +119,7 @@ export default function ComprasHubPage() {
           <div className='flex items-center justify-between'>
             <h2 className='text-base font-semibold text-slate-900'>Flujo Operativo de Compras</h2>
             <Badge variant='outline' className='border-emerald-950/10 bg-white text-xs text-slate-600'>
-              6 Módulos
+              7 Módulos
             </Badge>
           </div>
           <div className='grid gap-4 sm:grid-cols-2 lg:grid-cols-3'>

@@ -62,6 +62,7 @@ export interface StockEntryItem {
   s_warehouse?: string;
   t_warehouse?: string;
   valuation_rate?: number;
+  basic_rate?: number;
   description?: string;
 }
 

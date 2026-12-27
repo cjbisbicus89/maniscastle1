@@ -397,6 +397,7 @@ export interface BatchFormData {
   supplier?: string;
   stock_uom?: string;
   use_batchwise_valuation?: boolean;
+  description?: string;
   // Detalle adicional
   reference_type?: string;
   reference_name?: string;
