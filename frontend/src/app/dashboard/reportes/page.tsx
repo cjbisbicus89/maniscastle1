@@ -15,7 +15,9 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { fetchClient } from '@/lib/api/fetch-client';
-import { downloadCsv } from '@/lib/export-csv';
+import { exportCorporateWorkbook, type ExcelSheetSpec } from '@/lib/export-excel';
+import { realtimeStockService } from '@/features/inventario/services/realtime-stock.service';
+import deliveryRoutesService from '@/features/inventario/services/delivery-routes.service';
 import { useDynamicMenu } from '@/hooks/use-dynamic-menu';
 import { toast } from 'sonner';
 import {
@@ -23,8 +25,8 @@ import {
   IconArrowRight,
   IconBuildingFactory,
   IconCash,
-  IconDownload,
   IconFileInvoice,
+  IconFileSpreadsheet,
   IconHistory,
   IconMail,
   IconPackage,
@@ -280,6 +282,8 @@ export default function CentroReportesPage() {
   const [selectedCategory, setSelectedCategory] = useState<string>('Todos');
   const [selectedType, setSelectedType] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [exportingExcel, setExportingExcel] = useState<boolean>(false);
+  const [exportingRowId, setExportingRowId] = useState<string | null>(null);
   const [metrics, setMetrics] = useState<ReportMetrics>({
     totalBilled: 0,
     pendingReceivable: 0,
@@ -440,40 +444,392 @@ export default function CentroReportesPage() {
   const hasActiveFilters =
     selectedCategory !== 'Todos' || selectedType !== 'ALL' || searchQuery.trim().length > 0;
 
-  const handleExportSummary = () => {
-    const rows: Array<Array<string | number>> = [];
+  const buildSummarySheet = (): ExcelSheetSpec => {
+    const summaryRows: Array<Record<string, string | number>> = [];
     if (canVentas) {
-      rows.push(['Comercial', 'Total Facturado (Confirmado)', formatCop(metrics.totalBilled)]);
-      rows.push(['Comercial', 'Cartera Pendiente de Cobro', formatCop(metrics.pendingReceivable)]);
-      rows.push(['Comercial', 'Facturas y Tickets Confirmados', metrics.salesCount]);
+      summaryRows.push(
+        { area: 'Comercial', indicador: 'Total Facturado (Confirmado)', valor: formatCop(metrics.totalBilled) },
+        { area: 'Comercial', indicador: 'Cartera Pendiente de Cobro', valor: formatCop(metrics.pendingReceivable) },
+        { area: 'Comercial', indicador: 'Facturas y Ventas POS Confirmadas', valor: metrics.salesCount },
+      );
     }
     if (canInventario) {
-      rows.push(['Inventario', 'Lotes Activos', metrics.batchesTotal]);
-      rows.push(['Inventario', 'Lotes en Alerta FEFO (≤30 días o vencidos)', metrics.fefoAlertCount]);
+      summaryRows.push(
+        { area: 'Inventario', indicador: 'Lotes Activos', valor: metrics.batchesTotal },
+        { area: 'Inventario', indicador: 'Lotes en Alerta FEFO (≤30 días o vencidos)', valor: metrics.fefoAlertCount },
+      );
     }
     if (canProduccion) {
-      rows.push(['Producción', 'Órdenes de Producción Totales', metrics.workOrdersTotal]);
-      rows.push(['Producción', 'Órdenes de Producción Activas', metrics.workOrdersActive]);
+      summaryRows.push(
+        { area: 'Producción', indicador: 'Órdenes de Producción Totales', valor: metrics.workOrdersTotal },
+        { area: 'Producción', indicador: 'Órdenes de Producción Activas', valor: metrics.workOrdersActive },
+      );
     }
     if (canCompras) {
-      rows.push(['Compras', 'Proveedores Registrados', metrics.suppliers]);
-      rows.push(['Compras', 'Órdenes de Compra', metrics.purchaseOrders]);
-      rows.push(['Compras', 'Recepciones de Mercancía', metrics.purchaseReceipts]);
-      rows.push(['Calidad', 'Inspecciones de Calidad', metrics.qualityInspections]);
+      summaryRows.push(
+        { area: 'Compras', indicador: 'Proveedores Activos', valor: metrics.suppliers },
+        { area: 'Compras', indicador: 'Órdenes de Compra', valor: metrics.purchaseOrders },
+        { area: 'Compras', indicador: 'Recepciones de Mercancía', valor: metrics.purchaseReceipts },
+        { area: 'Calidad', indicador: 'Inspecciones de Calidad', valor: metrics.qualityInspections },
+      );
     }
+    return {
+      sheetName: 'Resumen Ejecutivo',
+      title: 'Resumen Ejecutivo Consolidado',
+      subtitle: 'Indicadores clave del ERP en tiempo real',
+      columns: [
+        { header: 'Área', key: 'area', format: 'center', minWidth: 18 },
+        { header: 'Indicador Clave', key: 'indicador', format: 'text', minWidth: 38 },
+        { header: 'Valor Actual', key: 'valor', format: 'center', minWidth: 22 },
+      ],
+      rows: summaryRows,
+    };
+  };
 
-    if (rows.length === 0) {
-      toast.info('No hay indicadores habilitados para exportar con tu rol actual');
-      return;
-    }
+  const fetchSalesSheet = async (): Promise<ExcelSheetSpec> => {
+    const [siRes, posRes] = await Promise.allSettled([
+      fetchClient<any>(
+        `/api/resource/Sales%20Invoice?limit_page_length=200&fields=${encodeURIComponent(
+          JSON.stringify(['name', 'customer_name', 'customer', 'posting_date', 'grand_total', 'paid_amount', 'outstanding_amount', 'status', 'docstatus']),
+        )}`,
+      ),
+      fetchClient<any>(
+        `/api/resource/POS%20Invoice?limit_page_length=200&fields=${encodeURIComponent(
+          JSON.stringify(['name', 'customer_name', 'customer', 'posting_date', 'grand_total', 'paid_amount', 'status', 'docstatus']),
+        )}`,
+      ),
+    ]);
+    const siList = extractList(siRes).filter((r) => Number(r.docstatus) !== 2);
+    const posList = extractList(posRes).filter((r) => Number(r.docstatus) !== 2);
+    const rows = [
+      ...siList.map((s) => ({
+        id: s.name,
+        canal: 'Factura',
+        cliente: s.customer_name || s.customer || 'Cliente',
+        fecha: (s.posting_date || '').slice(0, 10),
+        total: Number(s.grand_total || 0),
+        pagado: Number(s.paid_amount || 0),
+        pendiente: Math.max(0, Number(s.outstanding_amount ?? (Number(s.grand_total || 0) - Number(s.paid_amount || 0)))),
+        estado: s.status || 'Confirmada',
+      })),
+      ...posList.map((p) => {
+        const tot = Number(p.grand_total || 0);
+        const pag = Number(p.paid_amount || 0);
+        return {
+          id: p.name,
+          canal: 'POS',
+          cliente: p.customer_name || p.customer || 'Cliente Contado',
+          fecha: (p.posting_date || '').slice(0, 10),
+          total: tot,
+          pagado: pag,
+          pendiente: Math.max(0, tot - pag),
+          estado: p.status || 'Pagada',
+        };
+      }),
+    ].sort((a, b) => b.fecha.localeCompare(a.fecha));
 
-    const stamp = new Date().toISOString().slice(0, 10);
-    downloadCsv(
-      `resumen-ejecutivo-manis-castle-${stamp}.csv`,
-      ['Área', 'Indicador', 'Valor Actual'],
+    return {
+      sheetName: 'Ventas y Facturación',
+      title: 'Libro Consolidado de Ventas y Cartera',
+      subtitle: 'Facturas comerciales y ventas POS activas',
+      columns: [
+        { header: 'Documento', key: 'id', format: 'text', minWidth: 22 },
+        { header: 'Canal', key: 'canal', format: 'center', minWidth: 12 },
+        { header: 'Cliente', key: 'cliente', format: 'text', minWidth: 26 },
+        { header: 'Fecha', key: 'fecha', format: 'date', minWidth: 14 },
+        { header: 'Total COP', key: 'total', format: 'currency', minWidth: 18, sum: true },
+        { header: 'Pagado COP', key: 'pagado', format: 'currency', minWidth: 18, sum: true },
+        { header: 'Pendiente COP', key: 'pendiente', format: 'currency', minWidth: 18, sum: true },
+        { header: 'Estado', key: 'estado', format: 'center', minWidth: 15 },
+      ],
       rows,
-    );
-    toast.success('Resumen ejecutivo exportado a Excel (CSV)');
+      totalLabel: 'TOTAL VENTAS Y CARTERA',
+    };
+  };
+
+  const fetchStockSheet = async (): Promise<ExcelSheetSpec> => {
+    const stockRes = await realtimeStockService.getCurrentStock({ only_positive: true, limit: 300 });
+    const bins = Array.isArray(stockRes?.data) ? stockRes.data : [];
+    return {
+      sheetName: 'Stock Actual',
+      title: 'Inventario Valorizado en Tiempo Real',
+      subtitle: 'Existencias actuales por producto y bodega',
+      columns: [
+        { header: 'Producto', key: 'item_code', format: 'text', minWidth: 24 },
+        { header: 'Bodega', key: 'warehouse', format: 'text', minWidth: 26 },
+        { header: 'Stock Actual', key: 'actual_qty', format: 'number', minWidth: 15, sum: true },
+        { header: 'Reservado', key: 'reserved_qty', format: 'number', minWidth: 14, sum: true },
+        { header: 'Proyectado', key: 'projected_qty', format: 'number', minWidth: 15, sum: true },
+        { header: 'UOM', key: 'stock_uom', format: 'center', minWidth: 10 },
+        { header: 'Costo Unit. COP', key: 'valuation_rate', format: 'currency', minWidth: 18 },
+        { header: 'Valor Total COP', key: 'stock_value', format: 'currency', minWidth: 20, sum: true },
+      ],
+      rows: bins.map((b) => ({
+        item_code: b.item_code,
+        warehouse: b.warehouse,
+        actual_qty: Number(b.actual_qty || 0),
+        reserved_qty: Number(b.reserved_qty || 0),
+        projected_qty: Number(b.projected_qty || 0),
+        stock_uom: b.stock_uom || 'Kg',
+        valuation_rate: Number(b.valuation_rate || 0),
+        stock_value: Number(b.stock_value || 0),
+      })),
+      totalLabel: 'TOTAL INVENTARIO',
+    };
+  };
+
+  const fetchPurchasesSheet = async (): Promise<ExcelSheetSpec> => {
+    const [poRes] = await Promise.allSettled([
+      fetchClient<any>(
+        `/api/resource/Purchase%20Order?limit_page_length=200&fields=${encodeURIComponent(
+          JSON.stringify(['name', 'supplier_name', 'supplier', 'transaction_date', 'grand_total', 'status', 'docstatus']),
+        )}`,
+      ),
+    ]);
+    const list = extractList(poRes).filter((p) => Number(p.docstatus) !== 2);
+    return {
+      sheetName: 'Compras',
+      title: 'Relación de Órdenes de Compra',
+      subtitle: 'Órdenes de compra activas por proveedor',
+      columns: [
+        { header: 'Orden de Compra', key: 'name', format: 'text', minWidth: 22 },
+        { header: 'Proveedor', key: 'supplier', format: 'text', minWidth: 28 },
+        { header: 'Fecha', key: 'date', format: 'date', minWidth: 14 },
+        { header: 'Estado', key: 'status', format: 'center', minWidth: 20 },
+        { header: 'Monto Total COP', key: 'total', format: 'currency', minWidth: 20, sum: true },
+      ],
+      rows: list.map((p) => ({
+        name: p.name,
+        supplier: p.supplier_name || p.supplier || 'Proveedor',
+        date: (p.transaction_date || '').slice(0, 10),
+        status: p.status || 'Activa',
+        total: Number(p.grand_total || 0),
+      })),
+      totalLabel: 'TOTAL COMPRAS',
+    };
+  };
+
+  const fetchRoutesSheet = async (): Promise<ExcelSheetSpec> => {
+    const [routes, assignments] = await Promise.all([
+      deliveryRoutesService.listRoutes().catch(() => []),
+      deliveryRoutesService.listAssignments().catch(() => []),
+    ]);
+    const rows =
+      assignments.length > 0
+        ? assignments.map((a) => ({
+            despacho: a.stock_entry_id,
+            ruta: a.route_name || a.route_code,
+            fecha: a.dispatch_date || '—',
+            salida: a.departure_time || '—',
+            vehiculo: [a.vehicle_plate, a.vehicle_type].filter(Boolean).join(' · ') || '—',
+            conductor: a.driver_name || '—',
+            telefono: a.driver_phone || '—',
+            destino: a.destination_module || '—',
+          }))
+        : routes.map((r) => ({
+            despacho: r.code,
+            ruta: r.name,
+            fecha: 'Configuración base',
+            salida: r.default_departure_time || '—',
+            vehiculo: [r.default_vehicle_plate, r.default_vehicle_type].filter(Boolean).join(' · ') || 'Sin asignar',
+            conductor: r.default_driver_name || 'Sin asignar',
+            telefono: r.default_driver_phone || '—',
+            destino: r.zone_description || '—',
+          }));
+
+    return {
+      sheetName: 'Rutas de Entrega',
+      title: 'Control de Rutas de Entrega y Reparto',
+      subtitle: 'Vehículos, conductores y salidas a reparto',
+      columns: [
+        { header: 'Despacho / Código', key: 'despacho', format: 'text', minWidth: 22 },
+        { header: 'Ruta', key: 'ruta', format: 'text', minWidth: 26 },
+        { header: 'Fecha', key: 'fecha', format: 'date', minWidth: 16 },
+        { header: 'Hora Salida', key: 'salida', format: 'center', minWidth: 14 },
+        { header: 'Vehículo / Placa', key: 'vehiculo', format: 'text', minWidth: 24 },
+        { header: 'Conductor', key: 'conductor', format: 'text', minWidth: 22 },
+        { header: 'Teléfono', key: 'telefono', format: 'center', minWidth: 16 },
+        { header: 'Destino / Zona', key: 'destino', format: 'text', minWidth: 28 },
+      ],
+      rows,
+    };
+  };
+
+  const fetchBatchesSheet = async (): Promise<ExcelSheetSpec> => {
+    const [bRes] = await Promise.allSettled([
+      fetchClient<any>(
+        `/api/resource/Batch?limit_page_length=200&fields=${encodeURIComponent(
+          JSON.stringify(['name', 'batch_id', 'item', 'item_name', 'batch_qty', 'manufacturing_date', 'expiry_date', 'disabled']),
+        )}`,
+      ),
+    ]);
+    const list = extractList(bRes);
+    return {
+      sheetName: 'Lotes y FEFO',
+      title: 'Control de Lotes, Vencimientos FEFO y Cuarentena',
+      subtitle: 'Trazabilidad de materia prima, fabricados y comerciales',
+      columns: [
+        { header: 'ID Lote', key: 'id', format: 'text', minWidth: 24 },
+        { header: 'Código', key: 'item', format: 'text', minWidth: 18 },
+        { header: 'Producto', key: 'item_name', format: 'text', minWidth: 28 },
+        { header: 'Cantidad', key: 'qty', format: 'number', minWidth: 14, sum: true },
+        { header: 'Fabricación', key: 'mfg', format: 'date', minWidth: 14 },
+        { header: 'Vencimiento', key: 'exp', format: 'date', minWidth: 14 },
+        { header: 'Estado', key: 'estado', format: 'center', minWidth: 16 },
+      ],
+      rows: list.map((b) => {
+        const d = diffDaysFromToday(b.expiry_date);
+        const estado = b.disabled
+          ? 'Cuarentena'
+          : d !== null && d <= 0
+            ? 'Vencido'
+            : d !== null && d <= 30
+              ? `Vence en ${d}d`
+              : 'Vigente';
+        return {
+          id: b.batch_id || b.name,
+          item: b.item || '',
+          item_name: b.item_name || b.item || '',
+          qty: Number(b.batch_qty || 0),
+          mfg: b.manufacturing_date || '—',
+          exp: b.expiry_date || '—',
+          estado,
+        };
+      }),
+      totalLabel: 'TOTAL UNIDADES EN LOTES',
+    };
+  };
+
+  const fetchMovementsSheet = async (): Promise<ExcelSheetSpec> => {
+    const res = await realtimeStockService.getMovementHistory({ limit: 200 });
+    const list = Array.isArray(res?.data) ? res.data : [];
+    return {
+      sheetName: 'Historial Movimientos',
+      title: 'Historial de Movimientos de Inventario',
+      subtitle: 'Entradas, salidas, traslados y saldos',
+      columns: [
+        { header: 'Fecha', key: 'fecha', format: 'date', minWidth: 14 },
+        { header: 'Tipo', key: 'tipo', format: 'center', minWidth: 14 },
+        { header: 'Producto', key: 'item', format: 'text', minWidth: 24 },
+        { header: 'Bodega', key: 'bodega', format: 'text', minWidth: 24 },
+        { header: 'Cantidad', key: 'qty', format: 'number', minWidth: 14, sum: true },
+        { header: 'Saldo Post.', key: 'saldo', format: 'number', minWidth: 14 },
+        { header: 'Impacto COP', key: 'impacto', format: 'currency', minWidth: 18, sum: true },
+        { header: 'Documento', key: 'doc', format: 'text', minWidth: 22 },
+      ],
+      rows: list.map((m: any) => ({
+        fecha: m.posting_date || '—',
+        tipo: m.movement_type || '—',
+        item: m.item_code || '—',
+        bodega: m.warehouse || '—',
+        qty: Number(m.actual_qty ?? m.qty_display ?? 0),
+        saldo: Number(m.qty_after_transaction ?? 0),
+        impacto: Number(m.value_impact ?? 0),
+        doc: m.voucher_no || '—',
+      })),
+      totalLabel: 'TOTALES MOVIMIENTOS',
+    };
+  };
+
+  const fetchProductionSheet = async (): Promise<ExcelSheetSpec> => {
+    const [woRes] = await Promise.allSettled([
+      fetchClient<any>(
+        `/api/resource/Work%20Order?limit_page_length=200&fields=${encodeURIComponent(
+          JSON.stringify(['name', 'production_item', 'item_name', 'qty', 'produced_qty', 'status', 'planned_start_date']),
+        )}`,
+      ),
+    ]);
+    const list = extractList(woRes);
+    return {
+      sheetName: 'Producción',
+      title: 'Órdenes de Producción en Planta',
+      subtitle: 'Cantidades planificadas vs fabricadas',
+      columns: [
+        { header: 'Orden', key: 'name', format: 'text', minWidth: 22 },
+        { header: 'Producto', key: 'item', format: 'text', minWidth: 28 },
+        { header: 'Fecha Inicio', key: 'fecha', format: 'date', minWidth: 14 },
+        { header: 'Cant. Planificada', key: 'qty', format: 'number', minWidth: 18, sum: true },
+        { header: 'Cant. Fabricada', key: 'produced', format: 'number', minWidth: 18, sum: true },
+        { header: 'Estado', key: 'status', format: 'center', minWidth: 16 },
+      ],
+      rows: list.map((w) => ({
+        name: w.name,
+        item: w.item_name || w.production_item || '',
+        fecha: (w.planned_start_date || '').slice(0, 10) || '—',
+        qty: Number(w.qty || 0),
+        produced: Number(w.produced_qty || 0),
+        status: w.status || '—',
+      })),
+      totalLabel: 'TOTAL PRODUCCIÓN',
+    };
+  };
+
+  const handleExportFullExcel = async () => {
+    try {
+      setExportingExcel(true);
+      const sheets: ExcelSheetSpec[] = [buildSummarySheet()];
+      const tasks: Array<Promise<ExcelSheetSpec>> = [];
+      if (canVentas) tasks.push(fetchSalesSheet());
+      if (canInventario) {
+        tasks.push(fetchStockSheet());
+        tasks.push(fetchRoutesSheet());
+      }
+      if (canCompras) tasks.push(fetchPurchasesSheet());
+      if (canProduccion) tasks.push(fetchProductionSheet());
+
+      const built = await Promise.allSettled(tasks);
+      for (const item of built) {
+        if (item.status === 'fulfilled') sheets.push(item.value);
+      }
+
+      const stamp = new Date().toISOString().slice(0, 10);
+      await exportCorporateWorkbook({
+        filename: `Reporte-Ejecutivo-Manis-Castle-${stamp}.xlsx`,
+        issuedBy: activeRole?.name || 'Administración',
+        sheets,
+      });
+      toast.success(`Excel corporativo (${sheets.length} hojas) descargado correctamente.`);
+    } catch (err: any) {
+      toast.error(err?.message || 'No se pudo generar el archivo Excel.');
+    } finally {
+      setExportingExcel(false);
+    }
+  };
+
+  const handleExportSingleReport = async (report: ReportRowConfig) => {
+    try {
+      setExportingRowId(report.id);
+      let sheet: ExcelSheetSpec;
+      if (report.id === 'facturacion' || report.id === 'pos-caja' || report.id === 'ventas-listado') {
+        sheet = await fetchSalesSheet();
+      } else if (report.id === 'stock-actual') {
+        sheet = await fetchStockSheet();
+      } else if (report.id === 'rutas-entrega') {
+        sheet = await fetchRoutesSheet();
+      } else if (report.id === 'historial-movimientos') {
+        sheet = await fetchMovementsSheet();
+      } else if (report.id === 'lotes-fabricados' || report.id === 'lotes-comerciales') {
+        sheet = await fetchBatchesSheet();
+      } else if (report.id === 'ordenes-produccion') {
+        sheet = await fetchProductionSheet();
+      } else if (report.id === 'reportes-compras') {
+        sheet = await fetchPurchasesSheet();
+      } else {
+        sheet = buildSummarySheet();
+      }
+
+      const stamp = new Date().toISOString().slice(0, 10);
+      await exportCorporateWorkbook({
+        filename: `${report.id}-manis-castle-${stamp}.xlsx`,
+        issuedBy: activeRole?.name || 'Administración',
+        sheets: [sheet],
+      });
+      toast.success(`Excel "${report.title}" descargado correctamente.`);
+    } catch (err: any) {
+      toast.error(err?.message || 'No se pudo generar el Excel de este reporte.');
+    } finally {
+      setExportingRowId(null);
+    }
   };
 
   return (
@@ -485,22 +841,23 @@ export default function CentroReportesPage() {
           <Button
             type='button'
             size='sm'
-            onClick={() => window.print()}
-            disabled={loading}
+            onClick={handleExportFullExcel}
+            disabled={loading || exportingExcel}
             className='h-9 gap-1.5 whitespace-nowrap bg-emerald-700 px-3.5 text-xs font-semibold text-white hover:bg-emerald-800'
           >
-            <IconPrinter className='h-4 w-4' />
-            Exportar PDF Ejecutivo
+            <IconFileSpreadsheet className='h-4 w-4' />
+            {exportingExcel ? 'Generando Excel...' : 'Exportar Excel (.xlsx)'}
           </Button>
           <Button
+            type='button'
             variant='outline'
             size='sm'
-            onClick={handleExportSummary}
+            onClick={() => window.print()}
             disabled={loading}
-            className='h-9 gap-1.5 whitespace-nowrap border-emerald-950/15 bg-white px-3 text-xs font-medium hover:bg-emerald-50/70'
+            className='h-9 gap-1.5 whitespace-nowrap border-emerald-700/30 bg-white px-3 text-xs font-semibold text-emerald-800 hover:bg-emerald-50/70'
           >
-            <IconDownload className='h-4 w-4' />
-            Exportar CSV
+            <IconPrinter className='h-4 w-4' />
+            PDF Ejecutivo
           </Button>
           <Button
             variant='outline'
@@ -745,8 +1102,8 @@ export default function CentroReportesPage() {
                 <TableHead className='w-[175px] text-right text-[11px] font-semibold uppercase tracking-wider text-slate-500'>
                   Indicador en Vivo
                 </TableHead>
-                <TableHead className='w-[110px] text-right text-[11px] font-semibold uppercase tracking-wider text-slate-500 print:hidden'>
-                  Acción
+                <TableHead className='w-[190px] text-right text-[11px] font-semibold uppercase tracking-wider text-slate-500 print:hidden'>
+                  Acciones
                 </TableHead>
               </TableRow>
             </TableHeader>
@@ -797,16 +1154,30 @@ export default function CentroReportesPage() {
                         {loading ? '...' : report.getLiveStat(metrics)}
                       </TableCell>
                       <TableCell className='whitespace-nowrap text-right print:hidden'>
-                        <Link href={report.href}>
+                        <div className='inline-flex items-center justify-end gap-1.5'>
                           <Button
+                            type='button'
                             variant='outline'
                             size='sm'
-                            className='h-8 gap-1 border-emerald-700/25 bg-white px-3 text-xs font-semibold text-emerald-800 hover:bg-emerald-50'
+                            disabled={exportingRowId === report.id}
+                            onClick={() => handleExportSingleReport(report)}
+                            title='Descargar este reporte en Excel (.xlsx)'
+                            className='h-8 gap-1 border-emerald-700/30 bg-emerald-50/70 px-2.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100'
                           >
-                            Abrir
-                            <IconArrowRight className='h-3.5 w-3.5' />
+                            <IconFileSpreadsheet className='h-3.5 w-3.5' />
+                            {exportingRowId === report.id ? '...' : 'Excel'}
                           </Button>
-                        </Link>
+                          <Link href={report.href}>
+                            <Button
+                              variant='outline'
+                              size='sm'
+                              className='h-8 gap-1 border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50'
+                            >
+                              Abrir
+                              <IconArrowRight className='h-3.5 w-3.5' />
+                            </Button>
+                          </Link>
+                        </div>
                       </TableCell>
                     </TableRow>
                   );
