@@ -9,7 +9,7 @@ import { StockCurrentTable } from '@/features/inventario/components/StockCurrent
 import { QrScannerDialogButton } from '@/features/inventario/components/QrProductLabel';
 import inventoryManagementService from '@/features/inventario/services/inventory-management.service';
 import { realtimeStockService } from '@/features/inventario/services/realtime-stock.service';
-import { IconFileSpreadsheet, IconPlus, IconPrinter, IconRefresh, IconSearch, IconX } from '@tabler/icons-react';
+import { IconFileSpreadsheet, IconPlus, IconRefresh, IconSearch, IconX } from '@tabler/icons-react';
 import { exportCorporateWorkbook } from '@/lib/export-excel';
 import { toast } from 'sonner';
 import { useQueryClient } from '@tanstack/react-query';
@@ -107,16 +107,6 @@ export default function StockActualPage() {
       pageTitle='Stock Actual (Tiempo Real)'
       pageHeaderAction={
         <div className='flex flex-wrap items-center gap-2 print:hidden'>
-          <Button
-            type='button'
-            variant='outline'
-            size='sm'
-            onClick={() => window.print()}
-            className='h-9 gap-1.5 border-emerald-700/30 bg-white text-xs font-semibold text-emerald-800 hover:bg-emerald-50'
-          >
-            <IconPrinter className='h-4 w-4' />
-            Exportar PDF
-          </Button>
           <Button
             type='button'
             variant='outline'
