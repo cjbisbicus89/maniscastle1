@@ -319,6 +319,23 @@ export class ResourceService {
       return mapped;
     });
 
+    // Blindaje: asegurar que todos los ítems de la Orden de Compra tengan is_purchase_item = 1 en ERPNext
+    const uniqueItemCodes: string[] = Array.from(
+      new Set(clean.items.map((it: any) => String(it.item_code))),
+    );
+    for (const itemCode of uniqueItemCodes) {
+      try {
+        const itemRes = await this.erpNextClient.get('Item', itemCode);
+        const itemDoc = itemRes?.data || itemRes;
+        if (itemDoc && Number(itemDoc.is_purchase_item) === 0) {
+          await this.erpNextClient.update('Item', itemCode, { is_purchase_item: 1 });
+          this.logger.log(`[AUTO-ITEM] Habilitado is_purchase_item=1 automáticamente en ${itemCode}`);
+        }
+      } catch {
+        // Continuar sin bloquear
+      }
+    }
+
     return clean;
   }
 
@@ -446,6 +463,24 @@ export class ResourceService {
 
       if (!item.warehouse) {
         item.warehouse = isDirecto ? 'Bodega PT Principal - MC' : 'Bodega MP Principal - MC';
+      }
+
+      // Verificar si el ítem tiene has_batch_no habilitado en ERPNext (evita error en ítems históricos sin lote)
+      let itemHasBatch = true;
+      try {
+        const itemRes = await this.erpNextClient.get('Item', itemCode);
+        const itemDoc = itemRes?.data || itemRes;
+        if (itemDoc && Number(itemDoc.has_batch_no) === 0) {
+          itemHasBatch = false;
+        }
+      } catch {
+        // Si no se puede consultar, asumimos comportamiento normal
+      }
+
+      if (!itemHasBatch) {
+        delete item.batch_no;
+        enriched.push(item);
+        continue;
       }
 
       let batchNo = String(item.batch_no || '').trim();

@@ -81,7 +81,7 @@ export default function CalidadPage() {
           <Button onClick={() => loadInspections(currentPage)} variant="outline" size="sm">
             <IconRefresh className="mr-2 h-4 w-4" /> Actualizar
           </Button>
-          <Link href="/dashboard/produccion/calidad/nueva">
+          <Link href="/dashboard/produccion/calidad/nuevo">
             <Button size="sm">
               <IconPlus className="mr-2 h-4 w-4" /> Nueva Inspección
             </Button>
