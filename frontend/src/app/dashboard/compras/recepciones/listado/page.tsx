@@ -93,7 +93,7 @@ function getStatusBadgeClass(status?: string, docstatus?: number): string {
     return 'bg-red-100 text-red-800 border-red-300 hover:bg-red-100';
   }
   if (docstatus === 0 || status === 'Draft') {
-    return 'bg-slate-100 text-slate-700 border-slate-300 hover:bg-slate-100';
+    return 'bg-blue-50 text-blue-800 border-blue-300 hover:bg-blue-50';
   }
   if (status === 'Completed') {
     return 'bg-emerald-100 text-emerald-800 border-emerald-300 hover:bg-emerald-100';
@@ -509,7 +509,7 @@ export default function ListadoRecepcionesPage() {
                             variant='outline'
                             className={getStatusBadgeClass(receipt.status, receipt.docstatus)}
                           >
-                            {isCancelled ? 'Anulada' : translateStatus(receipt.status || '')}
+                            {isCancelled ? 'Anulada' : isDraft ? 'Iniciada' : translateStatus(receipt.status || '')}
                           </Badge>
                         </TableCell>
                         <FormattedTableCell value={receipt.grand_total} decimals={2} />

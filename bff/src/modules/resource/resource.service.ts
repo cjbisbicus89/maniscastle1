@@ -180,7 +180,26 @@ export class ResourceService {
           : filteredData;
 
       const result = await this.erpNextClient.insert(doctype, payloadToInsert);
-      
+
+      // Conexión automática de Compras: al crear una Orden de Compra, se confirma (docstatus=1)
+      // y se crea automáticamente su Recepción de Mercancía vinculada en estado Iniciada (docstatus=0).
+      if (doctype === 'Purchase Order') {
+        const createdPo = result?.data || result;
+        const poName = createdPo?.name;
+        if (poName) {
+          const autoReceipt = await this.autoStartReceiptForPurchaseOrder(poName);
+          if (autoReceipt) {
+            if (result?.data && typeof result.data === 'object') {
+              result.data._auto_receipt = autoReceipt;
+              result.data.docstatus = 1;
+            } else if (result && typeof result === 'object') {
+              result._auto_receipt = autoReceipt;
+              result.docstatus = 1;
+            }
+          }
+        }
+      }
+
       return result;
     } catch (error: any) {
       if (error instanceof BadRequestException) throw error;
@@ -293,6 +312,86 @@ export class ResourceService {
     });
 
     return clean;
+  }
+
+  /**
+   * Al crear una Orden de Compra, la envía (docstatus=1) y genera automáticamente
+   * su Recepción de Mercancía vinculada en estado Iniciada (docstatus=0) usando
+   * el flujo nativo de ERPNext para mantener trazabilidad completa PO -> PR.
+   */
+  private async autoStartReceiptForPurchaseOrder(
+    poId: string,
+  ): Promise<{ name: string; status: string; docstatus: number } | null> {
+    try {
+      this.logger.log(`[AUTO-RECEIPT] Iniciando recepción automática para Orden de Compra ${poId}`);
+
+      // 1. Enviar la Orden de Compra (docstatus = 1) para habilitar el enlace nativo con Purchase Receipt
+      await this.erpNextClient.update('Purchase Order', poId, { docstatus: 1 });
+
+      // Obtener PO completa (con nombres de fila items[].name y rates)
+      const poRes = await this.erpNextClient.get('Purchase Order', poId);
+      const poDoc = poRes?.data || poRes;
+
+      // Disparar correo al proveedor si tenía contact_email
+      if (poDoc?.contact_email) {
+        this.handlePurchaseOrderEmail(poDoc, 'Enviada');
+      }
+
+      // 2. Generar Purchase Receipt nativa vinculada a la PO
+      const makeRes = await this.erpNextClient.call(
+        'erpnext.buying.doctype.purchase_order.purchase_order.make_purchase_receipt',
+        { source_name: poId },
+      );
+      const prDraft = makeRes?.data || makeRes?.message || makeRes;
+      if (!prDraft || typeof prDraft !== 'object') {
+        this.logger.warn(`[AUTO-RECEIPT] ERPNext no devolvió borrador de PR para ${poId}`);
+        return null;
+      }
+
+      // Asegurar bodega válida y tasas exactas de la PO en todos los ítems
+      const poItems: any[] = Array.isArray(poDoc?.items) ? poDoc.items : [];
+      const prItems: any[] = Array.isArray(prDraft.items) ? prDraft.items : [];
+      prDraft.items = prItems.map((item: any, idx: number) => {
+        const matchedPoItem =
+          poItems.find((p) => p.name && p.name === item.purchase_order_item) || poItems[idx];
+        const qty = Number(item.qty || matchedPoItem?.qty || 1);
+        const rate =
+          matchedPoItem?.rate !== undefined ? Number(matchedPoItem.rate) : Number(item.rate || 0);
+        return {
+          ...item,
+          qty,
+          received_qty: qty,
+          rate,
+          warehouse: String(item.warehouse || matchedPoItem?.warehouse || 'Bodega MP Principal - MC').trim(),
+          purchase_order: poId,
+          purchase_order_item: item.purchase_order_item || matchedPoItem?.name,
+        };
+      });
+
+      // Guardar en ERPNext en estado Iniciada (Draft, docstatus = 0)
+      prDraft.docstatus = 0;
+      const savedPrRes = await this.erpNextClient.insert('Purchase Receipt', prDraft);
+      const savedPr = savedPrRes?.data || savedPrRes;
+      if (!savedPr?.name) {
+        this.logger.warn(`[AUTO-RECEIPT] No se obtuvo ID al guardar Purchase Receipt para ${poId}`);
+        return null;
+      }
+
+      this.logger.log(
+        `[AUTO-RECEIPT] Recepción ${savedPr.name} creada automáticamente en estado Iniciada para PO ${poId}`,
+      );
+      return {
+        name: savedPr.name,
+        status: 'Iniciada',
+        docstatus: 0,
+      };
+    } catch (error: any) {
+      this.logger.error(
+        `[AUTO-RECEIPT] No se pudo crear recepción automática para ${poId}: ${error?.response?.data?.message || error?.message || error}`,
+      );
+      // No bloquear la creación de la Orden de Compra si falla el paso automático
+      return null;
+    }
   }
 
   /**

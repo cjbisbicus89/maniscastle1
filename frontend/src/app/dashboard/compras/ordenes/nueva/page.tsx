@@ -223,7 +223,16 @@ export default function NuevaOrdenPage() {
         items: validItems,
       });
       if (response.success) {
-        toast.success(t('common:saved_successfully'));
+        const createdPo = (response as any)?.data;
+        const poName = createdPo?.name || '';
+        const autoReceiptName = createdPo?._auto_receipt?.name || (response as any)?._auto_receipt?.name;
+        if (autoReceiptName) {
+          toast.success(
+            `Orden ${poName} creada y Recepción ${autoReceiptName} iniciada automáticamente.`,
+          );
+        } else {
+          toast.success(t('common:saved_successfully'));
+        }
         router.push('/dashboard/compras/ordenes/listado');
       }
     } catch (err) {
