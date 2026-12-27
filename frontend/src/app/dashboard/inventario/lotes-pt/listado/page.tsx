@@ -61,6 +61,9 @@ import { Batch } from '@/features/inventario/types/inventory.types';
 import { useDynamicMenu } from '@/hooks/use-dynamic-menu';
 import { QrScannerDialogButton } from '@/features/inventario/components/QrProductLabel';
 import { exportCorporateWorkbook } from '@/lib/export-excel';
+import CorporatePrintHeader from '@/components/print/CorporatePrintHeader';
+import CorporateSignaturesFooter from '@/components/print/CorporateSignaturesFooter';
+import PrintWithSignaturesButton, { usePrintSignatures } from '@/components/print/PrintWithSignaturesButton';
 
 type FefoStatus = 'EXPIRED' | 'EXPIRING_SOON' | 'VALID' | 'NO_DATE';
 
@@ -149,6 +152,14 @@ export default function LotesPTListadoPage() {
   const [fefoFilter, setFefoFilter] = useState<string>('ALL');
   const [availabilityFilter, setAvailabilityFilter] = useState<string>('ALL');
   const [showFilters, setShowFilters] = useState(false);
+  const pdfSignatureLabels = useMemo<[string, string, string]>(
+    () => ['Responsable Producción', 'Control de Calidad PT', 'Vo. Bo. Gerencia'],
+    [],
+  );
+  const { slots: pdfSignatureSlots, setSlots: setPdfSignatureSlots } = usePrintSignatures(
+    'INVENTARIO-LOTES-PT',
+    pdfSignatureLabels,
+  );
 
   // Toggle Cuarentena / Activar
   const [togglingId, setTogglingId] = useState<string | null>(null);
@@ -398,6 +409,7 @@ export default function LotesPTListadoPage() {
 
   return (
     <div className='space-y-5 p-6'>
+<CorporatePrintHeader title='Reporte en Tiempo Real — Lotes Fabricados (PT)' subtitle='Control FEFO y Cuarentena de Producto Terminado' />
       {/* Cabecera ejecutiva blanca */}
       <div className='flex flex-col justify-between gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3.5 shadow-xs dark:bg-card lg:flex-row lg:items-center'>
         <div className='flex min-w-0 items-center gap-2.5'>
@@ -416,7 +428,15 @@ export default function LotesPTListadoPage() {
               loadBatches(currentPage);
             }}
           />
-          <Button
+          <PrintWithSignaturesButton
+              documentCode='INVENTARIO-LOTES-PT'
+              signatureLabels={pdfSignatureLabels}
+              slots={pdfSignatureSlots}
+              onChangeSlots={setPdfSignatureSlots}
+              buttonLabel='Exportar PDF'
+              className='h-9 gap-1.5 border-emerald-700/30 bg-white text-xs font-semibold text-emerald-800 hover:bg-emerald-50 print:hidden'
+            />
+            <Button
             onClick={handleExportExcel}
             variant='outline'
             size='sm'
@@ -876,6 +896,9 @@ export default function LotesPTListadoPage() {
             </Button>
           </DialogFooter>
         </DialogContent>
+      <div className='hidden print:block'>
+        <CorporateSignaturesFooter labels={pdfSignatureLabels} slots={pdfSignatureSlots} />
+      </div>
       </Dialog>
     </div>
   );

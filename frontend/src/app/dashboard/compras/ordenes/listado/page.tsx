@@ -49,6 +49,9 @@ import PageContainer from '@/components/layout/page-container';
 import { formatNumber } from '@/lib/utils';
 import { useStatusTranslation } from '@/lib/utils/translation-utils';
 import { useDynamicMenu } from '@/hooks/use-dynamic-menu';
+import CorporatePrintHeader from '@/components/print/CorporatePrintHeader';
+import CorporateSignaturesFooter from '@/components/print/CorporateSignaturesFooter';
+import PrintWithSignaturesButton, { usePrintSignatures } from '@/components/print/PrintWithSignaturesButton';
 import { buildArchiveExcelFilename, exportCorporateWorkbook, type ExcelSheetSpec } from '@/lib/export-excel';
 import { ExcelExportDialog, formatAppliedFiltersSummary, type ExcelExportFilterValues } from '@/components/ui/excel-export-dialog';
 
@@ -212,6 +215,14 @@ export default function ListadoOrdenesPage() {
   const filteredOrders = orders;
 
   const [exportDialogOpen, setExportDialogOpen] = useState(false);
+  const pdfSignatureLabels = useMemo<[string, string, string]>(
+    () => ['Elaborado por (Compras)', 'Revisado por (Contabilidad)', 'Aprobado por (Gerencia)'],
+    [],
+  );
+  const { slots: pdfSignatureSlots, setSlots: setPdfSignatureSlots } = usePrintSignatures(
+    'COMPRAS-ORDENES-LISTADO',
+    pdfSignatureLabels,
+  );
 
   const handleExportExcel = async (vals: ExcelExportFilterValues) => {
     const res = await purchaseManagementService.getPurchaseOrders({
@@ -390,6 +401,7 @@ export default function ListadoOrdenesPage() {
   return (
     <PageContainer scrollable>
       <div className='w-full min-w-0 space-y-4'>
+<CorporatePrintHeader title='Reporte en Tiempo Real — Órdenes de Compra' subtitle='Módulo de Compras y Abastecimiento' />
         {/* Cabecera ejecutiva blanca */}
         <div className='flex flex-col justify-between gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3.5 shadow-xs dark:bg-card lg:flex-row lg:items-center'>
           <div className='min-w-0'>
@@ -404,6 +416,14 @@ export default function ListadoOrdenesPage() {
           </div>
 
           <div className='flex shrink-0 flex-wrap items-center gap-2'>
+            <PrintWithSignaturesButton
+              documentCode='COMPRAS-ORDENES-LISTADO'
+              signatureLabels={pdfSignatureLabels}
+              slots={pdfSignatureSlots}
+              onChangeSlots={setPdfSignatureSlots}
+              buttonLabel='Exportar PDF'
+              className='h-9 gap-1.5 border-emerald-700/30 bg-white text-xs font-semibold text-emerald-800 hover:bg-emerald-50 print:hidden'
+            />
             <Button
               onClick={() => setExportDialogOpen(true)}
               variant='outline'
@@ -823,6 +843,9 @@ export default function ListadoOrdenesPage() {
         ]}
         onExport={handleExportExcel}
       />
+      <div className='hidden print:block'>
+        <CorporateSignaturesFooter labels={pdfSignatureLabels} slots={pdfSignatureSlots} />
+      </div>
       </div>
     </PageContainer>
   );

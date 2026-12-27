@@ -51,6 +51,9 @@ import { useStatusTranslation } from '@/lib/utils/translation-utils';
 import { useDynamicMenu } from '@/hooks/use-dynamic-menu';
 import PageContainer from '@/components/layout/page-container';
 import { downloadCsv } from '@/lib/export-csv';
+import CorporatePrintHeader from '@/components/print/CorporatePrintHeader';
+import CorporateSignaturesFooter from '@/components/print/CorporateSignaturesFooter';
+import PrintWithSignaturesButton, { usePrintSignatures } from '@/components/print/PrintWithSignaturesButton';
 
 function parseQualityRequiredError(message: string): { isQualityRequired: boolean; itemCode?: string } {
   const match = message.match(/Quality Inspection is required for Item\s+([^\s.,;]+)/i);
@@ -132,6 +135,14 @@ export default function ListadoRecepcionesPage() {
   const [pageSize] = useState(10);
   const [total, setTotal] = useState(0);
   const [showFilters, setShowFilters] = useState(false);
+  const pdfSignatureLabels = useMemo<[string, string, string]>(
+    () => ['Recibido por (Bodega)', 'Revisado por (Calidad MP)', 'Aprobado por (Gerencia)'],
+    [],
+  );
+  const { slots: pdfSignatureSlots, setSlots: setPdfSignatureSlots } = usePrintSignatures(
+    'COMPRAS-RECEPCIONES-LISTADO',
+    pdfSignatureLabels,
+  );
 
   // Filtros locales rápidos
   const [searchQuery, setSearchQuery] = useState('');
@@ -339,6 +350,7 @@ export default function ListadoRecepcionesPage() {
   return (
     <PageContainer scrollable>
       <div className='w-full min-w-0 space-y-4'>
+<CorporatePrintHeader title='Acta en Tiempo Real — Recepciones de Mercancía' subtitle='Control de Ingreso de Materia Prima e Insumos' />
         {/* Cabecera ejecutiva */}
         <div className='flex flex-col justify-between gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3.5 shadow-xs dark:bg-card lg:flex-row lg:items-center'>
           <div className='min-w-0'>
@@ -353,6 +365,14 @@ export default function ListadoRecepcionesPage() {
           </div>
 
           <div className='flex shrink-0 flex-wrap items-center gap-2'>
+            <PrintWithSignaturesButton
+              documentCode='COMPRAS-RECEPCIONES-LISTADO'
+              signatureLabels={pdfSignatureLabels}
+              slots={pdfSignatureSlots}
+              onChangeSlots={setPdfSignatureSlots}
+              buttonLabel='Exportar PDF'
+              className='h-9 gap-1.5 border-emerald-700/30 bg-white text-xs font-semibold text-emerald-800 hover:bg-emerald-50 print:hidden'
+            />
             <Button onClick={handleExportCsv} variant='outline' size='sm' className='h-9 gap-1.5'>
               <IconDownload className='h-4 w-4' />
               Exportar Excel
@@ -831,6 +851,9 @@ export default function ListadoRecepcionesPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <div className='hidden print:block'>
+        <CorporateSignaturesFooter labels={pdfSignatureLabels} slots={pdfSignatureSlots} />
+      </div>
       </div>
     </PageContainer>
   );

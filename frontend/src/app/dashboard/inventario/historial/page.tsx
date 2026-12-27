@@ -1,7 +1,11 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import PageContainer from '@/components/layout/page-container';
+import CorporateSignaturesFooter from '@/components/print/CorporateSignaturesFooter';
+import PrintWithSignaturesButton, {
+  usePrintSignatures,
+} from '@/components/print/PrintWithSignaturesButton';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { FilterToggleButton } from '@/components/ui/filter-toggle-button';
@@ -38,6 +42,14 @@ export default function HistorialMovimientosPage() {
   const [refreshing, setRefreshing] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const qc = useQueryClient();
+  const signatureLabels = useMemo<[string, string, string]>(
+    () => ['Responsable de Bodega', 'Calidad / Auditoría Interna', 'Vo. Bo. Gerencia'],
+    [],
+  );
+  const { slots: signatureSlots, setSlots: setSignatureSlots } = usePrintSignatures(
+    'INVENTARIO-KARDEX-HISTORIAL',
+    signatureLabels,
+  );
 
   const handleRefresh = async (silent = false) => {
     try {
@@ -179,6 +191,14 @@ export default function HistorialMovimientosPage() {
       pageTitle='Historial de Movimientos'
       pageHeaderAction={
         <div className='flex flex-wrap items-center gap-2 print:hidden'>
+          <PrintWithSignaturesButton
+            documentCode='INVENTARIO-KARDEX-HISTORIAL'
+            signatureLabels={signatureLabels}
+            slots={signatureSlots}
+            onChangeSlots={setSignatureSlots}
+            buttonLabel='Exportar PDF'
+            className='h-9 gap-1.5 border-emerald-700/30 bg-white text-xs font-semibold text-emerald-800 hover:bg-emerald-50'
+          />
           <Button
             type='button'
             variant='outline'
@@ -384,19 +404,8 @@ export default function HistorialMovimientosPage() {
         }}
       />
 
-      <div className='mt-10 hidden grid-cols-3 gap-8 pt-6 text-center text-xs text-slate-700 print:grid'>
-        <div className='border-t border-slate-400 pt-2'>
-          <p className='font-semibold'>Responsable de Bodega</p>
-          <p className='text-[11px] text-slate-500'>Registro de movimientos</p>
-        </div>
-        <div className='border-t border-slate-400 pt-2'>
-          <p className='font-semibold'>Calidad / Auditoría Interna</p>
-          <p className='text-[11px] text-slate-500'>Verificación de trazabilidad</p>
-        </div>
-        <div className='border-t border-slate-400 pt-2'>
-          <p className='font-semibold'>Vo. Bo. Gerencia</p>
-          <p className='text-[11px] text-slate-500'>Mani&apos;s Castle S.A.S.</p>
-        </div>
+      <div className='hidden print:block'>
+        <CorporateSignaturesFooter labels={signatureLabels} slots={signatureSlots} />
       </div>
       <ExcelExportDialog
         open={exportOpen}

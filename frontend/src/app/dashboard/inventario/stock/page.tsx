@@ -1,7 +1,11 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import PageContainer from '@/components/layout/page-container';
+import CorporateSignaturesFooter from '@/components/print/CorporateSignaturesFooter';
+import PrintWithSignaturesButton, {
+  usePrintSignatures,
+} from '@/components/print/PrintWithSignaturesButton';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { FilterToggleButton } from '@/components/ui/filter-toggle-button';
@@ -24,6 +28,14 @@ export default function StockActualPage() {
   const [exporting, setExporting] = useState(false);
   const [warehouses, setWarehouses] = useState<Array<{ name: string; warehouse_name?: string }>>([]);
   const qc = useQueryClient();
+  const signatureLabels = useMemo<[string, string, string]>(
+    () => ['Responsable de Bodega', 'Supervisor de Inventario', 'Vo. Bo. Gerencia'],
+    [],
+  );
+  const { slots: signatureSlots, setSlots: setSignatureSlots } = usePrintSignatures(
+    'INVENTARIO-STOCK-ACTUAL',
+    signatureLabels,
+  );
 
   const handleRefresh = async (silent = false) => {
     try {
@@ -107,6 +119,14 @@ export default function StockActualPage() {
       pageTitle='Stock Actual (Tiempo Real)'
       pageHeaderAction={
         <div className='flex flex-wrap items-center gap-2 print:hidden'>
+          <PrintWithSignaturesButton
+            documentCode='INVENTARIO-STOCK-ACTUAL'
+            signatureLabels={signatureLabels}
+            slots={signatureSlots}
+            onChangeSlots={setSignatureSlots}
+            buttonLabel='Exportar PDF'
+            className='h-9 gap-1.5 border-emerald-700/30 bg-white text-xs font-semibold text-emerald-800 hover:bg-emerald-50'
+          />
           <Button
             type='button'
             variant='outline'
@@ -260,19 +280,8 @@ export default function StockActualPage() {
         }}
       />
 
-      <div className='mt-10 hidden grid-cols-3 gap-8 pt-6 text-center text-xs text-slate-700 print:grid'>
-        <div className='border-t border-slate-400 pt-2'>
-          <p className='font-semibold'>Responsable de Bodega</p>
-          <p className='text-[11px] text-slate-500'>Conteo y verificación física</p>
-        </div>
-        <div className='border-t border-slate-400 pt-2'>
-          <p className='font-semibold'>Supervisor de Inventario</p>
-          <p className='text-[11px] text-slate-500'>Validación de saldos</p>
-        </div>
-        <div className='border-t border-slate-400 pt-2'>
-          <p className='font-semibold'>Vo. Bo. Gerencia</p>
-          <p className='text-[11px] text-slate-500'>Mani&apos;s Castle S.A.S.</p>
-        </div>
+      <div className='hidden print:block'>
+        <CorporateSignaturesFooter labels={signatureLabels} slots={signatureSlots} />
       </div>
     </PageContainer>
   );

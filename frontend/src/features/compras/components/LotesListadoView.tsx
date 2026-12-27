@@ -53,6 +53,9 @@ import { useDynamicMenu } from '@/hooks/use-dynamic-menu';
 import PageContainer from '@/components/layout/page-container';
 import { QrScannerDialogButton } from '@/features/inventario/components/QrProductLabel';
 import { exportCorporateWorkbook } from '@/lib/export-excel';
+import CorporatePrintHeader from '@/components/print/CorporatePrintHeader';
+import CorporateSignaturesFooter from '@/components/print/CorporateSignaturesFooter';
+import PrintWithSignaturesButton, { usePrintSignatures } from '@/components/print/PrintWithSignaturesButton';
 import { getBatchDestination } from '@/features/compras/utils/batch-destination';
 
 type FefoStatus = 'EXPIRED' | 'EXPIRING_SOON' | 'VALID' | 'NO_DATE';
@@ -231,6 +234,14 @@ export function LotesListadoView({
   const [perishabilityFilter, setPerishabilityFilter] = useState<string>('ALL');
   const [sortMode, setSortMode] = useState<BatchSortMode>('FEFO_URGENT');
   const [showFilters, setShowFilters] = useState(false);
+  const pdfSignatureLabels = useMemo<[string, string, string]>(
+    () => ['Responsable de Lotes', 'Control de Calidad', 'Vo. Bo. Gerencia'],
+    [],
+  );
+  const { slots: pdfSignatureSlots, setSlots: setPdfSignatureSlots } = usePrintSignatures(
+    'LOTES-CONTROL-FEFO',
+    pdfSignatureLabels,
+  );
 
   // Toggle Activo / Cuarentena
   const [togglingId, setTogglingId] = useState<string | null>(null);
@@ -490,6 +501,7 @@ export function LotesListadoView({
   return (
     <PageContainer scrollable>
       <div className='w-full min-w-0 space-y-4'>
+<CorporatePrintHeader title='Reporte en Tiempo Real — Control de Lotes y FEFO' subtitle='Trazabilidad de Lotes para Proceso y Lotes Comerciales' />
         {/* Cabecera ejecutiva */}
         <div className='flex flex-col justify-between gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3.5 shadow-xs dark:bg-card lg:flex-row lg:items-center'>
           <div className='min-w-0'>
@@ -521,6 +533,14 @@ export function LotesListadoView({
 
           <div className='flex shrink-0 flex-wrap items-center gap-2'>
             <QrScannerDialogButton onStockUpdated={() => loadBatches()} />
+            <PrintWithSignaturesButton
+              documentCode='LOTES-CONTROL-FEFO'
+              signatureLabels={pdfSignatureLabels}
+              slots={pdfSignatureSlots}
+              onChangeSlots={setPdfSignatureSlots}
+              buttonLabel='Exportar PDF'
+              className='h-9 gap-1.5 border-emerald-700/30 bg-white text-xs font-semibold text-emerald-800 hover:bg-emerald-50 print:hidden'
+            />
             <Button
               onClick={handleExportExcel}
               variant='outline'
@@ -1072,6 +1092,9 @@ export function LotesListadoView({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <div className='hidden print:block'>
+        <CorporateSignaturesFooter labels={pdfSignatureLabels} slots={pdfSignatureSlots} />
+      </div>
       </div>
     </PageContainer>
   );

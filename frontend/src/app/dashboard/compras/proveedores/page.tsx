@@ -5,6 +5,9 @@ import { fetchClient } from '@/lib/api/fetch-client';
 import { useDynamicMenu } from '@/hooks/use-dynamic-menu';
 import PageContainer from '@/components/layout/page-container';
 import { downloadCsv } from '@/lib/export-csv';
+import CorporatePrintHeader from '@/components/print/CorporatePrintHeader';
+import CorporateSignaturesFooter from '@/components/print/CorporateSignaturesFooter';
+import PrintWithSignaturesButton, { usePrintSignatures } from '@/components/print/PrintWithSignaturesButton';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { FilterToggleButton } from '@/components/ui/filter-toggle-button';
@@ -93,6 +96,14 @@ export default function ProveedoresPage() {
   const [supplierGroups, setSupplierGroups] = useState<string[]>([]);
   const [groupFilter, setGroupFilter] = useState<string>('ALL');
   const [showFilters, setShowFilters] = useState(false);
+  const pdfSignatureLabels = useMemo<[string, string, string]>(
+    () => ['Elaborado por (Compras)', 'Revisado por (Calidad)', 'Aprobado por (Gerencia)'],
+    [],
+  );
+  const { slots: pdfSignatureSlots, setSlots: setPdfSignatureSlots } = usePrintSignatures(
+    'COMPRAS-PROVEEDORES-LISTADO',
+    pdfSignatureLabels,
+  );
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [showForm, setShowForm] = useState(false);
@@ -407,6 +418,7 @@ export default function ProveedoresPage() {
   return (
     <PageContainer scrollable>
       <div className='w-full min-w-0 space-y-4'>
+<CorporatePrintHeader title='Directorio en Tiempo Real — Proveedores' subtitle='Gestión de Proveedores · Manis Castle' />
         {/* Encabezado ejecutivo blanco */}
         <div className='flex flex-col justify-between gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3.5 shadow-xs dark:bg-card lg:flex-row lg:items-center'>
           <div className='min-w-0'>
@@ -421,6 +433,14 @@ export default function ProveedoresPage() {
           </div>
 
           <div className='flex shrink-0 flex-wrap items-center gap-2'>
+            <PrintWithSignaturesButton
+              documentCode='COMPRAS-PROVEEDORES-LISTADO'
+              signatureLabels={pdfSignatureLabels}
+              slots={pdfSignatureSlots}
+              onChangeSlots={setPdfSignatureSlots}
+              buttonLabel='Exportar PDF'
+              className='h-9 gap-1.5 border-emerald-700/30 bg-white text-xs font-semibold text-emerald-800 hover:bg-emerald-50 print:hidden'
+            />
             <Button
               variant='outline'
               size='sm'
@@ -899,6 +919,9 @@ export default function ProveedoresPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <div className='hidden print:block'>
+        <CorporateSignaturesFooter labels={pdfSignatureLabels} slots={pdfSignatureSlots} />
+      </div>
       </div>
     </PageContainer>
   );

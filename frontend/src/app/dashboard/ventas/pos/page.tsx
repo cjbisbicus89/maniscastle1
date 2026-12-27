@@ -49,6 +49,9 @@ import ventasManagementService from '@/features/ventas/services/ventas-managemen
 import { POSInvoice } from '@/features/ventas/types/ventas.types';
 import { useStatusTranslation } from '@/lib/utils/translation-utils';
 import { useDynamicMenu } from '@/hooks/use-dynamic-menu';
+import CorporatePrintHeader from '@/components/print/CorporatePrintHeader';
+import CorporateSignaturesFooter from '@/components/print/CorporateSignaturesFooter';
+import PrintWithSignaturesButton, { usePrintSignatures } from '@/components/print/PrintWithSignaturesButton';
 import { buildArchiveExcelFilename, exportCorporateWorkbook, type ExcelSheetSpec } from '@/lib/export-excel';
 import { ExcelExportDialog, formatAppliedFiltersSummary, type ExcelExportFilterValues } from '@/components/ui/excel-export-dialog';
 
@@ -115,6 +118,14 @@ export default function POSPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [showFilters, setShowFilters] = useState(false);
   const [exportDialogOpen, setExportDialogOpen] = useState(false);
+  const pdfSignatureLabels = useMemo<[string, string, string]>(
+    () => ['Cajero / Punto de Venta', 'Revisado por (Caja)', 'Aprobado por (Gerencia)'],
+    [],
+  );
+  const { slots: pdfSignatureSlots, setSlots: setPdfSignatureSlots } = usePrintSignatures(
+    'VENTAS-POS-LISTADO',
+    pdfSignatureLabels,
+  );
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
 
   // Modales
@@ -311,6 +322,7 @@ export default function POSPage() {
 
   return (
     <div className='space-y-5 p-6'>
+<CorporatePrintHeader title='Reporte en Tiempo Real — Ventas al Contado (POS)' subtitle='Tickets de Punto de Venta y Recaudo' />
       {/* Cabecera ejecutiva blanca */}
       <div className='flex flex-col justify-between gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3.5 shadow-xs dark:bg-card lg:flex-row lg:items-center'>
         <div className='flex min-w-0 items-center gap-2.5'>
@@ -323,7 +335,15 @@ export default function POSPage() {
         </div>
 
         <div className='flex flex-wrap items-center gap-2 print:hidden'>
-          <Button
+          <PrintWithSignaturesButton
+              documentCode='VENTAS-POS-LISTADO'
+              signatureLabels={pdfSignatureLabels}
+              slots={pdfSignatureSlots}
+              onChangeSlots={setPdfSignatureSlots}
+              buttonLabel='Exportar PDF'
+              className='h-9 gap-1.5 border-emerald-700/30 bg-white text-xs font-semibold text-emerald-800 hover:bg-emerald-50 print:hidden'
+            />
+            <Button
             type='button'
             onClick={() => setExportDialogOpen(true)}
             variant='outline'
@@ -925,6 +945,9 @@ export default function POSPage() {
         </div>
       </div>
 
+      <div className='hidden print:block'>
+        <CorporateSignaturesFooter labels={pdfSignatureLabels} slots={pdfSignatureSlots} />
+      </div>
       <ExcelExportDialog
         open={exportDialogOpen}
         onOpenChange={setExportDialogOpen}
