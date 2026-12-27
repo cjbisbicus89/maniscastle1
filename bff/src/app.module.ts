@@ -25,6 +25,8 @@ import { AuditRecordEntity } from "./modules/users/entities/audit-record.entity"
 import { SystemAuditEventEntity } from "./modules/users/entities/system-audit-event.entity";
 import { EmailConfigEntity } from "./modules/email/entities/email-config.entity";
 import { EmailLogEntity } from "./modules/email/entities/email-log.entity";
+import { DeliveryRouteEntity } from "./modules/inventory/entities/delivery-route.entity";
+import { DispatchAssignmentEntity } from "./modules/inventory/entities/dispatch-assignment.entity";
 
 @Module({
   imports: [
@@ -55,6 +57,8 @@ import { EmailLogEntity } from "./modules/email/entities/email-log.entity";
           SystemAuditEventEntity,
           EmailConfigEntity,
           EmailLogEntity,
+          DeliveryRouteEntity,
+          DispatchAssignmentEntity,
         ],
         synchronize: true,
         retryAttempts: 10,

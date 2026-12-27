@@ -43,6 +43,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import PageContainer from '@/components/layout/page-container';
+import { DispatchLogisticsCard } from '@/features/inventario/components/DispatchLogisticsCard';
 import CorporatePrintDocument from '@/components/print/CorporatePrintDocument';
 import PrintWithSignaturesButton, {
   usePrintSignatures,
@@ -364,6 +365,13 @@ export default function MovimientosDetallePage() {
             </div>
           </CardContent>
         </Card>
+
+        {/* ─── LOGÍSTICA Y RUTA DE ENTREGA (3 RUTAS + VEHÍCULO + CONDUCTOR + SALIDA) ─── */}
+        <DispatchLogisticsCard
+          stockEntryId={stockEntry.name}
+          dispatchDate={stockEntry.posting_date}
+          destinationModule={stockEntry.module_name}
+        />
 
         {/* ─── CONTENIDO PRINCIPAL ────────────────────────────────── */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 print:hidden">
