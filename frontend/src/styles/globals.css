@@ -101,12 +101,14 @@
 
   /* ── 0. FIX DEFINITIVO BLANCO: Reseteo de alturas de todo el layout ── 
      Next.js y Shadcn usan h-screen y flexbox que colapsan en impresión. */
-  html, body, [data-slot='sidebar-wrapper'], [data-slot='sidebar-inset'], main {
+  html, body, [data-slot='sidebar-wrapper'], [data-slot='sidebar-inset'], main, [data-slot='scroll-area'], [data-slot='scroll-area-viewport'] {
     height: auto !important;
     min-height: auto !important;
     max-height: none !important;
     overflow: visible !important;
     display: block !important; /* Quitar flex para evitar recortes de página */
+    background: #ffffff !important;
+    background-color: #ffffff !important;
   }
 
   /* ── 1. Ocultar chrome del template y modales Radix ── */
@@ -155,18 +157,15 @@
     size: A4 portrait;
   }
 
-  /* ── 4. Reset general en Blanco y Negro corporativo ── */
+  /* ── 4. Reset general en Blanco puro ── */
   body {
-    background: white !important;
+    background: #ffffff !important;
+    background-color: #ffffff !important;
     color: black !important;
     font-size: 10pt;
     line-height: 1.4;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
-  }
-
-  img {
-    filter: grayscale(100%) !important;
   }
 
   /* ── 5. Contenedor principal: quitar padding lateral ── */
@@ -190,9 +189,13 @@
     page-break-inside: avoid;
   }
 
-  /* ── 8. Tipografía forzada a negro ── */
+  /* ── 8. Tipografía forzada a negro (respetando membrete a color) ── */
   h1, h2, h3, h4, p, span, td, th {
     color: black !important;
+  }
+  .print-keep-color,
+  .print-keep-color * {
+    color: revert !important;
   }
 
   .text-muted-foreground {

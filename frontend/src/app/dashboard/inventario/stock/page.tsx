@@ -163,18 +163,18 @@ export default function StockActualPage() {
       }
     >
       <CorporatePrintWatermark />
-      <div className='mb-4 hidden items-center justify-between border-b-2 border-black pb-3 grayscale print:flex'>
+      <div className='print-keep-color mb-4 hidden items-center justify-between border-b-2 border-emerald-800 pb-3 print:flex'>
         <div className='flex items-center gap-3'>
-          <img src='/logo-real.png' alt="Mani's Castle" className='h-11 w-auto object-contain grayscale contrast-125' />
+          <img src='/logo-real.png' alt="Mani's Castle" className='h-11 w-auto object-contain' />
           <div>
-            <p className='text-base font-bold text-black'>Mani&apos;s Castle S.A.S.</p>
-            <p className='text-xs font-semibold uppercase tracking-wide text-neutral-700'>
+            <p className='text-base font-bold text-emerald-900'>Mani&apos;s Castle S.A.S.</p>
+            <p className='text-xs font-semibold uppercase tracking-wide text-emerald-800'>
               Planilla Oficial de Stock Actual y Conteo Físico
             </p>
           </div>
         </div>
-        <div className='text-right text-xs text-neutral-700'>
-          <p className='font-semibold text-black'>
+        <div className='text-right text-xs text-slate-600'>
+          <p className='font-semibold text-slate-900'>
             Bodega: {warehouseFilter || 'Todas las bodegas'}
           </p>
           <p>Emitido en tiempo real: {new Date().toLocaleString('es-CO')}</p>

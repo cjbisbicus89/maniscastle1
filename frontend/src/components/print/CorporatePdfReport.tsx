@@ -73,38 +73,39 @@ export default function CorporatePdfReport({
       <CorporatePrintWatermark />
 
       {/* Contenido principal por encima de la marca de agua */}
-      <div className='relative z-10 w-full grayscale'>
-        {/* 1. Membrete corporativo oficial en Blanco y Negro */}
-        <div className='mb-3 flex items-center justify-between border-b-2 border-black pb-2.5'>
+      <div className='relative z-10 w-full bg-transparent'>
+        {/* 1. Membrete corporativo oficial A COLOR en la parte superior */}
+        <div className='print-keep-color mb-3 flex items-center justify-between border-b-2 border-emerald-800 pb-2.5'>
           <div className='flex items-center gap-3'>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src='/logo-real.png'
               alt="Mani's Castle"
-              className='h-12 w-auto object-contain grayscale contrast-125'
+              className='h-12 w-auto object-contain'
             />
             <div>
-              <p className='text-base font-bold leading-tight text-black'>
+              <p className='text-base font-bold leading-tight text-emerald-900'>
                 Mani&apos;s Castle S.A.S.
               </p>
-              <p className='text-[11px] font-bold uppercase tracking-wide text-black'>
+              <p className='text-[11px] font-bold uppercase tracking-wide text-emerald-800'>
                 {title}
               </p>
-              {subtitle && <p className='text-[10px] text-neutral-700'>{subtitle}</p>}
+              {subtitle && <p className='text-[10px] text-slate-600'>{subtitle}</p>}
             </div>
           </div>
-          <div className='text-right text-[10px] leading-snug text-neutral-800'>
-            <p className='font-semibold text-black'>
+          <div className='text-right text-[10px] leading-snug text-slate-600'>
+            <p className='font-semibold text-slate-900'>
               Emitido en tiempo real: {new Date().toLocaleString('es-CO')}
             </p>
             <p>Registros incluidos: {rows.length}</p>
-            <p className='text-[9px] font-semibold uppercase tracking-wider text-neutral-700'>
+            <p className='text-[9px] font-semibold uppercase tracking-wider text-emerald-800'>
               Documento Oficial · ERP Frutos Secos
             </p>
           </div>
         </div>
 
         {/* 2. Franja compacta de KPIs reales en Blanco y Negro */}
+        <div className='grayscale'>
         {kpis && kpis.length > 0 && (
           <div
             className='mb-3 grid gap-2 border border-neutral-800 bg-neutral-100 px-3 py-2'
@@ -209,6 +210,7 @@ export default function CorporatePdfReport({
         {/* 4. Bloque exacto de 3 firmas (Firma Digital y Firma Manual intactas) */}
         <div style={{ breakInside: 'avoid', pageBreakInside: 'avoid' }}>
           <CorporateSignaturesFooter labels={signatureLabels} slots={signatureSlots} />
+        </div>
         </div>
       </div>
     </div>
