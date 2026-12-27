@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { IconArrowLeft } from '@tabler/icons-react';
 import Link from 'next/link';
@@ -16,6 +17,24 @@ import PageContainer from '@/components/layout/page-container';
 import purchaseManagementService from '@/features/compras/services/purchase-management.service';
 import { PurchaseReceipt, PurchaseReceiptFormData, PurchaseReceiptItem } from '@/features/compras/types/purchase.types';
 import RelatedSelect from '@/features/compras/components/RelatedSelect';
+import {
+  DEFAULT_WAREHOUSE_DIRECTO,
+  DEFAULT_WAREHOUSE_PROCESO,
+  DESTINO_TAG_DIRECTO,
+  DESTINO_TAG_PROCESO,
+} from '@/features/compras/utils/batch-destination';
+
+function isDirectoReceiptItem(item: PurchaseReceiptItem): boolean {
+  const wh = String(item.warehouse || '').toUpperCase();
+  const desc = String(item.description || '').toUpperCase();
+  const batch = String(item.batch_no || '').toUpperCase();
+  return (
+    desc.includes(DESTINO_TAG_DIRECTO) ||
+    desc.includes('DIRECTO A INVENTARIO') ||
+    wh.includes('PT PRINCIPAL') ||
+    batch.startsWith('INV-')
+  );
+}
 
 export default function ActualizarRecepcionPage() {
   const params = useParams();
@@ -88,9 +107,11 @@ export default function ActualizarRecepcionPage() {
           item_code: item.item_code,
           item_name: item.item_name,
           qty: item.qty,
-          received_qty: item.received_qty || 0,
+          received_qty: item.received_qty || item.qty || 0,
           rejected_qty: item.rejected_qty || 0,
-          warehouse: item.warehouse
+          warehouse: item.warehouse,
+          batch_no: item.batch_no || undefined,
+          description: item.description || undefined,
         }))
       };
 
@@ -194,9 +215,58 @@ export default function ActualizarRecepcionPage() {
                           </span>
                         </div>
 
-                        {/* Grid compacto: item_code (50%) | almacén (25%) | qty (25%) */}
+                        {/* Checklist: ¿Pasa por transformación / máquina o directo a inventario? */}
+                        {(() => {
+                          const pasaPorMaquina = !isDirectoReceiptItem(item);
+                          return (
+                            <div
+                              className={
+                                pasaPorMaquina
+                                  ? 'mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-2'
+                                  : 'mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-blue-200 bg-blue-50/70 px-3 py-2'
+                              }
+                            >
+                              <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-900">
+                                <input
+                                  type="checkbox"
+                                  checked={pasaPorMaquina}
+                                  onChange={(e) => {
+                                    const checked = e.target.checked;
+                                    const updatedItems = [...formData.items];
+                                    updatedItems[index] = {
+                                      ...updatedItems[index],
+                                      warehouse: checked
+                                        ? DEFAULT_WAREHOUSE_PROCESO
+                                        : DEFAULT_WAREHOUSE_DIRECTO,
+                                      description: checked
+                                        ? `${DESTINO_TAG_PROCESO} Materia prima para transformación / máquina (empaque y sellos)`
+                                        : `${DESTINO_TAG_DIRECTO} Producto ya procesado — ingreso directo a inventario para venta`,
+                                    };
+                                    setFormData({ ...formData, items: updatedItems });
+                                  }}
+                                  className="h-4 w-4 rounded border-emerald-500 text-emerald-700 accent-emerald-700"
+                                />
+                                <span>Pasa por transformación / máquina (empaque y sellos)</span>
+                              </label>
+                              <Badge
+                                variant="outline"
+                                className={
+                                  pasaPorMaquina
+                                    ? 'border-emerald-300 bg-white text-[11px] font-semibold text-emerald-800'
+                                    : 'border-blue-300 bg-white text-[11px] font-semibold text-blue-800'
+                                }
+                              >
+                                {pasaPorMaquina
+                                  ? '✓ Transformación / Máquina (Lote MP)'
+                                  : 'Directo a Inventario / Reventa (Lote INV)'}
+                              </Badge>
+                            </div>
+                          );
+                        })()}
+
+                        {/* Grid compacto: item_code | almacén | lote | qty */}
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                          <div className="sm:col-span-2 lg:col-span-2 space-y-2">
+                          <div className="space-y-2">
                             <RelatedSelect
                               label={t('purchase_receipt.item_code')}
                               value={item.item_code}
@@ -215,6 +285,16 @@ export default function ActualizarRecepcionPage() {
                               entityType="warehouse"
                               placeholder={t('purchase_receipt.select_warehouse')}
                               required
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <RelatedSelect
+                              label={t('purchase_receipt.batch_no')}
+                              value={item.batch_no || ''}
+                              onChange={(value) => updateItem(index, 'batch_no', value)}
+                              entityType="batch"
+                              filters={{ item_code: item.item_code }}
+                              placeholder="Automático (MP/INV)"
                             />
                           </div>
                           <div className="space-y-2">

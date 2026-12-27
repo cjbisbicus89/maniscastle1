@@ -301,7 +301,7 @@ export default function DetalleRecepcionPage() {
                   variant='outline'
                   className={getStatusBadgeClass(receipt.status, receipt.docstatus)}
                 >
-                  {isCancelled ? 'Anulada' : translateStatus(receipt.status || '')}
+                  {isCancelled ? 'Anulada' : isDraft ? 'Iniciada' : translateStatus(receipt.status || '')}
                 </Badge>
               </div>
               <p className='text-xs text-muted-foreground'>
@@ -592,7 +592,7 @@ export default function DetalleRecepcionPage() {
                             variant='outline'
                             className={`mt-0.5 text-[11px] font-semibold ${getStatusBadgeClass(receipt.status, receipt.docstatus)}`}
                           >
-                            {isCancelled ? 'Anulada' : translateStatus(receipt.status)}
+                            {isCancelled ? 'Anulada' : isDraft ? 'Iniciada' : translateStatus(receipt.status)}
                           </Badge>
                         </div>
                       </div>
@@ -766,7 +766,28 @@ export default function DetalleRecepcionPage() {
                                 {item.warehouse || '—'}
                               </td>
                               <td className='px-4 py-2.5 font-mono text-xs text-muted-foreground'>
-                                {item.batch_no || '—'}
+                                <div>{item.batch_no || '—'}</div>
+                                {(() => {
+                                  const wh = String(item.warehouse || '').toUpperCase();
+                                  const desc = String(item.description || '').toUpperCase();
+                                  const batch = String(item.batch_no || '').toUpperCase();
+                                  const isDirecto =
+                                    desc.includes('[DESTINO:DIRECTO_INVENTARIO]') ||
+                                    desc.includes('DIRECTO A INVENTARIO') ||
+                                    wh.includes('PT PRINCIPAL') ||
+                                    batch.startsWith('INV-');
+                                  return (
+                                    <span
+                                      className={
+                                        isDirecto
+                                          ? 'mt-1 inline-flex rounded bg-blue-50 px-1.5 py-0.5 font-sans text-[10px] font-semibold text-blue-800 ring-1 ring-blue-200'
+                                          : 'mt-1 inline-flex rounded bg-emerald-50 px-1.5 py-0.5 font-sans text-[10px] font-semibold text-emerald-800 ring-1 ring-emerald-200'
+                                      }
+                                    >
+                                      {isDirecto ? 'Directo a Inventario' : '✓ Transformación / Máquina'}
+                                    </span>
+                                  );
+                                })()}
                               </td>
                               <td className='px-4 py-2.5 text-right font-semibold text-foreground'>
                                 {formatNumber(item.qty)}

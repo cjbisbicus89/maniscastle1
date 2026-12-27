@@ -32,6 +32,24 @@ import purchaseManagementService from '@/features/compras/services/purchase-mana
 import { PurchaseReceiptFormData, PurchaseReceiptItem } from '@/features/compras/types/purchase.types';
 import RelatedSelect from '@/features/compras/components/RelatedSelect';
 import { QrProductLabel } from '@/features/inventario/components/QrProductLabel';
+import {
+  DEFAULT_WAREHOUSE_DIRECTO,
+  DEFAULT_WAREHOUSE_PROCESO,
+  DESTINO_TAG_DIRECTO,
+  DESTINO_TAG_PROCESO,
+} from '@/features/compras/utils/batch-destination';
+
+function isDirectoReceiptItem(item: PurchaseReceiptItem): boolean {
+  const wh = String(item.warehouse || '').toUpperCase();
+  const desc = String(item.description || '').toUpperCase();
+  const batch = String(item.batch_no || '').toUpperCase();
+  return (
+    desc.includes(DESTINO_TAG_DIRECTO) ||
+    desc.includes('DIRECTO A INVENTARIO') ||
+    wh.includes('PT PRINCIPAL') ||
+    batch.startsWith('INV-')
+  );
+}
 
 export default function NuevaRecepcionPage() {
   const router = useRouter();
@@ -53,12 +71,12 @@ export default function NuevaRecepcionPage() {
         item_code: '',
         item_name: '',
         qty: 1,
-        warehouse: '',
+        warehouse: DEFAULT_WAREHOUSE_PROCESO,
         received_qty: undefined,
         rejected_qty: undefined,
         rate: undefined,
         amount: undefined,
-        description: undefined,
+        description: `${DESTINO_TAG_PROCESO} Materia prima para transformación / máquina (empaque y sellos)`,
       },
     ],
   });
@@ -91,12 +109,12 @@ export default function NuevaRecepcionPage() {
           item_code: '',
           item_name: '',
           qty: 1,
-          warehouse: '',
+          warehouse: DEFAULT_WAREHOUSE_PROCESO,
           received_qty: 1,
           rejected_qty: 0,
           rate: 0,
           amount: 0,
-          description: '',
+          description: `${DESTINO_TAG_PROCESO} Materia prima para transformación / máquina (empaque y sellos)`,
         },
       ],
     }));
@@ -429,6 +447,57 @@ export default function NuevaRecepcionPage() {
                         <input type="hidden" name={`items[${index}].purchase_order`} value={item.purchase_order || ''} />
                         <input type="hidden" name={`items[${index}].purchase_order_item`} value={item.purchase_order_item || ''} />
 
+                        {/* Checklist: ¿Pasa por transformación / máquina o directo a inventario? */}
+                        {(() => {
+                          const pasaPorMaquina = !isDirectoReceiptItem(item);
+                          return (
+                            <div
+                              className={
+                                pasaPorMaquina
+                                  ? 'mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-2'
+                                  : 'mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-blue-200 bg-blue-50/70 px-3 py-2'
+                              }
+                            >
+                              <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-900">
+                                <input
+                                  type="checkbox"
+                                  checked={pasaPorMaquina}
+                                  onChange={(e) => {
+                                    const checked = e.target.checked;
+                                    setFormData((prev) => {
+                                      const nextItems = [...prev.items];
+                                      nextItems[index] = {
+                                        ...nextItems[index],
+                                        warehouse: checked
+                                          ? DEFAULT_WAREHOUSE_PROCESO
+                                          : DEFAULT_WAREHOUSE_DIRECTO,
+                                        description: checked
+                                          ? `${DESTINO_TAG_PROCESO} Materia prima para transformación / máquina (empaque y sellos)`
+                                          : `${DESTINO_TAG_DIRECTO} Producto ya procesado — ingreso directo a inventario para venta`,
+                                      };
+                                      return { ...prev, items: nextItems };
+                                    });
+                                  }}
+                                  className="h-4 w-4 rounded border-emerald-500 text-emerald-700 accent-emerald-700"
+                                />
+                                <span>Pasa por transformación / máquina (empaque y sellos)</span>
+                              </label>
+                              <Badge
+                                variant="outline"
+                                className={
+                                  pasaPorMaquina
+                                    ? 'border-emerald-300 bg-white text-[11px] font-semibold text-emerald-800'
+                                    : 'border-blue-300 bg-white text-[11px] font-semibold text-blue-800'
+                                }
+                              >
+                                {pasaPorMaquina
+                                  ? '✓ Transformación / Máquina (Lote MP)'
+                                  : 'Directo a Inventario / Reventa (Lote INV)'}
+                              </Badge>
+                            </div>
+                          );
+                        })()}
+
                         {/* Fila 1: Código | Nombre | Almacén | Lote */}
                         <div className="mb-2.5 grid grid-cols-1 gap-2.5 md:grid-cols-12">
                           <div className="space-y-1 md:col-span-3">
@@ -473,7 +542,7 @@ export default function NuevaRecepcionPage() {
                               onChange={(value) => updateItem(index, 'batch_no', value)}
                               entityType="batch"
                               filters={{ item_code: item.item_code }}
-                              placeholder="Seleccionar o crear lote..."
+                              placeholder="Automático (MP/INV) si vacío"
                               className="h-9 w-full bg-white text-xs dark:bg-white"
                             />
                           </div>

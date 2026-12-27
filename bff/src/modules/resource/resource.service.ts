@@ -174,10 +174,18 @@ export class ResourceService {
       this.logger.log(`Filtered data for ERPNext: ${JSON.stringify(filteredData)}`);
 
       // Validación y saneo específico para Purchase Order (evita 404 DoesNotExistError en campos Link vacíos o texto libre)
-      const payloadToInsert =
+      let payloadToInsert =
         doctype === 'Purchase Order'
           ? await this.sanitizePurchaseOrderPayload(filteredData)
           : filteredData;
+
+      // Garantizar que cada ítem en una Purchase Receipt tenga Lote asignado (MP- para máquina o INV- directo)
+      if (doctype === 'Purchase Receipt' && Array.isArray(payloadToInsert?.items)) {
+        payloadToInsert = {
+          ...payloadToInsert,
+          items: await this.ensureBatchesForPurchaseReceiptItems(payloadToInsert.items),
+        };
+      }
 
       const result = await this.erpNextClient.insert(doctype, payloadToInsert);
 
@@ -368,6 +376,9 @@ export class ResourceService {
         };
       });
 
+      // Garantizar lote automático (MP- / INV-) para cada producto que ingresa
+      prDraft.items = await this.ensureBatchesForPurchaseReceiptItems(prDraft.items);
+
       // Guardar en ERPNext en estado Iniciada (Draft, docstatus = 0)
       prDraft.docstatus = 0;
       const savedPrRes = await this.erpNextClient.insert('Purchase Receipt', prDraft);
@@ -395,12 +406,98 @@ export class ResourceService {
   }
 
   /**
+   * Garantiza que cada producto ingresado en una Recepción de Compra tenga su propio Lote
+   * marcado claramente como Transformación/Máquina (MP-) o Directo a Inventario (INV-).
+   */
+  private async ensureBatchesForPurchaseReceiptItems(items: any[]): Promise<any[]> {
+    if (!Array.isArray(items) || items.length === 0) return items;
+
+    const today = new Date();
+    const y = today.getFullYear();
+    const m = String(today.getMonth() + 1).padStart(2, '0');
+    const d = String(today.getDate()).padStart(2, '0');
+    const hh = String(today.getHours()).padStart(2, '0');
+    const mm = String(today.getMinutes()).padStart(2, '0');
+    const ss = String(today.getSeconds()).padStart(2, '0');
+    const mfgDate = `${y}-${m}-${d}`;
+    const expDate = new Date(today.getTime() + 180 * 86400000).toISOString().slice(0, 10);
+
+    const enriched: any[] = [];
+    for (let i = 0; i < items.length; i++) {
+      const item = { ...items[i] };
+      const itemCode = String(item.item_code || '').trim();
+      if (!itemCode) {
+        enriched.push(item);
+        continue;
+      }
+
+      const whUpper = String(item.warehouse || '').toUpperCase();
+      const descUpper = String(item.description || '').toUpperCase();
+      const batchUpper = String(item.batch_no || '').toUpperCase();
+      const isDirecto =
+        descUpper.includes('[DESTINO:DIRECTO_INVENTARIO]') ||
+        descUpper.includes('DIRECTO A INVENTARIO') ||
+        whUpper.includes('PT PRINCIPAL') ||
+        batchUpper.startsWith('INV-');
+
+      const destinoTag = isDirecto
+        ? '[DESTINO:DIRECTO_INVENTARIO] Producto ya procesado — ingreso directo a inventario para venta'
+        : '[DESTINO:PROCESO] Materia prima para transformación / máquina (empaque y sellos)';
+
+      if (!item.warehouse) {
+        item.warehouse = isDirecto ? 'Bodega PT Principal - MC' : 'Bodega MP Principal - MC';
+      }
+
+      let batchNo = String(item.batch_no || '').trim();
+      if (!batchNo) {
+        try {
+          const cleanCode = itemCode.replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 8) || 'ITEM';
+          const prefix = isDirecto ? 'INV' : 'MP';
+          const candidateId = `${prefix}-${cleanCode}-${y}${m}${d}-${hh}${mm}${ss}-${i + 1}`;
+          const created = await this.erpNextClient.insert('Batch', {
+            batch_id: candidateId,
+            item: itemCode,
+            manufacturing_date: mfgDate,
+            expiry_date: expDate,
+            description: destinoTag,
+          });
+          batchNo = created?.data?.name || created?.name || candidateId;
+          item.batch_no = batchNo;
+          this.logger.log(`[AUTO-BATCH] Lote ${batchNo} (${prefix}) creado para ${itemCode}`);
+        } catch (batchErr: any) {
+          this.logger.warn(
+            `[AUTO-BATCH] No se pudo crear lote automático para ${itemCode}: ${batchErr?.response?.data?.message || batchErr?.message}`,
+          );
+        }
+      } else {
+        // Actualizar etiqueta de destino en el lote existente si el usuario cambió el checklist
+        try {
+          await this.erpNextClient.update('Batch', batchNo, { description: destinoTag });
+        } catch {
+          // No bloquear si el lote no permite edición
+        }
+      }
+
+      enriched.push(item);
+    }
+
+    return enriched;
+  }
+
+  /**
    * Actualizar documento existente
    */
   async update(doctype: string, id: string, data: any): Promise<any> {
     try {
       this.logger.log(`Updating ${doctype}/${id} with data: ${JSON.stringify(data)}`);
-      return await this.erpNextClient.update(doctype, id, data);
+      let payload = data;
+      if (doctype === 'Purchase Receipt' && Array.isArray(data?.items)) {
+        payload = {
+          ...data,
+          items: await this.ensureBatchesForPurchaseReceiptItems(data.items),
+        };
+      }
+      return await this.erpNextClient.update(doctype, id, payload);
     } catch (error: any) {
       const rawMessage =
         error?.response?.data?.message ||
