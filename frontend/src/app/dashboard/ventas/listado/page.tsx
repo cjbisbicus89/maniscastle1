@@ -47,7 +47,8 @@ import ventasManagementService from '@/features/ventas/services/ventas-managemen
 import { SalesInvoice } from '@/features/ventas/types/ventas.types';
 import { useStatusTranslation } from '@/lib/utils/translation-utils';
 import { useDynamicMenu } from '@/hooks/use-dynamic-menu';
-import { exportCorporateWorkbook } from '@/lib/export-excel';
+import { buildArchiveExcelFilename, exportCorporateWorkbook, type ExcelSheetSpec } from '@/lib/export-excel';
+import { ExcelExportDialog, formatAppliedFiltersSummary, type ExcelExportFilterValues } from '@/components/ui/excel-export-dialog';
 
 const INVOICE_CANCEL_PRESET_REASONS = [
   'Error en precios, impuestos o cantidades facturadas',
@@ -270,55 +271,110 @@ export default function ListadoVentasPage() {
     }
   };
 
-  const [exportingExcel, setExportingExcel] = useState(false);
+  const [exportDialogOpen, setExportDialogOpen] = useState(false);
 
-  const handleExportExcel = async () => {
-    if (filteredInvoices.length === 0 || exportingExcel) return;
-    setExportingExcel(true);
-    try {
-      const stamp = new Date().toISOString().slice(0, 10);
-      await exportCorporateWorkbook({
-        filename: `facturas-de-ventas-${stamp}.xlsx`,
-        issuedBy: activeRole?.name || 'Comercial / Ventas',
-        sheets: [
-          {
-            sheetName: 'Facturas de Ventas',
-            title: 'Listado Oficial de Facturas de Ventas',
-            subtitle: `Página ${currentPage} · ${filteredInvoices.length} facturas visibles de ${total} totales`,
-            columns: [
-              { header: 'Código Factura', key: 'code', format: 'text', minWidth: 24 },
-              { header: 'Cliente', key: 'customer', format: 'text', minWidth: 30 },
-              { header: 'Fecha Emisión', key: 'postingDate', format: 'date', minWidth: 15 },
-              { header: 'Vencimiento', key: 'dueDate', format: 'date', minWidth: 15 },
-              { header: 'Total COP', key: 'total', format: 'currency', minWidth: 18, sum: true },
-              { header: 'Recaudado COP', key: 'paid', format: 'currency', minWidth: 18, sum: true },
-              { header: 'Saldo Pendiente COP', key: 'pending', format: 'currency', minWidth: 20, sum: true },
-              { header: 'Estado', key: 'status', format: 'center', minWidth: 16 },
-            ],
-            rows: filteredInvoices.map((inv) => {
-              const grandTotal = Number(inv.grand_total || 0);
-              const pending = Number(inv.outstanding_amount || 0);
-              const paid = Math.max(0, grandTotal - pending);
-              return {
-                code: inv.name,
-                customer: inv.customer_name || inv.customer || '',
-                postingDate: inv.posting_date || '',
-                dueDate: inv.due_date || '',
-                total: grandTotal,
-                paid,
-                pending,
-                status: translateStatus(
-                  inv.status || (inv.docstatus === 0 ? 'Draft' : inv.docstatus === 2 ? 'Cancelled' : '')
-                ),
-              };
-            }),
-            totalLabel: 'TOTAL FACTURAS DE VENTAS',
-          },
+  const handleExportExcel = async (vals: ExcelExportFilterValues) => {
+    const res = await ventasManagementService.getSalesInvoices({
+      page: 1,
+      page_size: 1000,
+      order_by: 'creation',
+      order: 'desc',
+    });
+    const raw: SalesInvoice[] = Array.isArray(res?.data?.data)
+      ? res.data.data
+      : Array.isArray(res?.data)
+        ? res.data
+        : [];
+    const filtered = raw.filter((inv) => {
+      const d = String(inv.posting_date || '').slice(0, 10);
+      if (vals.dateFrom && d && d < vals.dateFrom) return false;
+      if (vals.dateTo && d && d > vals.dateTo) return false;
+      if (vals.party) {
+        const q = vals.party.toLowerCase();
+        const hay = `${inv.name} ${inv.customer_name || ''} ${inv.customer || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      if (vals.status !== 'ALL') {
+        if (vals.status === 'Cancelled' && inv.docstatus !== 2) return false;
+        if (vals.status === 'Draft' && inv.docstatus !== 0) return false;
+        if (vals.status !== 'Cancelled' && vals.status !== 'Draft' && inv.status !== vals.status) return false;
+      }
+      return true;
+    });
+    const appliedFilters = formatAppliedFiltersSummary(vals, { partyLabel: 'Cliente' });
+    const sheets: ExcelSheetSpec[] = [];
+    if (vals.includeSummary) {
+      const byCust = new Map<string, { customer: string; count: number; total: number; paid: number; pending: number }>();
+      for (const inv of filtered) {
+        const name = inv.customer_name || inv.customer || 'Cliente';
+        const grandTotal = Number(inv.grand_total || 0);
+        const pending = Number(inv.outstanding_amount || 0);
+        const paid = Math.max(0, grandTotal - pending);
+        const cur = byCust.get(name) || { customer: name, count: 0, total: 0, paid: 0, pending: 0 };
+        cur.count += 1;
+        if (inv.docstatus !== 2) {
+          cur.total += grandTotal;
+          cur.paid += paid;
+          cur.pending += pending;
+        }
+        byCust.set(name, cur);
+      }
+      sheets.push({
+        sheetName: 'Resumen por Cliente',
+        title: 'Resumen Ejecutivo de Facturación por Cliente',
+        appliedFilters,
+        columns: [
+          { header: 'Cliente', key: 'customer', format: 'text', minWidth: 32 },
+          { header: 'Facturas', key: 'count', format: 'number', minWidth: 14, sum: true },
+          { header: 'Total COP', key: 'total', format: 'currency', minWidth: 20, sum: true },
+          { header: 'Recaudado COP', key: 'paid', format: 'currency', minWidth: 20, sum: true },
+          { header: 'Saldo Pendiente COP', key: 'pending', format: 'currency', minWidth: 20, sum: true },
         ],
+        rows: Array.from(byCust.values()),
+        totalLabel: 'TOTAL POR CLIENTES',
       });
-    } finally {
-      setExportingExcel(false);
     }
+    sheets.push({
+      sheetName: 'Detalle Facturas',
+      title: 'Listado Oficial de Facturas de Ventas',
+      appliedFilters,
+      columns: [
+        { header: 'Código Factura', key: 'code', format: 'text', minWidth: 24 },
+        { header: 'Cliente', key: 'customer', format: 'text', minWidth: 30 },
+        { header: 'Fecha Emisión', key: 'postingDate', format: 'date', minWidth: 15 },
+        { header: 'Vencimiento', key: 'dueDate', format: 'date', minWidth: 15 },
+        { header: 'Total COP', key: 'total', format: 'currency', minWidth: 18, sum: true },
+        { header: 'Recaudado COP', key: 'paid', format: 'currency', minWidth: 18, sum: true },
+        { header: 'Saldo Pendiente COP', key: 'pending', format: 'currency', minWidth: 20, sum: true },
+        { header: 'Estado', key: 'status', format: 'center', minWidth: 16 },
+      ],
+      rows: filtered.map((inv) => {
+        const grandTotal = Number(inv.grand_total || 0);
+        const pending = Number(inv.outstanding_amount || 0);
+        const paid = Math.max(0, grandTotal - pending);
+        return {
+          code: inv.name,
+          customer: inv.customer_name || inv.customer || '',
+          postingDate: inv.posting_date || '',
+          dueDate: inv.due_date || '',
+          total: grandTotal,
+          paid,
+          pending,
+          status: translateStatus(
+            inv.status || (inv.docstatus === 0 ? 'Draft' : inv.docstatus === 2 ? 'Cancelled' : '')
+          ),
+        };
+      }),
+      totalLabel: 'TOTAL FACTURAS DE VENTAS',
+    });
+    await exportCorporateWorkbook({
+      filename: buildArchiveExcelFilename('Facturas_Ventas', {
+        dateFrom: vals.dateFrom,
+        dateTo: vals.dateTo,
+      }),
+      issuedBy: activeRole?.name || 'Comercial / Ventas',
+      sheets,
+    });
   };
 
   const totalPages = Math.ceil(total / pageSize);
@@ -338,14 +394,14 @@ export default function ListadoVentasPage() {
 
         <div className='flex flex-wrap items-center gap-2'>
           <Button
-            onClick={handleExportExcel}
+            onClick={() => setExportDialogOpen(true)}
             variant='outline'
             size='sm'
-            disabled={loading || exportingExcel || filteredInvoices.length === 0}
-            className='h-9 gap-1.5 whitespace-nowrap border-emerald-700/30 bg-white px-3 text-xs font-medium text-emerald-800 hover:bg-emerald-50/70'
+            disabled={loading}
+            className='h-9 gap-1.5 whitespace-nowrap border-emerald-700/30 bg-emerald-50/60 px-3 text-xs font-semibold text-emerald-800 hover:bg-emerald-100'
           >
             <IconFileSpreadsheet className='h-4 w-4' />
-            {exportingExcel ? 'Generando...' : 'Exportar Excel'}
+            Exportar Excel
           </Button>
           <Button
             onClick={() => loadInvoices(currentPage)}
@@ -771,6 +827,22 @@ export default function ListadoVentasPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ExcelExportDialog
+        open={exportDialogOpen}
+        onOpenChange={setExportDialogOpen}
+        title='Exportar Facturas de Ventas (Excel)'
+        partyLabel='Cliente'
+        statusOptions={[
+          { value: 'Paid', label: 'Pagada' },
+          { value: 'Unpaid', label: 'Pendiente' },
+          { value: 'Partly Paid', label: 'Pago Parcial' },
+          { value: 'Overdue', label: 'Vencida' },
+          { value: 'Draft', label: 'Borrador' },
+          { value: 'Cancelled', label: 'Anulada' },
+        ]}
+        onExport={handleExportExcel}
+      />
     </div>
   );
 }

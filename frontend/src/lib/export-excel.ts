@@ -16,9 +16,40 @@ export interface ExcelSheetSpec {
   sheetName: string;
   title: string;
   subtitle?: string;
+  appliedFilters?: string;
   columns: ExcelColumnSpec[];
   rows: Array<Record<string, string | number | null | undefined>>;
   totalLabel?: string;
+}
+
+export function buildArchiveExcelFilename(
+  moduleSlug: string,
+  opts?: { dateFrom?: string; dateTo?: string; scopeLabel?: string },
+): string {
+  const clean = (s: string) =>
+    s
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-zA-Z0-9]+/g, '_')
+      .replace(/^_+|_+$/g, '')
+      .slice(0, 28);
+
+  const today = new Date().toISOString().slice(0, 10);
+  const parts = ['MC', clean(moduleSlug) || 'Reporte'];
+  if (opts?.dateFrom && opts?.dateTo) {
+    parts.push(opts.dateFrom === opts.dateTo ? opts.dateFrom : `${opts.dateFrom}_a_${opts.dateTo}`);
+  } else if (opts?.dateFrom) {
+    parts.push(`desde_${opts.dateFrom}`);
+  } else if (opts?.dateTo) {
+    parts.push(`hasta_${opts.dateTo}`);
+  } else {
+    parts.push(today);
+  }
+  if (opts?.scopeLabel && opts.scopeLabel.toLowerCase() !== 'todos') {
+    const sc = clean(opts.scopeLabel);
+    if (sc) parts.push(sc);
+  }
+  return `${parts.join('_')}.xlsx`;
 }
 
 export interface CorporateWorkbookOptions {
@@ -221,15 +252,16 @@ export async function exportCorporateWorkbook(
     companyMetaCell.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
     ws.getRow(2).height = 19;
 
-    // Fila 3: Título del reporte + Fecha + Responsable
+    // Fila 3: Título del reporte + Filtros aplicados + Fecha + Responsable
     ws.mergeCells(`${headerStartCol}3:${lastColLetter}3`);
     const reportMetaCell = ws.getCell(`${headerStartCol}3`);
     const reportMetaParts = [
       sheetSpec.title.toUpperCase(),
+      sheetSpec.appliedFilters ? `Filtros: ${sheetSpec.appliedFilters}` : '',
       `Emitido: ${issuedStamp}`,
       `Responsable: ${issuedBy}`,
       `Registros: ${sheetSpec.rows.length}`,
-    ];
+    ].filter(Boolean);
     reportMetaCell.value = reportMetaParts.join('   |   ');
     reportMetaCell.font = {
       name: 'Calibri',
@@ -382,7 +414,7 @@ export async function exportCorporateWorkbook(
             cell.value = sheetSpec.totalLabel || 'TOTAL GENERAL';
             cell.alignment = { vertical: 'middle', horizontal: 'left' };
           } else if (col.sum) {
-            cell.value = { formula: `SUM(${colLetter}${firstDataRow}:${colLetter}${lastContentRow})` };
+            cell.value = { formula: `SUBTOTAL(9,${colLetter}${firstDataRow}:${colLetter}${lastContentRow})` };
             cell.numFmt = col.format === 'currency' ? '"$ "#,##0' : '#,##0.##';
             cell.alignment = { vertical: 'middle', horizontal: 'right' };
           } else {

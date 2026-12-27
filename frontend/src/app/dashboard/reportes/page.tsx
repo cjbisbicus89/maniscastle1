@@ -15,7 +15,8 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { fetchClient } from '@/lib/api/fetch-client';
-import { exportCorporateWorkbook, type ExcelSheetSpec } from '@/lib/export-excel';
+import { buildArchiveExcelFilename, exportCorporateWorkbook, type ExcelSheetSpec } from '@/lib/export-excel';
+import { ExcelExportDialog, formatAppliedFiltersSummary, type ExcelExportFilterValues } from '@/components/ui/excel-export-dialog';
 import { realtimeStockService } from '@/features/inventario/services/realtime-stock.service';
 import deliveryRoutesService from '@/features/inventario/services/delivery-routes.service';
 import { useDynamicMenu } from '@/hooks/use-dynamic-menu';
@@ -283,6 +284,7 @@ export default function CentroReportesPage() {
   const [selectedType, setSelectedType] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [exportingExcel, setExportingExcel] = useState<boolean>(false);
+  const [exportDialogOpen, setExportDialogOpen] = useState(false);
   const [exportingRowId, setExportingRowId] = useState<string | null>(null);
   const [metrics, setMetrics] = useState<ReportMetrics>({
     totalBilled: 0,
@@ -764,27 +766,59 @@ export default function CentroReportesPage() {
     };
   };
 
-  const handleExportFullExcel = async () => {
+  const handleExportFullExcel = async (vals: ExcelExportFilterValues) => {
     try {
       setExportingExcel(true);
-      const sheets: ExcelSheetSpec[] = [buildSummarySheet()];
+      const appliedFilters = formatAppliedFiltersSummary(vals, {
+        pointOfSaleLabel: 'Área / Punto',
+      });
+      const inRange = (rawDate: unknown) => {
+        const d = String(rawDate || '').slice(0, 10);
+        if (!d || d === '—') return true;
+        if (vals.dateFrom && d < vals.dateFrom) return false;
+        if (vals.dateTo && d > vals.dateTo) return false;
+        return true;
+      };
+      const matchesQuery = (row: Record<string, any>) => {
+        if (vals.product) {
+          const q = vals.product.toLowerCase();
+          const hay = Object.values(row).map((v) => String(v ?? '').toLowerCase()).join(' ');
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      };
+
+      const sheets: ExcelSheetSpec[] = [];
+      if (vals.includeSummary) {
+        sheets.push({ ...buildSummarySheet(), appliedFilters });
+      }
       const tasks: Array<Promise<ExcelSheetSpec>> = [];
-      if (canVentas) tasks.push(fetchSalesSheet());
-      if (canInventario) {
+      const scope = vals.pointOfSale;
+      if (canVentas && (scope === 'ALL' || scope === 'COMERCIAL')) tasks.push(fetchSalesSheet());
+      if (canInventario && (scope === 'ALL' || scope === 'INVENTARIO')) {
         tasks.push(fetchStockSheet());
         tasks.push(fetchRoutesSheet());
       }
-      if (canCompras) tasks.push(fetchPurchasesSheet());
-      if (canProduccion) tasks.push(fetchProductionSheet());
+      if (canCompras && (scope === 'ALL' || scope === 'COMPRAS')) tasks.push(fetchPurchasesSheet());
+      if (canProduccion && (scope === 'ALL' || scope === 'PRODUCCION')) tasks.push(fetchProductionSheet());
 
       const built = await Promise.allSettled(tasks);
       for (const item of built) {
-        if (item.status === 'fulfilled') sheets.push(item.value);
+        if (item.status === 'fulfilled') {
+          const filteredRows = item.value.rows.filter((r) => {
+            const dateVal = r.date ?? r.fecha ?? r.posting_date ?? r.exp ?? '';
+            return inRange(dateVal) && matchesQuery(r);
+          });
+          sheets.push({ ...item.value, appliedFilters, rows: filteredRows });
+        }
       }
 
-      const stamp = new Date().toISOString().slice(0, 10);
       await exportCorporateWorkbook({
-        filename: `Reporte-Ejecutivo-Manis-Castle-${stamp}.xlsx`,
+        filename: buildArchiveExcelFilename('Reporte_Ejecutivo', {
+          dateFrom: vals.dateFrom,
+          dateTo: vals.dateTo,
+          scopeLabel: scope !== 'ALL' ? scope : vals.product || undefined,
+        }),
         issuedBy: activeRole?.name || 'Administración',
         sheets,
       });
@@ -841,7 +875,7 @@ export default function CentroReportesPage() {
           <Button
             type='button'
             size='sm'
-            onClick={handleExportFullExcel}
+            onClick={() => setExportDialogOpen(true)}
             disabled={loading || exportingExcel}
             className='h-9 gap-1.5 whitespace-nowrap bg-emerald-700 px-3.5 text-xs font-semibold text-white hover:bg-emerald-800'
           >
@@ -1205,6 +1239,20 @@ export default function CentroReportesPage() {
           </div>
         </div>
       </div>
+      <ExcelExportDialog
+        open={exportDialogOpen}
+        onOpenChange={setExportDialogOpen}
+        title='Configurar Reporte Ejecutivo (Excel)'
+        showProductFilter
+        pointOfSaleLabel='Área / Módulo'
+        pointOfSaleOptions={[
+          { value: 'COMERCIAL', label: 'Comercial y Ventas' },
+          { value: 'INVENTARIO', label: 'Inventario y Rutas' },
+          { value: 'COMPRAS', label: 'Compras y Proveedores' },
+          { value: 'PRODUCCION', label: 'Producción' },
+        ]}
+        onExport={handleExportFullExcel}
+      />
     </PageContainer>
   );
 }

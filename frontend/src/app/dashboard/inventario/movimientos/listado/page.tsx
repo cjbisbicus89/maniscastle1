@@ -47,7 +47,8 @@ import inventoryManagementService from '@/features/inventario/services/inventory
 import { StockEntry } from '@/features/inventario/types/inventory.types';
 import { useStockEntryTranslation } from '@/lib/utils/translation-utils';
 import { useDynamicMenu } from '@/hooks/use-dynamic-menu';
-import { exportCorporateWorkbook } from '@/lib/export-excel';
+import { buildArchiveExcelFilename, exportCorporateWorkbook, type ExcelSheetSpec } from '@/lib/export-excel';
+import { ExcelExportDialog, formatAppliedFiltersSummary, type ExcelExportFilterValues } from '@/components/ui/excel-export-dialog';
 
 const MOV_CANCEL_PRESET_REASONS = [
   'Error en cantidades o productos alistados',
@@ -258,51 +259,99 @@ export default function MovimientosListadoPage() {
     }
   };
 
-  const [exportingExcel, setExportingExcel] = useState(false);
+  const [exportDialogOpen, setExportDialogOpen] = useState(false);
 
-  const handleExportExcel = async () => {
-    if (filteredEntries.length === 0 || exportingExcel) return;
-    setExportingExcel(true);
-    try {
-      const stamp = new Date().toISOString().slice(0, 10);
-      await exportCorporateWorkbook({
-        filename: `despachos-y-traslados-${stamp}.xlsx`,
-        issuedBy: activeRole?.name || 'Despachos / Inventario',
-        sheets: [
-          {
-            sheetName: 'Despachos y Traslados',
-            title: 'Planilla Oficial de Despachos y Traslados',
-            subtitle: `Página ${currentPage} · ${filteredEntries.length} movimientos visibles de ${total} totales`,
-            columns: [
-              { header: 'Código Movimiento', key: 'code', format: 'text', minWidth: 24 },
-              { header: 'Tipo Operación', key: 'type', format: 'center', minWidth: 20 },
-              { header: 'Fecha', key: 'date', format: 'date', minWidth: 15 },
-              { header: 'Módulo / Destino', key: 'module', format: 'text', minWidth: 26 },
-              { header: 'Canastilla', key: 'canastilla', format: 'center', minWidth: 16 },
-              { header: 'Alistador', key: 'alistador', format: 'text', minWidth: 18 },
-              { header: 'Revisor', key: 'revisor', format: 'text', minWidth: 18 },
-              { header: 'Estado Flujo', key: 'workflow', format: 'center', minWidth: 18 },
-            ],
-            rows: filteredEntries.map((entry) => ({
-              code: entry.name || '',
-              type: translateStockEntryType(entry.stock_entry_type || entry.purpose || ''),
-              date: entry.posting_date || '',
-              module: entry.module_name || entry.to_warehouse || '—',
-              canastilla: entry.canastilla_no || '—',
-              alistador: entry.alistador_name || '—',
-              revisor: entry.revisor_name || '—',
-              workflow:
-                entry.docstatus === 2
-                  ? 'Anulado'
-                  : entry.workflow_state || (entry.docstatus === 1 ? 'Confirmado' : 'Borrador'),
-            })),
-            totalLabel: 'TOTAL MOVIMIENTOS',
-          },
+  const handleExportExcel = async (vals: ExcelExportFilterValues) => {
+    const res = await inventoryManagementService.getStockEntries({
+      page: 1,
+      page_size: 1000,
+      order_by: 'creation',
+      order: 'desc',
+    });
+    const raw: StockEntry[] = Array.isArray(res?.data?.data)
+      ? res.data.data
+      : Array.isArray(res?.data)
+        ? res.data
+        : [];
+    const filtered = raw.filter((entry) => {
+      const d = String(entry.posting_date || '').slice(0, 10);
+      if (vals.dateFrom && d && d < vals.dateFrom) return false;
+      if (vals.dateTo && d && d > vals.dateTo) return false;
+      if (vals.party) {
+        const q = vals.party.toLowerCase();
+        const hay = `${entry.name} ${entry.module_name || ''} ${entry.to_warehouse || ''} ${entry.alistador_name || ''} ${entry.revisor_name || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      if (vals.status !== 'ALL') {
+        if (vals.status === 'Cancelled' && entry.docstatus !== 2) return false;
+        if (vals.status !== 'Cancelled' && entry.workflow_state !== vals.status) return false;
+      }
+      return true;
+    });
+    const appliedFilters = formatAppliedFiltersSummary(vals, { partyLabel: 'Módulo / Destino' });
+    const sheets: ExcelSheetSpec[] = [];
+    if (vals.includeSummary) {
+      const byMod = new Map<string, { module: string; count: number; dispatched: number; received: number }>();
+      for (const e of filtered) {
+        const m = e.module_name || e.to_warehouse || 'Sin destino';
+        const cur = byMod.get(m) || { module: m, count: 0, dispatched: 0, received: 0 };
+        cur.count += 1;
+        if (e.workflow_state === 'DESPACHADO') cur.dispatched += 1;
+        if (e.workflow_state === 'RECIBIDO') cur.received += 1;
+        byMod.set(m, cur);
+      }
+      sheets.push({
+        sheetName: 'Resumen por Punto Venta',
+        title: 'Resumen Ejecutivo de Despachos por Módulo / Punto de Venta',
+        appliedFilters,
+        columns: [
+          { header: 'Módulo / Punto de Venta', key: 'module', format: 'text', minWidth: 30 },
+          { header: 'Total Despachos', key: 'count', format: 'number', minWidth: 16, sum: true },
+          { header: 'En Tránsito', key: 'dispatched', format: 'number', minWidth: 14, sum: true },
+          { header: 'Recibidos', key: 'received', format: 'number', minWidth: 14, sum: true },
         ],
+        rows: Array.from(byMod.values()),
+        totalLabel: 'TOTAL DESPACHOS',
       });
-    } finally {
-      setExportingExcel(false);
     }
+    sheets.push({
+      sheetName: 'Detalle Despachos',
+      title: 'Planilla Oficial de Despachos y Traslados',
+      appliedFilters,
+      columns: [
+        { header: 'Código Movimiento', key: 'code', format: 'text', minWidth: 24 },
+        { header: 'Tipo Operación', key: 'type', format: 'center', minWidth: 20 },
+        { header: 'Fecha', key: 'date', format: 'date', minWidth: 15 },
+        { header: 'Módulo / Destino', key: 'module', format: 'text', minWidth: 26 },
+        { header: 'Canastilla', key: 'canastilla', format: 'center', minWidth: 16 },
+        { header: 'Alistador', key: 'alistador', format: 'text', minWidth: 18 },
+        { header: 'Revisor', key: 'revisor', format: 'text', minWidth: 18 },
+        { header: 'Estado Flujo', key: 'workflow', format: 'center', minWidth: 18 },
+      ],
+      rows: filtered.map((entry) => ({
+        code: entry.name || '',
+        type: translateStockEntryType(entry.stock_entry_type || entry.purpose || ''),
+        date: entry.posting_date || '',
+        module: entry.module_name || entry.to_warehouse || '—',
+        canastilla: entry.canastilla_no || '—',
+        alistador: entry.alistador_name || '—',
+        revisor: entry.revisor_name || '—',
+        workflow:
+          entry.docstatus === 2
+            ? 'Anulado'
+            : entry.workflow_state || (entry.docstatus === 1 ? 'Confirmado' : 'Borrador'),
+      })),
+      totalLabel: 'TOTAL MOVIMIENTOS',
+    });
+    await exportCorporateWorkbook({
+      filename: buildArchiveExcelFilename('Despachos_Traslados', {
+        dateFrom: vals.dateFrom,
+        dateTo: vals.dateTo,
+        scopeLabel: vals.party || undefined,
+      }),
+      issuedBy: activeRole?.name || 'Despachos / Inventario',
+      sheets,
+    });
   };
 
   const totalPages = Math.ceil(total / pageSize);
@@ -322,14 +371,14 @@ export default function MovimientosListadoPage() {
 
         <div className='flex flex-wrap items-center gap-2'>
           <Button
-            onClick={handleExportExcel}
+            onClick={() => setExportDialogOpen(true)}
             variant='outline'
             size='sm'
-            disabled={loading || exportingExcel || filteredEntries.length === 0}
+            disabled={loading}
             className='h-9 gap-1.5 whitespace-nowrap border-emerald-700/30 bg-emerald-50/60 px-3 text-xs font-semibold text-emerald-800 hover:bg-emerald-100'
           >
             <IconFileSpreadsheet className='h-4 w-4' />
-            {exportingExcel ? 'Generando...' : 'Exportar Excel'}
+            Exportar Excel
           </Button>
           <Link href='/pedidos'>
             <Button variant='outline' size='sm' className='h-9 gap-1.5 whitespace-nowrap border-emerald-950/15 bg-white px-3 text-xs font-medium hover:bg-emerald-50/70'>
@@ -881,6 +930,22 @@ export default function MovimientosListadoPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ExcelExportDialog
+        open={exportDialogOpen}
+        onOpenChange={setExportDialogOpen}
+        title='Exportar Despachos y Traslados (Excel)'
+        partyLabel='Punto de Venta / Módulo'
+        partyPlaceholder='Ej: M01, Sucursales, Marina...'
+        statusOptions={[
+          { value: 'ALISTADO', label: 'Alistado' },
+          { value: 'REVISADO', label: 'Revisado' },
+          { value: 'DESPACHADO', label: 'Despachado' },
+          { value: 'RECIBIDO', label: 'Recibido' },
+          { value: 'Cancelled', label: 'Anulado' },
+        ]}
+        onExport={handleExportExcel}
+      />
     </div>
   );
 }

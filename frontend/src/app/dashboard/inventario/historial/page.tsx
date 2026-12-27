@@ -9,7 +9,16 @@ import { MovementHistoryTable } from '@/features/inventario/components/MovementH
 import inventoryManagementService from '@/features/inventario/services/inventory-management.service';
 import { realtimeStockService } from '@/features/inventario/services/realtime-stock.service';
 import { IconFileSpreadsheet, IconRefresh, IconSearch, IconX } from '@tabler/icons-react';
-import { exportCorporateWorkbook } from '@/lib/export-excel';
+import {
+  buildArchiveExcelFilename,
+  exportCorporateWorkbook,
+  type ExcelSheetSpec,
+} from '@/lib/export-excel';
+import {
+  ExcelExportDialog,
+  formatAppliedFiltersSummary,
+  type ExcelExportFilterValues,
+} from '@/components/ui/excel-export-dialog';
 import { toast } from 'sonner';
 import { useQueryClient } from '@tanstack/react-query';
 
@@ -27,7 +36,7 @@ export default function HistorialMovimientosPage() {
   const [warehouses, setWarehouses] = useState<Array<{ name: string; warehouse_name?: string }>>([]);
   const [showFilters, setShowFilters] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [exporting, setExporting] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
   const qc = useQueryClient();
 
   const handleRefresh = async (silent = false) => {
@@ -40,67 +49,101 @@ export default function HistorialMovimientosPage() {
     }
   };
 
-  const handleExportExcel = async () => {
+  const handleExportExcel = async (vals: ExcelExportFilterValues) => {
     try {
-      setExporting(true);
       const res = await realtimeStockService.getMovementHistory({
-        item_code: filters.item_code || undefined,
-        warehouse: filters.warehouse || undefined,
+        item_code: vals.product || filters.item_code || undefined,
+        warehouse: vals.pointOfSale !== 'ALL' ? vals.pointOfSale : undefined,
         batch_no: filters.batch_no || undefined,
         voucher_no: filters.voucher_no || undefined,
-        date_from: filters.date_from || undefined,
-        date_to: filters.date_to || undefined,
+        date_from: vals.dateFrom || undefined,
+        date_to: vals.dateTo || undefined,
         only_entries: filters.only_entries || undefined,
         only_exits: filters.only_exits || undefined,
-        limit: 1000,
+        limit: 5000,
       });
       const rows = Array.isArray(res?.data) ? res.data : [];
       if (rows.length === 0) {
-        toast.info('No hay movimientos para exportar con los filtros actuales.');
+        toast.info('No hay movimientos para exportar con los filtros seleccionados.');
         return;
       }
-      const stamp = new Date().toISOString().slice(0, 10);
-      await exportCorporateWorkbook({
-        filename: `kardex-movimientos-${stamp}.xlsx`,
-        issuedBy: 'Auditoría de Inventario',
-        sheets: [
-          {
-            sheetName: 'Kardex Movimientos',
-            title: 'Acta Oficial de Movimientos de Inventario (Kardex)',
-            subtitle: `Bodega: ${filters.warehouse || 'Todas'} · ${rows.length} movimientos registrados`,
-            columns: [
-              { header: 'Fecha', key: 'date', format: 'date', minWidth: 14 },
-              { header: 'Hora', key: 'time', format: 'center', minWidth: 12 },
-              { header: 'Tipo Operación', key: 'type', format: 'center', minWidth: 20 },
-              { header: 'Documento', key: 'voucher', format: 'text', minWidth: 22 },
-              { header: 'Producto', key: 'item', format: 'text', minWidth: 22 },
-              { header: 'Bodega', key: 'warehouse', format: 'text', minWidth: 24 },
-              { header: 'Lote', key: 'batch', format: 'text', minWidth: 20 },
-              { header: 'Cantidad', key: 'qty', format: 'number', minWidth: 14, sum: true },
-              { header: 'Saldo Posterior', key: 'balance', format: 'number', minWidth: 15 },
-              { header: 'UOM', key: 'uom', format: 'center', minWidth: 10 },
-            ],
-            rows: rows.map((r: any) => ({
-              date: r.posting_date || '',
-              time: r.posting_time ? String(r.posting_time).split('.')[0] : '',
-              type: r.voucher_type || '',
-              voucher: r.voucher_no || '',
-              item: r.item_code || '',
-              warehouse: r.warehouse || '',
-              batch: r.batch_no || '—',
-              qty: Number(r.actual_qty ?? 0),
-              balance: Number(r.qty_after_transaction ?? 0),
-              uom: r.stock_uom || '',
-            })),
-            totalLabel: 'VARIACIÓN NETA DE UNIDADES',
-          },
+      const appliedFilters = formatAppliedFiltersSummary(vals, { pointOfSaleLabel: 'Bodega' });
+      const sheets: ExcelSheetSpec[] = [];
+
+      if (vals.includeSummary) {
+        const grouped = new Map<string, { item: string; warehouse: string; entries: number; exits: number; net: number; count: number }>();
+        for (const r of rows as any[]) {
+          const item = String(r.item_code || 'Sin código');
+          const wh = String(r.warehouse || 'Sin bodega');
+          const key = `${item}__${wh}`;
+          const qty = Number(r.actual_qty ?? 0);
+          const cur = grouped.get(key) || { item, warehouse: wh, entries: 0, exits: 0, net: 0, count: 0 };
+          if (qty >= 0) cur.entries += qty;
+          else cur.exits += Math.abs(qty);
+          cur.net += qty;
+          cur.count += 1;
+          grouped.set(key, cur);
+        }
+        sheets.push({
+          sheetName: 'Resumen por Producto',
+          title: 'Resumen Ejecutivo de Movimientos por Producto y Bodega',
+          appliedFilters,
+          columns: [
+            { header: 'Producto', key: 'item', format: 'text', minWidth: 24 },
+            { header: 'Bodega', key: 'warehouse', format: 'text', minWidth: 26 },
+            { header: 'Movimientos', key: 'count', format: 'number', minWidth: 14, sum: true },
+            { header: 'Total Entradas', key: 'entries', format: 'number', minWidth: 16, sum: true },
+            { header: 'Total Salidas', key: 'exits', format: 'number', minWidth: 16, sum: true },
+            { header: 'Variación Neta', key: 'net', format: 'number', minWidth: 16, sum: true },
+          ],
+          rows: Array.from(grouped.values()),
+          totalLabel: 'TOTAL CONSOLIDADO',
+        });
+      }
+
+      sheets.push({
+        sheetName: 'Detalle Kardex',
+        title: 'Acta Oficial de Movimientos de Inventario (Kardex)',
+        appliedFilters,
+        columns: [
+          { header: 'Fecha', key: 'date', format: 'date', minWidth: 14 },
+          { header: 'Hora', key: 'time', format: 'center', minWidth: 12 },
+          { header: 'Tipo Operación', key: 'type', format: 'center', minWidth: 20 },
+          { header: 'Documento', key: 'voucher', format: 'text', minWidth: 22 },
+          { header: 'Producto', key: 'item', format: 'text', minWidth: 22 },
+          { header: 'Bodega', key: 'warehouse', format: 'text', minWidth: 24 },
+          { header: 'Lote', key: 'batch', format: 'text', minWidth: 20 },
+          { header: 'Cantidad', key: 'qty', format: 'number', minWidth: 14, sum: true },
+          { header: 'Saldo Posterior', key: 'balance', format: 'number', minWidth: 15 },
+          { header: 'UOM', key: 'uom', format: 'center', minWidth: 10 },
         ],
+        rows: rows.map((r: any) => ({
+          date: r.posting_date || '',
+          time: r.posting_time ? String(r.posting_time).split('.')[0] : '',
+          type: r.voucher_type || '',
+          voucher: r.voucher_no || '',
+          item: r.item_code || '',
+          warehouse: r.warehouse || '',
+          batch: r.batch_no || '—',
+          qty: Number(r.actual_qty ?? 0),
+          balance: Number(r.qty_after_transaction ?? 0),
+          uom: r.stock_uom || '',
+        })),
+        totalLabel: 'VARIACIÓN NETA DE UNIDADES',
+      });
+
+      await exportCorporateWorkbook({
+        filename: buildArchiveExcelFilename('Kardex_Movimientos', {
+          dateFrom: vals.dateFrom,
+          dateTo: vals.dateTo,
+          scopeLabel: vals.pointOfSale !== 'ALL' ? vals.pointOfSale : vals.product || undefined,
+        }),
+        issuedBy: 'Auditoría de Inventario',
+        sheets,
       });
       toast.success(`Excel corporativo generado con ${rows.length} movimientos.`);
     } catch {
       toast.error('No se pudo exportar el archivo Excel.');
-    } finally {
-      setExporting(false);
     }
   };
 
@@ -140,12 +183,11 @@ export default function HistorialMovimientosPage() {
             type='button'
             variant='outline'
             size='sm'
-            disabled={exporting}
-            onClick={handleExportExcel}
+            onClick={() => setExportOpen(true)}
             className='h-9 gap-1.5 border-emerald-700/30 bg-emerald-50/60 text-xs font-semibold text-emerald-800 hover:bg-emerald-100'
           >
             <IconFileSpreadsheet className='h-4 w-4' />
-            {exporting ? 'Generando...' : 'Exportar Excel'}
+            Exportar Excel
           </Button>
           <Button
             type='button'
@@ -356,6 +398,24 @@ export default function HistorialMovimientosPage() {
           <p className='text-[11px] text-slate-500'>Mani&apos;s Castle S.A.S.</p>
         </div>
       </div>
+      <ExcelExportDialog
+        open={exportOpen}
+        onOpenChange={setExportOpen}
+        title='Exportar Kardex de Movimientos (Excel)'
+        showProductFilter
+        pointOfSaleLabel='Bodega'
+        pointOfSaleOptions={warehouses.map((w) => ({
+          value: w.name,
+          label: w.warehouse_name || w.name,
+        }))}
+        initialValues={{
+          dateFrom: filters.date_from,
+          dateTo: filters.date_to,
+          product: filters.item_code,
+          pointOfSale: filters.warehouse || 'ALL',
+        }}
+        onExport={handleExportExcel}
+      />
     </PageContainer>
   );
 }

@@ -49,7 +49,8 @@ import PageContainer from '@/components/layout/page-container';
 import { formatNumber } from '@/lib/utils';
 import { useStatusTranslation } from '@/lib/utils/translation-utils';
 import { useDynamicMenu } from '@/hooks/use-dynamic-menu';
-import { exportCorporateWorkbook } from '@/lib/export-excel';
+import { buildArchiveExcelFilename, exportCorporateWorkbook, type ExcelSheetSpec } from '@/lib/export-excel';
+import { ExcelExportDialog, formatAppliedFiltersSummary, type ExcelExportFilterValues } from '@/components/ui/excel-export-dialog';
 
 const CANCEL_PRESET_REASONS = [
   'Error en cantidades o precios',
@@ -210,48 +211,94 @@ export default function ListadoOrdenesPage() {
 
   const filteredOrders = orders;
 
-  const [exportingExcel, setExportingExcel] = useState(false);
+  const [exportDialogOpen, setExportDialogOpen] = useState(false);
 
-  const handleExportExcel = async () => {
-    if (orders.length === 0 || exportingExcel) return;
-    setExportingExcel(true);
-    try {
-      const stamp = new Date().toISOString().slice(0, 10);
-      await exportCorporateWorkbook({
-        filename: `ordenes-de-compra-${stamp}.xlsx`,
-        issuedBy: activeRole?.name || 'Compras',
-        sheets: [
-          {
-            sheetName: 'Órdenes de Compra',
-            title: 'Listado Oficial de Órdenes de Compra',
-            subtitle: `Página ${currentPage} · ${orders.length} órdenes visibles de ${total} totales`,
-            columns: [
-              { header: 'Código OC', key: 'code', format: 'text', minWidth: 22 },
-              { header: 'Proveedor', key: 'supplier', format: 'text', minWidth: 30 },
-              { header: 'Fecha Orden', key: 'orderDate', format: 'date', minWidth: 15 },
-              { header: 'Fecha Entrega', key: 'deliveryDate', format: 'date', minWidth: 15 },
-              { header: 'Total COP', key: 'total', format: 'currency', minWidth: 18, sum: true },
-              { header: 'Moneda', key: 'currency', format: 'center', minWidth: 12 },
-              { header: 'Estado', key: 'status', format: 'center', minWidth: 20 },
-            ],
-            rows: orders.map((order) => ({
-              code: order.name,
-              supplier: order.supplier_name || order.supplier || '',
-              orderDate: order.transaction_date || '',
-              deliveryDate: order.schedule_date || '',
-              total: Number(order.grand_total ?? 0),
-              currency: order.currency || 'COP',
-              status: translateStatus(
-                order.status || (order.docstatus === 0 ? 'Draft' : order.docstatus === 2 ? 'Cancelled' : '')
-              ),
-            })),
-            totalLabel: 'TOTAL ÓRDENES DE COMPRA',
-          },
+  const handleExportExcel = async (vals: ExcelExportFilterValues) => {
+    const res = await purchaseManagementService.getPurchaseOrders({
+      page: 1,
+      page_size: 1000,
+      order_by: 'creation',
+      order: 'desc',
+    });
+    const raw: PurchaseOrder[] = Array.isArray(res?.data?.data)
+      ? res.data.data
+      : Array.isArray(res?.data)
+        ? res.data
+        : [];
+    const filtered = raw.filter((order) => {
+      const d = String(order.transaction_date || '').slice(0, 10);
+      if (vals.dateFrom && d && d < vals.dateFrom) return false;
+      if (vals.dateTo && d && d > vals.dateTo) return false;
+      if (vals.party) {
+        const q = vals.party.toLowerCase();
+        const hay = `${order.name} ${order.supplier_name || ''} ${order.supplier || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      if (vals.status !== 'ALL') {
+        if (vals.status === 'Cancelled' && order.docstatus !== 2) return false;
+        if (vals.status === 'Draft' && order.docstatus !== 0) return false;
+        if (vals.status !== 'Cancelled' && vals.status !== 'Draft' && order.status !== vals.status) return false;
+      }
+      return true;
+    });
+    const appliedFilters = formatAppliedFiltersSummary(vals, { partyLabel: 'Proveedor' });
+    const sheets: ExcelSheetSpec[] = [];
+    if (vals.includeSummary) {
+      const bySup = new Map<string, { supplier: string; count: number; total: number }>();
+      for (const o of filtered) {
+        const s = o.supplier_name || o.supplier || 'Proveedor';
+        const cur = bySup.get(s) || { supplier: s, count: 0, total: 0 };
+        cur.count += 1;
+        if (o.docstatus !== 2) cur.total += Number(o.grand_total ?? 0);
+        bySup.set(s, cur);
+      }
+      sheets.push({
+        sheetName: 'Resumen por Proveedor',
+        title: 'Resumen Ejecutivo de Compras por Proveedor',
+        appliedFilters,
+        columns: [
+          { header: 'Proveedor', key: 'supplier', format: 'text', minWidth: 32 },
+          { header: 'Órdenes', key: 'count', format: 'number', minWidth: 14, sum: true },
+          { header: 'Total Comprado COP', key: 'total', format: 'currency', minWidth: 20, sum: true },
         ],
+        rows: Array.from(bySup.values()),
+        totalLabel: 'TOTAL POR PROVEEDORES',
       });
-    } finally {
-      setExportingExcel(false);
     }
+    sheets.push({
+      sheetName: 'Detalle Órdenes Compra',
+      title: 'Listado Oficial de Órdenes de Compra',
+      appliedFilters,
+      columns: [
+        { header: 'Código OC', key: 'code', format: 'text', minWidth: 22 },
+        { header: 'Proveedor', key: 'supplier', format: 'text', minWidth: 30 },
+        { header: 'Fecha Orden', key: 'orderDate', format: 'date', minWidth: 15 },
+        { header: 'Fecha Entrega', key: 'deliveryDate', format: 'date', minWidth: 15 },
+        { header: 'Total COP', key: 'total', format: 'currency', minWidth: 18, sum: true },
+        { header: 'Moneda', key: 'currency', format: 'center', minWidth: 12 },
+        { header: 'Estado', key: 'status', format: 'center', minWidth: 20 },
+      ],
+      rows: filtered.map((order) => ({
+        code: order.name,
+        supplier: order.supplier_name || order.supplier || '',
+        orderDate: order.transaction_date || '',
+        deliveryDate: order.schedule_date || '',
+        total: Number(order.grand_total ?? 0),
+        currency: order.currency || 'COP',
+        status: translateStatus(
+          order.status || (order.docstatus === 0 ? 'Draft' : order.docstatus === 2 ? 'Cancelled' : '')
+        ),
+      })),
+      totalLabel: 'TOTAL ÓRDENES DE COMPRA',
+    });
+    await exportCorporateWorkbook({
+      filename: buildArchiveExcelFilename('Ordenes_Compra', {
+        dateFrom: vals.dateFrom,
+        dateTo: vals.dateTo,
+      }),
+      issuedBy: activeRole?.name || 'Compras',
+      sheets,
+    });
   };
 
   const handlePageChange = (newPage: number) => {
@@ -358,14 +405,14 @@ export default function ListadoOrdenesPage() {
 
           <div className='flex shrink-0 flex-wrap items-center gap-2'>
             <Button
-              onClick={handleExportExcel}
+              onClick={() => setExportDialogOpen(true)}
               variant='outline'
               size='sm'
-              className='h-9 gap-1.5 border-emerald-700/30 text-emerald-800 hover:bg-emerald-50'
-              disabled={loading || exportingExcel || orders.length === 0}
+              className='h-9 gap-1.5 border-emerald-700/30 bg-emerald-50/60 font-semibold text-emerald-800 hover:bg-emerald-100'
+              disabled={loading}
             >
               <IconFileSpreadsheet className='h-4 w-4' />
-              {exportingExcel ? 'Generando...' : 'Exportar Excel'}
+              Exportar Excel
             </Button>
             <Button
               onClick={() => loadOrders(currentPage)}
@@ -760,6 +807,22 @@ export default function ListadoOrdenesPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ExcelExportDialog
+        open={exportDialogOpen}
+        onOpenChange={setExportDialogOpen}
+        title='Exportar Órdenes de Compra (Excel)'
+        partyLabel='Proveedor'
+        statusOptions={[
+          { value: 'To Receive and Bill', label: 'Por Recibir y Facturar' },
+          { value: 'To Receive', label: 'Por Recibir' },
+          { value: 'To Bill', label: 'Por Facturar' },
+          { value: 'Completed', label: 'Completada' },
+          { value: 'Draft', label: 'Borrador' },
+          { value: 'Cancelled', label: 'Anulada' },
+        ]}
+        onExport={handleExportExcel}
+      />
       </div>
     </PageContainer>
   );

@@ -36,7 +36,16 @@ import ventasManagementService from '@/features/ventas/services/ventas-managemen
 import type { POSInvoice, PaymentEntry, SalesInvoice } from '@/features/ventas/types/ventas.types';
 import { useStatusTranslation } from '@/lib/utils/translation-utils';
 import { useDynamicMenu } from '@/hooks/use-dynamic-menu';
-import { exportCorporateWorkbook } from '@/lib/export-excel';
+import {
+  buildArchiveExcelFilename,
+  exportCorporateWorkbook,
+  type ExcelSheetSpec,
+} from '@/lib/export-excel';
+import {
+  ExcelExportDialog,
+  formatAppliedFiltersSummary,
+  type ExcelExportFilterValues,
+} from '@/components/ui/excel-export-dialog';
 
 interface UnifiedInvoiceRow {
   id: string;
@@ -89,6 +98,7 @@ export default function FacturacionCentroPage() {
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
+  const [exportOpen, setExportOpen] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
 
   const loadBillingData = async () => {
@@ -255,45 +265,164 @@ export default function FacturacionCentroPage() {
     setDateTo('');
   };
 
-  const handleExportExcel = async () => {
-    if (filteredRows.length === 0) {
-      toast.info('No hay documentos para exportar con los filtros actuales.');
-      return;
-    }
-    const stamp = new Date().toISOString().slice(0, 10);
-    await exportCorporateWorkbook({
-      filename: `libro-facturacion-cartera-${stamp}.xlsx`,
-      issuedBy: 'Centro de Facturación y Cartera',
-      sheets: [
-        {
-          sheetName: 'Facturación y Cartera',
-          title: 'Libro Oficial de Facturación y Cartera',
-          subtitle: `${filteredRows.length} documentos emitidos (Facturas + POS)`,
+  const handleExportExcel = async (vals: ExcelExportFilterValues) => {
+    try {
+      const [salesRes, posRes] = await Promise.all([
+        ventasManagementService.getSalesInvoices({
+          page: 1,
+          page_size: 1000,
+          order_by: 'creation',
+          order: 'desc',
+        }),
+        ventasManagementService.getPOSInvoices({
+          page: 1,
+          page_size: 1000,
+          order_by: 'creation',
+          order: 'desc',
+        }),
+      ]);
+
+      const rawSales: SalesInvoice[] = Array.isArray(salesRes?.data?.data)
+        ? salesRes.data.data
+        : Array.isArray(salesRes?.data)
+          ? salesRes.data
+          : [];
+      const rawPos: POSInvoice[] = Array.isArray(posRes?.data?.data)
+        ? posRes.data.data
+        : Array.isArray(posRes?.data)
+          ? posRes.data
+          : [];
+
+      const allDocs = [
+        ...rawSales.map((inv) => {
+          const total = Number(inv.grand_total || 0);
+          const pending = Number(inv.outstanding_amount || 0);
+          return {
+            id: inv.name,
+            kind: 'VENTA' as const,
+            channel: 'Factura Venta',
+            customer: inv.customer_name || inv.customer || 'Cliente',
+            date: String(inv.posting_date || '').slice(0, 10),
+            total,
+            paid: Math.max(0, total - pending),
+            pending,
+            status: inv.docstatus === 2 ? 'Anulada' : translateStatus(inv.status || ''),
+            rawStatus: inv.status || '',
+            docstatus: inv.docstatus ?? 0,
+          };
+        }),
+        ...rawPos.map((pos) => {
+          const total = Number(pos.grand_total || 0);
+          const paid = Number(pos.paid_amount || 0);
+          return {
+            id: pos.name,
+            kind: 'POS' as const,
+            channel: 'POS Contado',
+            customer: pos.customer_name || pos.customer || 'Cliente Contado',
+            date: String(pos.posting_date || '').slice(0, 10),
+            total,
+            paid,
+            pending: Math.max(0, total - paid),
+            status: pos.docstatus === 2 ? 'Anulada' : translateStatus(pos.status || ''),
+            rawStatus: pos.status || '',
+            docstatus: pos.docstatus ?? 0,
+          };
+        }),
+      ].filter((r) => {
+        if (vals.dateFrom && r.date && r.date < vals.dateFrom) return false;
+        if (vals.dateTo && r.date && r.date > vals.dateTo) return false;
+        if (vals.pointOfSale === 'POS' && r.kind !== 'POS') return false;
+        if (vals.pointOfSale === 'VENTA' && r.kind !== 'VENTA') return false;
+        if (vals.party) {
+          const q = vals.party.toLowerCase();
+          if (!r.customer.toLowerCase().includes(q) && !r.id.toLowerCase().includes(q)) return false;
+        }
+        if (vals.status !== 'ALL') {
+          if (vals.status === 'Cancelled' && r.docstatus !== 2) return false;
+          if (vals.status !== 'Cancelled' && r.rawStatus !== vals.status) return false;
+        }
+        return true;
+      });
+
+      if (allDocs.length === 0) {
+        toast.info('No hay documentos de facturación en el rango seleccionado.');
+        return;
+      }
+
+      const appliedFilters = formatAppliedFiltersSummary(vals, {
+        pointOfSaleLabel: 'Canal',
+        partyLabel: 'Cliente',
+      });
+      const sheets: ExcelSheetSpec[] = [];
+
+      if (vals.includeSummary) {
+        const grouped = new Map<string, { channel: string; count: number; total: number; paid: number; pending: number }>();
+        for (const r of allDocs) {
+          const cur = grouped.get(r.channel) || { channel: r.channel, count: 0, total: 0, paid: 0, pending: 0 };
+          cur.count += 1;
+          if (r.docstatus !== 2) {
+            cur.total += r.total;
+            cur.paid += r.paid;
+            cur.pending += r.pending;
+          }
+          grouped.set(r.channel, cur);
+        }
+        sheets.push({
+          sheetName: 'Resumen por Canal',
+          title: 'Resumen Ejecutivo de Facturación y Cartera por Canal',
+          appliedFilters,
           columns: [
-            { header: 'ID Documento', key: 'id', format: 'text', minWidth: 24 },
-            { header: 'Canal', key: 'channel', format: 'center', minWidth: 14 },
-            { header: 'Cliente', key: 'customer', format: 'text', minWidth: 30 },
-            { header: 'Fecha', key: 'date', format: 'date', minWidth: 15 },
-            { header: 'Total COP', key: 'total', format: 'currency', minWidth: 18, sum: true },
-            { header: 'Recaudado COP', key: 'paid', format: 'currency', minWidth: 18, sum: true },
+            { header: 'Canal / Punto de Venta', key: 'channel', format: 'text', minWidth: 26 },
+            { header: 'Documentos', key: 'count', format: 'number', minWidth: 14, sum: true },
+            { header: 'Total Facturado COP', key: 'total', format: 'currency', minWidth: 20, sum: true },
+            { header: 'Recaudado COP', key: 'paid', format: 'currency', minWidth: 20, sum: true },
             { header: 'Saldo Pendiente COP', key: 'pending', format: 'currency', minWidth: 20, sum: true },
-            { header: 'Estado', key: 'status', format: 'center', minWidth: 16 },
           ],
-          rows: filteredRows.map((r) => ({
-            id: r.id,
-            channel: r.kind === 'POS' ? 'POS Contado' : 'Factura Venta',
-            customer: r.customer,
-            date: r.date || '',
-            total: Number(r.total || 0),
-            paid: Number(r.paid || 0),
-            pending: Number(r.pending || 0),
-            status: r.docstatus === 2 ? 'Anulada' : translateStatus(r.status),
-          })),
-          totalLabel: 'TOTAL FACTURACIÓN Y CARTERA',
-        },
-      ],
-    });
-    toast.success(`Excel corporativo generado con ${filteredRows.length} documentos.`);
+          rows: Array.from(grouped.values()),
+          totalLabel: 'TOTAL CONSOLIDADO',
+        });
+      }
+
+      sheets.push({
+        sheetName: 'Detalle Facturación',
+        title: 'Libro Oficial de Facturación y Cartera',
+        appliedFilters,
+        columns: [
+          { header: 'ID Documento', key: 'id', format: 'text', minWidth: 24 },
+          { header: 'Canal', key: 'channel', format: 'center', minWidth: 16 },
+          { header: 'Cliente', key: 'customer', format: 'text', minWidth: 30 },
+          { header: 'Fecha', key: 'date', format: 'date', minWidth: 15 },
+          { header: 'Total COP', key: 'total', format: 'currency', minWidth: 18, sum: true },
+          { header: 'Recaudado COP', key: 'paid', format: 'currency', minWidth: 18, sum: true },
+          { header: 'Saldo Pendiente COP', key: 'pending', format: 'currency', minWidth: 20, sum: true },
+          { header: 'Estado', key: 'status', format: 'center', minWidth: 16 },
+        ],
+        rows: allDocs.map((r) => ({
+          id: r.id,
+          channel: r.channel,
+          customer: r.customer,
+          date: r.date,
+          total: r.total,
+          paid: r.paid,
+          pending: r.pending,
+          status: r.status,
+        })),
+        totalLabel: 'TOTAL FACTURACIÓN Y CARTERA',
+      });
+
+      await exportCorporateWorkbook({
+        filename: buildArchiveExcelFilename('Facturacion_Cartera', {
+          dateFrom: vals.dateFrom,
+          dateTo: vals.dateTo,
+          scopeLabel: vals.pointOfSale !== 'ALL' ? vals.pointOfSale : undefined,
+        }),
+        issuedBy: 'Centro de Facturación y Cartera',
+        sheets,
+      });
+      toast.success(`Excel corporativo generado con ${allDocs.length} documentos.`);
+    } catch {
+      toast.error('Error al generar el Excel de facturación.');
+    }
   };
 
   return (
@@ -315,8 +444,8 @@ export default function FacturacionCentroPage() {
           <Button
             variant='outline'
             size='sm'
-            onClick={handleExportExcel}
-            disabled={loading || filteredRows.length === 0}
+            onClick={() => setExportOpen(true)}
+            disabled={loading}
             className='h-9 gap-1.5 border-emerald-700/30 bg-emerald-50/60 text-xs font-semibold text-emerald-800 hover:bg-emerald-100'
           >
             <IconFileSpreadsheet className='h-4 w-4' />
@@ -637,6 +766,31 @@ export default function FacturacionCentroPage() {
           </div>
         </div>
       </div>
+      <ExcelExportDialog
+        open={exportOpen}
+        onOpenChange={setExportOpen}
+        title='Exportar Facturación y Cartera (Excel)'
+        pointOfSaleLabel='Canal / Punto de Venta'
+        pointOfSaleOptions={[
+          { value: 'POS', label: 'Solo Ventas POS (Contado)' },
+          { value: 'VENTA', label: 'Solo Facturas de Venta' },
+        ]}
+        partyLabel='Cliente'
+        statusOptions={[
+          { value: 'Paid', label: 'Pagada' },
+          { value: 'Unpaid', label: 'Pendiente' },
+          { value: 'Partly Paid', label: 'Pago Parcial' },
+          { value: 'Overdue', label: 'Vencida' },
+          { value: 'Cancelled', label: 'Anulada' },
+        ]}
+        initialValues={{
+          dateFrom,
+          dateTo,
+          pointOfSale: channelFilter === 'ALL' ? 'ALL' : channelFilter,
+          party: searchQuery,
+        }}
+        onExport={handleExportExcel}
+      />
     </PageContainer>
   );
 }

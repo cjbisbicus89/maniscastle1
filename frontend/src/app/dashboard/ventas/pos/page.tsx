@@ -49,7 +49,8 @@ import ventasManagementService from '@/features/ventas/services/ventas-managemen
 import { POSInvoice } from '@/features/ventas/types/ventas.types';
 import { useStatusTranslation } from '@/lib/utils/translation-utils';
 import { useDynamicMenu } from '@/hooks/use-dynamic-menu';
-import { exportCorporateWorkbook } from '@/lib/export-excel';
+import { buildArchiveExcelFilename, exportCorporateWorkbook, type ExcelSheetSpec } from '@/lib/export-excel';
+import { ExcelExportDialog, formatAppliedFiltersSummary, type ExcelExportFilterValues } from '@/components/ui/excel-export-dialog';
 
 const POS_CANCEL_PRESET_REASONS = [
   'Error en productos o cantidades cobradas',
@@ -113,6 +114,7 @@ export default function POSPage() {
   // Filtros
   const [searchQuery, setSearchQuery] = useState('');
   const [showFilters, setShowFilters] = useState(false);
+  const [exportDialogOpen, setExportDialogOpen] = useState(false);
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
 
   // Modales
@@ -323,46 +325,10 @@ export default function POSPage() {
         <div className='flex flex-wrap items-center gap-2 print:hidden'>
           <Button
             type='button'
-            onClick={async () => {
-              const stamp = new Date().toISOString().slice(0, 10);
-              await exportCorporateWorkbook({
-                filename: `ventas-pos-${stamp}.xlsx`,
-                issuedBy: activeRole?.name || 'Punto de Venta (POS)',
-                sheets: [
-                  {
-                    sheetName: 'Ventas POS',
-                    title: 'Listado Oficial de Ventas al Contado (POS)',
-                    subtitle: 'Tickets POS registrados y recaudos',
-                    columns: [
-                      { header: 'ID Ticket POS', key: 'name', format: 'text', minWidth: 22 },
-                      { header: 'Cliente', key: 'customer', format: 'text', minWidth: 28 },
-                      { header: 'Fecha', key: 'date', format: 'date', minWidth: 14 },
-                      { header: 'Total COP', key: 'total', format: 'currency', minWidth: 18, sum: true },
-                      { header: 'Pagado COP', key: 'paid', format: 'currency', minWidth: 18, sum: true },
-                      { header: 'Pendiente COP', key: 'pending', format: 'currency', minWidth: 18, sum: true },
-                      { header: 'Estado', key: 'status', format: 'center', minWidth: 16 },
-                    ],
-                    rows: invoices.map((inv) => {
-                      const totalVal = Number(inv.grand_total || 0);
-                      const paidVal = Number(inv.paid_amount || 0);
-                      return {
-                        name: inv.name,
-                        customer: inv.customer_name || inv.customer || 'Cliente Contado',
-                        date: inv.posting_date || '—',
-                        total: totalVal,
-                        paid: paidVal,
-                        pending: Math.max(0, totalVal - paidVal),
-                        status: inv.docstatus === 2 ? 'Anulada' : translateStatus(inv.status || ''),
-                      };
-                    }),
-                    totalLabel: 'TOTAL VENTAS POS',
-                  },
-                ],
-              });
-            }}
+            onClick={() => setExportDialogOpen(true)}
             variant='outline'
             size='sm'
-            disabled={loading || invoices.length === 0}
+            disabled={loading}
             className='h-9 gap-1.5 whitespace-nowrap border-emerald-700/30 bg-emerald-50/60 px-3 text-xs font-semibold text-emerald-800 hover:bg-emerald-100'
           >
             <IconFileSpreadsheet className='h-4 w-4' /> Exportar Excel
@@ -958,6 +924,117 @@ export default function POSPage() {
           <div className='border-t border-slate-400 pt-2 font-medium'>Firma Supervisor / Gerencia</div>
         </div>
       </div>
+
+      <ExcelExportDialog
+        open={exportDialogOpen}
+        onOpenChange={setExportDialogOpen}
+        title='Exportar Ventas al Contado POS (Excel)'
+        partyLabel='Cliente / Ticket'
+        statusOptions={[
+          { value: 'Paid', label: 'Pagada' },
+          { value: 'Consolidated', label: 'Consolidada' },
+          { value: 'Unpaid', label: 'Pendiente' },
+          { value: 'Draft', label: 'Borrador' },
+          { value: 'Cancelled', label: 'Anulada' },
+        ]}
+        onExport={async (vals: ExcelExportFilterValues) => {
+          const res = await ventasManagementService.getPOSInvoices({
+            page: 1,
+            page_size: 1000,
+            order_by: 'creation',
+            order: 'desc',
+          });
+          const raw: POSInvoice[] = Array.isArray(res?.data?.data)
+            ? res.data.data
+            : Array.isArray(res?.data)
+              ? res.data
+              : [];
+          const filtered = raw.filter((inv) => {
+            const d = String(inv.posting_date || '').slice(0, 10);
+            if (vals.dateFrom && d && d < vals.dateFrom) return false;
+            if (vals.dateTo && d && d > vals.dateTo) return false;
+            if (vals.party) {
+              const q = vals.party.toLowerCase();
+              const hay = `${inv.name} ${inv.customer_name || ''} ${inv.customer || ''}`.toLowerCase();
+              if (!hay.includes(q)) return false;
+            }
+            if (vals.status !== 'ALL') {
+              if (vals.status === 'Cancelled' && inv.docstatus !== 2) return false;
+              if (vals.status === 'Draft' && inv.docstatus !== 0) return false;
+              if (vals.status !== 'Cancelled' && vals.status !== 'Draft' && inv.status !== vals.status) return false;
+            }
+            return true;
+          });
+          const appliedFilters = formatAppliedFiltersSummary(vals, { partyLabel: 'Cliente' });
+          const sheets: ExcelSheetSpec[] = [];
+          if (vals.includeSummary) {
+            const byDate = new Map<string, { date: string; count: number; total: number; paid: number; pending: number }>();
+            for (const inv of filtered) {
+              const d = String(inv.posting_date || 'Sin fecha').slice(0, 10);
+              const tVal = Number(inv.grand_total || 0);
+              const pVal = Number(inv.paid_amount || 0);
+              const cur = byDate.get(d) || { date: d, count: 0, total: 0, paid: 0, pending: 0 };
+              cur.count += 1;
+              if (inv.docstatus !== 2) {
+                cur.total += tVal;
+                cur.paid += pVal;
+                cur.pending += Math.max(0, tVal - pVal);
+              }
+              byDate.set(d, cur);
+            }
+            sheets.push({
+              sheetName: 'Resumen Diario POS',
+              title: 'Resumen Ejecutivo Diario de Ventas POS',
+              appliedFilters,
+              columns: [
+                { header: 'Fecha', key: 'date', format: 'date', minWidth: 16 },
+                { header: 'Tickets', key: 'count', format: 'number', minWidth: 14, sum: true },
+                { header: 'Total Vendido COP', key: 'total', format: 'currency', minWidth: 20, sum: true },
+                { header: 'Recaudado COP', key: 'paid', format: 'currency', minWidth: 20, sum: true },
+                { header: 'Pendiente COP', key: 'pending', format: 'currency', minWidth: 18, sum: true },
+              ],
+              rows: Array.from(byDate.values()),
+              totalLabel: 'TOTAL CONSOLIDADO POS',
+            });
+          }
+          sheets.push({
+            sheetName: 'Detalle Ventas POS',
+            title: 'Listado Oficial de Ventas al Contado (POS)',
+            appliedFilters,
+            columns: [
+              { header: 'ID Ticket POS', key: 'name', format: 'text', minWidth: 22 },
+              { header: 'Cliente', key: 'customer', format: 'text', minWidth: 28 },
+              { header: 'Fecha', key: 'date', format: 'date', minWidth: 14 },
+              { header: 'Total COP', key: 'total', format: 'currency', minWidth: 18, sum: true },
+              { header: 'Pagado COP', key: 'paid', format: 'currency', minWidth: 18, sum: true },
+              { header: 'Pendiente COP', key: 'pending', format: 'currency', minWidth: 18, sum: true },
+              { header: 'Estado', key: 'status', format: 'center', minWidth: 16 },
+            ],
+            rows: filtered.map((inv) => {
+              const totalVal = Number(inv.grand_total || 0);
+              const paidVal = Number(inv.paid_amount || 0);
+              return {
+                name: inv.name,
+                customer: inv.customer_name || inv.customer || 'Cliente Contado',
+                date: inv.posting_date || '—',
+                total: totalVal,
+                paid: paidVal,
+                pending: Math.max(0, totalVal - paidVal),
+                status: inv.docstatus === 2 ? 'Anulada' : translateStatus(inv.status || ''),
+              };
+            }),
+            totalLabel: 'TOTAL VENTAS POS',
+          });
+          await exportCorporateWorkbook({
+            filename: buildArchiveExcelFilename('Ventas_POS', {
+              dateFrom: vals.dateFrom,
+              dateTo: vals.dateTo,
+            }),
+            issuedBy: activeRole?.name || 'Punto de Venta (POS)',
+            sheets,
+          });
+        }}
+      />
     </div>
   );
 }
