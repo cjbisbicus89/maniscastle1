@@ -25,6 +25,7 @@ import {
   IconClock,
   IconEdit,
   IconEye,
+  IconFileSpreadsheet,
   IconPackageImport,
   IconPlus,
   IconPower,
@@ -59,6 +60,7 @@ import inventoryManagementService from '@/features/inventario/services/inventory
 import { Batch } from '@/features/inventario/types/inventory.types';
 import { useDynamicMenu } from '@/hooks/use-dynamic-menu';
 import { QrScannerDialogButton } from '@/features/inventario/components/QrProductLabel';
+import { exportCorporateWorkbook } from '@/lib/export-excel';
 
 type FefoStatus = 'EXPIRED' | 'EXPIRING_SOON' | 'VALID' | 'NO_DATE';
 
@@ -343,6 +345,56 @@ export default function LotesPTListadoPage() {
     }
   };
 
+  const [exportingExcel, setExportingExcel] = useState(false);
+
+  const handleExportExcel = async () => {
+    if (filteredBatches.length === 0 || exportingExcel) return;
+    setExportingExcel(true);
+    try {
+      const stamp = new Date().toISOString().slice(0, 10);
+      await exportCorporateWorkbook({
+        filename: `ManisCastle_Lotes_Producto_Terminado_${stamp}.xlsx`,
+        title: 'CONTROL DE LOTES FABRICADOS (PRODUCTO TERMINADO)',
+        subtitle: `Página ${currentPage} · ${filteredBatches.length} lotes visibles · Control FEFO y Cuarentena`,
+        sheets: [
+          {
+            name: 'Lotes Fabricados PT',
+            sectionTitle: 'INVENTARIO DE LOTES DE PRODUCTO TERMINADO Y CONTROL FEFO',
+            columns: [
+              { header: 'Código Lote', key: 'code', width: 24, align: 'left' },
+              { header: 'Código Ítem', key: 'item', width: 20, align: 'left' },
+              { header: 'Producto', key: 'itemName', width: 32, align: 'left' },
+              { header: 'Fabricación', key: 'mfgDate', width: 15, align: 'center' },
+              { header: 'Vencimiento', key: 'expDate', width: 15, align: 'center' },
+              { header: 'Cantidad', key: 'qty', width: 14, numFmt: '#,##0.##', align: 'right' },
+              { header: 'UOM', key: 'uom', width: 10, align: 'center' },
+              { header: 'Estado FEFO', key: 'fefo', width: 18, align: 'center' },
+              { header: 'Disponibilidad', key: 'avail', width: 18, align: 'center' },
+            ],
+            rows: filteredBatches.map((batch) => {
+              const fefo = getFefoInfo(batch.expiry_date);
+              return {
+                code: batch.batch_id || batch.name,
+                item: batch.item || '',
+                itemName: batch.item_name || batch.item || '',
+                mfgDate: batch.manufacturing_date || '',
+                expDate: batch.expiry_date || '',
+                qty: Number(batch.batch_qty ?? 0),
+                uom: batch.stock_uom || 'Und',
+                fefo: fefo.label,
+                avail: batch.disabled ? 'En Cuarentena' : 'Disponible',
+              };
+            }),
+            sumColumns: ['qty'],
+            totalLabelColumn: 'code',
+          },
+        ],
+      });
+    } finally {
+      setExportingExcel(false);
+    }
+  };
+
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
   return (
@@ -365,6 +417,16 @@ export default function LotesPTListadoPage() {
               loadBatches(currentPage);
             }}
           />
+          <Button
+            onClick={handleExportExcel}
+            variant='outline'
+            size='sm'
+            disabled={loading || exportingExcel || filteredBatches.length === 0}
+            className='h-9 gap-1.5 whitespace-nowrap border-emerald-700/30 bg-white px-3 text-xs font-medium text-emerald-800 hover:bg-emerald-50/70'
+          >
+            <IconFileSpreadsheet className='h-4 w-4' />
+            {exportingExcel ? 'Generando...' : 'Exportar Excel'}
+          </Button>
           <Button
             onClick={() => loadBatches(currentPage)}
             variant='outline'

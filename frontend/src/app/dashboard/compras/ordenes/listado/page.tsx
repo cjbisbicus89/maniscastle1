@@ -13,7 +13,7 @@ import {
   IconCheck,
   IconChevronLeft,
   IconChevronRight,
-  IconDownload,
+  IconFileSpreadsheet,
   IconEdit,
   IconEye,
   IconPlus,
@@ -49,7 +49,7 @@ import PageContainer from '@/components/layout/page-container';
 import { formatNumber } from '@/lib/utils';
 import { useStatusTranslation } from '@/lib/utils/translation-utils';
 import { useDynamicMenu } from '@/hooks/use-dynamic-menu';
-import { downloadCsv } from '@/lib/export-csv';
+import { exportCorporateWorkbook } from '@/lib/export-excel';
 
 const CANCEL_PRESET_REASONS = [
   'Error en cantidades o precios',
@@ -210,28 +210,49 @@ export default function ListadoOrdenesPage() {
 
   const filteredOrders = orders;
 
-  const handleExportCsv = () => {
-    if (orders.length === 0) return;
-    const headers = [
-      'Código OC',
-      'Proveedor',
-      'Fecha Orden',
-      'Fecha Entrega',
-      'Total',
-      'Moneda',
-      'Estado',
-    ];
-    const rows = orders.map((order) => [
-      order.name,
-      order.supplier_name || order.supplier || '',
-      order.transaction_date || '',
-      order.schedule_date || '',
-      order.grand_total ?? 0,
-      order.currency || 'COP',
-      translateStatus(order.status || (order.docstatus === 0 ? 'Draft' : order.docstatus === 2 ? 'Cancelled' : '')),
-    ]);
-    const stamp = new Date().toISOString().slice(0, 10);
-    downloadCsv(`ordenes-de-compra-${stamp}.csv`, headers, rows);
+  const [exportingExcel, setExportingExcel] = useState(false);
+
+  const handleExportExcel = async () => {
+    if (orders.length === 0 || exportingExcel) return;
+    setExportingExcel(true);
+    try {
+      const stamp = new Date().toISOString().slice(0, 10);
+      await exportCorporateWorkbook({
+        filename: `ManisCastle_Ordenes_Compra_${stamp}.xlsx`,
+        title: 'LISTADO DE ÓRDENES DE COMPRA',
+        subtitle: `Página ${currentPage} · ${orders.length} órdenes visibles de ${total} totales`,
+        sheets: [
+          {
+            name: 'Órdenes de Compra',
+            sectionTitle: 'REGISTRO DE ÓRDENES DE COMPRA A PROVEEDORES',
+            columns: [
+              { header: 'Código OC', key: 'code', width: 22, align: 'left' },
+              { header: 'Proveedor', key: 'supplier', width: 32, align: 'left' },
+              { header: 'Fecha Orden', key: 'orderDate', width: 16, align: 'center' },
+              { header: 'Fecha Entrega', key: 'deliveryDate', width: 16, align: 'center' },
+              { header: 'Total (COP)', key: 'total', width: 20, numFmt: '"$"#,##0', align: 'right' },
+              { header: 'Moneda', key: 'currency', width: 12, align: 'center' },
+              { header: 'Estado', key: 'status', width: 22, align: 'center' },
+            ],
+            rows: orders.map((order) => ({
+              code: order.name,
+              supplier: order.supplier_name || order.supplier || '',
+              orderDate: order.transaction_date || '',
+              deliveryDate: order.schedule_date || '',
+              total: Number(order.grand_total ?? 0),
+              currency: order.currency || 'COP',
+              status: translateStatus(
+                order.status || (order.docstatus === 0 ? 'Draft' : order.docstatus === 2 ? 'Cancelled' : '')
+              ),
+            })),
+            sumColumns: ['total'],
+            totalLabelColumn: 'code',
+          },
+        ],
+      });
+    } finally {
+      setExportingExcel(false);
+    }
   };
 
   const handlePageChange = (newPage: number) => {
@@ -338,14 +359,14 @@ export default function ListadoOrdenesPage() {
 
           <div className='flex shrink-0 flex-wrap items-center gap-2'>
             <Button
-              onClick={handleExportCsv}
+              onClick={handleExportExcel}
               variant='outline'
               size='sm'
-              className='h-9 gap-1.5'
-              disabled={loading || orders.length === 0}
+              className='h-9 gap-1.5 border-emerald-700/30 text-emerald-800 hover:bg-emerald-50'
+              disabled={loading || exportingExcel || orders.length === 0}
             >
-              <IconDownload className='h-4 w-4' />
-              Exportar CSV
+              <IconFileSpreadsheet className='h-4 w-4' />
+              {exportingExcel ? 'Generando...' : 'Exportar Excel'}
             </Button>
             <Button
               onClick={() => loadOrders(currentPage)}

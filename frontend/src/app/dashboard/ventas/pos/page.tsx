@@ -16,6 +16,7 @@ import {
   IconChevronLeft,
   IconChevronRight,
   IconEye,
+  IconFileSpreadsheet,
   IconPlus,
   IconPrinter,
   IconRefresh,
@@ -48,6 +49,7 @@ import ventasManagementService from '@/features/ventas/services/ventas-managemen
 import { POSInvoice } from '@/features/ventas/types/ventas.types';
 import { useStatusTranslation } from '@/lib/utils/translation-utils';
 import { useDynamicMenu } from '@/hooks/use-dynamic-menu';
+import { exportCorporateWorkbook } from '@/lib/export-excel';
 
 const POS_CANCEL_PRESET_REASONS = [
   'Error en productos o cantidades cobradas',
@@ -319,6 +321,52 @@ export default function POSPage() {
         </div>
 
         <div className='flex flex-wrap items-center gap-2 print:hidden'>
+          <Button
+            type='button'
+            onClick={async () => {
+              const stamp = new Date().toISOString().slice(0, 10);
+              await exportCorporateWorkbook({
+                filename: `ventas-pos-${stamp}.xlsx`,
+                issuedBy: activeRole?.name || 'Punto de Venta (POS)',
+                sheets: [
+                  {
+                    sheetName: 'Ventas POS',
+                    title: 'Listado Oficial de Ventas al Contado (POS)',
+                    subtitle: 'Tickets POS registrados y recaudos',
+                    columns: [
+                      { header: 'ID Ticket POS', key: 'name', format: 'text', minWidth: 22 },
+                      { header: 'Cliente', key: 'customer', format: 'text', minWidth: 28 },
+                      { header: 'Fecha', key: 'date', format: 'date', minWidth: 14 },
+                      { header: 'Total COP', key: 'total', format: 'currency', minWidth: 18, sum: true },
+                      { header: 'Pagado COP', key: 'paid', format: 'currency', minWidth: 18, sum: true },
+                      { header: 'Pendiente COP', key: 'pending', format: 'currency', minWidth: 18, sum: true },
+                      { header: 'Estado', key: 'status', format: 'center', minWidth: 16 },
+                    ],
+                    rows: invoices.map((inv) => {
+                      const totalVal = Number(inv.grand_total || 0);
+                      const paidVal = Number(inv.paid_amount || 0);
+                      return {
+                        name: inv.name,
+                        customer: inv.customer_name || inv.customer || 'Cliente Contado',
+                        date: inv.posting_date || '—',
+                        total: totalVal,
+                        paid: paidVal,
+                        pending: Math.max(0, totalVal - paidVal),
+                        status: inv.docstatus === 2 ? 'Anulada' : translateStatus(inv.status || ''),
+                      };
+                    }),
+                    totalLabel: 'TOTAL VENTAS POS',
+                  },
+                ],
+              });
+            }}
+            variant='outline'
+            size='sm'
+            disabled={loading || invoices.length === 0}
+            className='h-9 gap-1.5 whitespace-nowrap border-emerald-700/30 bg-emerald-50/60 px-3 text-xs font-semibold text-emerald-800 hover:bg-emerald-100'
+          >
+            <IconFileSpreadsheet className='h-4 w-4' /> Exportar Excel
+          </Button>
           <Button
             type='button'
             onClick={openCashClosing}

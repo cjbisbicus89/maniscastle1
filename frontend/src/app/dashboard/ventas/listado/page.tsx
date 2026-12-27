@@ -15,6 +15,7 @@ import {
   IconChevronLeft,
   IconChevronRight,
   IconEye,
+  IconFileSpreadsheet,
   IconFileText,
   IconPlus,
   IconRefresh,
@@ -46,6 +47,7 @@ import ventasManagementService from '@/features/ventas/services/ventas-managemen
 import { SalesInvoice } from '@/features/ventas/types/ventas.types';
 import { useStatusTranslation } from '@/lib/utils/translation-utils';
 import { useDynamicMenu } from '@/hooks/use-dynamic-menu';
+import { exportCorporateWorkbook } from '@/lib/export-excel';
 
 const INVOICE_CANCEL_PRESET_REASONS = [
   'Error en precios, impuestos o cantidades facturadas',
@@ -268,6 +270,58 @@ export default function ListadoVentasPage() {
     }
   };
 
+  const [exportingExcel, setExportingExcel] = useState(false);
+
+  const handleExportExcel = async () => {
+    if (filteredInvoices.length === 0 || exportingExcel) return;
+    setExportingExcel(true);
+    try {
+      const stamp = new Date().toISOString().slice(0, 10);
+      await exportCorporateWorkbook({
+        filename: `ManisCastle_Facturas_Ventas_${stamp}.xlsx`,
+        title: 'LISTADO DE FACTURAS DE VENTAS',
+        subtitle: `Página ${currentPage} · ${filteredInvoices.length} facturas visibles de ${total} totales`,
+        sheets: [
+          {
+            name: 'Facturas de Ventas',
+            sectionTitle: 'REGISTRO DE FACTURACIÓN Y CARTERA DE CLIENTES',
+            columns: [
+              { header: 'Código Factura', key: 'code', width: 24, align: 'left' },
+              { header: 'Cliente', key: 'customer', width: 32, align: 'left' },
+              { header: 'Fecha Emisión', key: 'postingDate', width: 16, align: 'center' },
+              { header: 'Vencimiento', key: 'dueDate', width: 16, align: 'center' },
+              { header: 'Total (COP)', key: 'total', width: 18, numFmt: '"$"#,##0', align: 'right' },
+              { header: 'Recaudado (COP)', key: 'paid', width: 18, numFmt: '"$"#,##0', align: 'right' },
+              { header: 'Saldo Pendiente (COP)', key: 'pending', width: 20, numFmt: '"$"#,##0', align: 'right' },
+              { header: 'Estado', key: 'status', width: 18, align: 'center' },
+            ],
+            rows: filteredInvoices.map((inv) => {
+              const grandTotal = Number(inv.grand_total || 0);
+              const pending = Number(inv.outstanding_amount || 0);
+              const paid = Math.max(0, grandTotal - pending);
+              return {
+                code: inv.name,
+                customer: inv.customer_name || inv.customer || '',
+                postingDate: inv.posting_date || '',
+                dueDate: inv.due_date || '',
+                total: grandTotal,
+                paid,
+                pending,
+                status: translateStatus(
+                  inv.status || (inv.docstatus === 0 ? 'Draft' : inv.docstatus === 2 ? 'Cancelled' : '')
+                ),
+              };
+            }),
+            sumColumns: ['total', 'paid', 'pending'],
+            totalLabelColumn: 'code',
+          },
+        ],
+      });
+    } finally {
+      setExportingExcel(false);
+    }
+  };
+
   const totalPages = Math.ceil(total / pageSize);
 
   return (
@@ -284,6 +338,16 @@ export default function ListadoVentasPage() {
         </div>
 
         <div className='flex flex-wrap items-center gap-2'>
+          <Button
+            onClick={handleExportExcel}
+            variant='outline'
+            size='sm'
+            disabled={loading || exportingExcel || filteredInvoices.length === 0}
+            className='h-9 gap-1.5 whitespace-nowrap border-emerald-700/30 bg-white px-3 text-xs font-medium text-emerald-800 hover:bg-emerald-50/70'
+          >
+            <IconFileSpreadsheet className='h-4 w-4' />
+            {exportingExcel ? 'Generando...' : 'Exportar Excel'}
+          </Button>
           <Button
             onClick={() => loadInvoices(currentPage)}
             variant='outline'

@@ -16,6 +16,7 @@ import {
   IconDownload,
   IconEdit,
   IconEye,
+  IconFileSpreadsheet,
   IconKey,
   IconPackage,
   IconPlus,
@@ -51,7 +52,7 @@ import { Batch } from '@/features/compras/types/purchase.types';
 import { useDynamicMenu } from '@/hooks/use-dynamic-menu';
 import PageContainer from '@/components/layout/page-container';
 import { QrScannerDialogButton } from '@/features/inventario/components/QrProductLabel';
-import { downloadCsv } from '@/lib/export-csv';
+import { exportCorporateWorkbook } from '@/lib/export-excel';
 import { getBatchDestination } from '@/features/compras/utils/batch-destination';
 
 type FefoStatus = 'EXPIRED' | 'EXPIRING_SOON' | 'VALID' | 'NO_DATE';
@@ -442,22 +443,48 @@ export function LotesListadoView({
     }
   };
 
-  const handleExportCsv = () => {
-    downloadCsv(
-      destinoFilter === 'DIRECTO' ? 'lotes-directos-inventario' : 'lotes-para-proceso-mp',
-      ['ID Lote', 'Destino', 'Código Ítem', 'Producto', 'Cantidad', 'Fabricación', 'Vencimiento', 'Durabilidad', 'Estado'],
-      filteredBatches.map((b) => [
-        b.batch_id || b.name,
-        getBatchDestination(b) === 'DIRECTO' ? 'Directo a Inventario (Reventa)' : 'Para Proceso (Empaque y Sellos)',
-        b.item || '',
-        b.item_name || '',
-        b.batch_qty ?? 0,
-        b.manufacturing_date || '-',
-        b.expiry_date || 'Sin vencimiento',
-        getPerishabilityInfo(b, isEnglish).label,
-        b.disabled ? 'Cuarentena' : 'Activo',
-      ]),
-    );
+  const handleExportExcel = async () => {
+    const stamp = new Date().toISOString().slice(0, 10);
+    const isDirecto = destinoFilter === 'DIRECTO';
+    await exportCorporateWorkbook({
+      filename: `${isDirecto ? 'lotes-comerciales' : 'lotes-para-proceso-mp'}-${stamp}.xlsx`,
+      issuedBy: activeRole?.name || 'Compras / Inventario',
+      sheets: [
+        {
+          sheetName: isDirecto ? 'Lotes Comerciales' : 'Lotes Para Proceso',
+          title: isDirecto
+            ? 'Listado de Lotes Comerciales (Ingreso Directo)'
+            : 'Listado de Lotes para Proceso (Empaque y Sellos)',
+          subtitle: 'Control FEFO, durabilidad y cuarentena',
+          columns: [
+            { header: 'ID Lote', key: 'id', format: 'text', minWidth: 24 },
+            { header: 'Destino', key: 'destino', format: 'center', minWidth: 22 },
+            { header: 'Código', key: 'item', format: 'text', minWidth: 16 },
+            { header: 'Producto', key: 'item_name', format: 'text', minWidth: 28 },
+            { header: 'Cantidad', key: 'qty', format: 'number', minWidth: 14, sum: true },
+            { header: 'Fabricación', key: 'mfg', format: 'date', minWidth: 14 },
+            { header: 'Vencimiento', key: 'exp', format: 'date', minWidth: 14 },
+            { header: 'Durabilidad', key: 'durability', format: 'center', minWidth: 16 },
+            { header: 'Estado', key: 'status', format: 'center', minWidth: 14 },
+          ],
+          rows: filteredBatches.map((b) => ({
+            id: b.batch_id || b.name,
+            destino:
+              getBatchDestination(b) === 'DIRECTO'
+                ? 'Lote Comercial (Directo)'
+                : 'Para Proceso / Empaque',
+            item: b.item || '',
+            item_name: b.item_name || b.item || '',
+            qty: Number(b.batch_qty ?? 0),
+            mfg: b.manufacturing_date || '—',
+            exp: b.expiry_date || 'Sin vencimiento',
+            durability: getPerishabilityInfo(b, isEnglish).label,
+            status: b.disabled ? 'Cuarentena' : 'Activo',
+          })),
+          totalLabel: 'TOTAL UNIDADES EN LOTES',
+        },
+      ],
+    });
   };
 
   return (
@@ -494,9 +521,14 @@ export function LotesListadoView({
 
           <div className='flex shrink-0 flex-wrap items-center gap-2'>
             <QrScannerDialogButton onStockUpdated={() => loadBatches()} />
-            <Button onClick={handleExportCsv} variant='outline' size='sm' className='h-9 gap-1.5'>
-              <IconDownload className='h-4 w-4' />
-              {isEnglish ? 'Export CSV' : 'Exportar CSV'}
+            <Button
+              onClick={handleExportExcel}
+              variant='outline'
+              size='sm'
+              className='h-9 gap-1.5 border-emerald-700/30 bg-emerald-50/60 font-semibold text-emerald-800 hover:bg-emerald-100'
+            >
+              <IconFileSpreadsheet className='h-4 w-4' />
+              {isEnglish ? 'Export Excel' : 'Exportar Excel'}
             </Button>
             <Button
               onClick={() => loadBatches()}
