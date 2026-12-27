@@ -1,6 +1,6 @@
 import PageContainer from '@/components/layout/page-container';
 import React from 'react';
-import { KPICards } from '@/features/overview/components/kpi-cards';
+import { ExecutivePeriodDashboard } from '@/features/overview/components/executive-period-dashboard';
 
 export default function OverViewLayout({
   sales,
@@ -15,9 +15,9 @@ export default function OverViewLayout({
 }) {
   return (
     <PageContainer pageTitle="Mani's Castle · Panel Ejecutivo">
-      <div className='flex min-w-0 flex-1 flex-col space-y-4'>
-        <KPICards />
-        <div className='grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-7'>
+      <div className='flex min-w-0 flex-1 flex-col space-y-5'>
+        <ExecutivePeriodDashboard />
+        <div className='grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-7 print:hidden'>
           <div className='col-span-1 min-w-0 md:col-span-2 lg:col-span-4'>{bar_stats}</div>
           <div className='col-span-1 min-w-0 md:col-span-2 lg:col-span-3'>
             {/* sales parallel routes */}

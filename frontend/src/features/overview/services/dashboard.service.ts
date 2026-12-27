@@ -385,10 +385,18 @@ class DashboardService {
   }
 
   private mapStockEntries(entries: any[]): Transaction[] {
+    const typeLabel = (t?: string) => {
+      const s = String(t || '').toLowerCase();
+      if (s.includes('receipt')) return 'Ingreso de Inventario';
+      if (s.includes('issue')) return 'Salida / Baja de Stock';
+      if (s.includes('transfer')) return 'Traslado de Inventario';
+      if (s.includes('manufacture')) return 'Registro de Producción';
+      return t || 'Movimiento de Stock';
+    };
     return entries.map(entry => ({
       id: entry.name,
       module: 'Inventario',
-      doctype: entry.stock_entry_type,
+      doctype: typeLabel(entry.stock_entry_type),
       date: entry.posting_date,
       amount: entry.total_amount || 0,
       status: 'Completed',
@@ -401,7 +409,7 @@ class DashboardService {
     return invoices.map(invoice => ({
       id: invoice.name,
       module: 'Ventas',
-      doctype: 'POS Invoice',
+      doctype: 'Venta POS',
       date: invoice.posting_date,
       amount: invoice.grand_total || 0,
       status: invoice.status,

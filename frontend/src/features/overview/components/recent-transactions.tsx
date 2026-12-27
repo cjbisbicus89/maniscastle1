@@ -39,11 +39,15 @@ export function RecentTransactions({ transactions }: RecentTransactionsProps) {
                 </AvatarFallback>
               </Avatar>
               <div className='ml-4 space-y-1'>
-                <p className='text-sm leading-none font-medium'>{tx.doctype}</p>
-                <p className='text-muted-foreground text-sm'>{tx.id}</p>
+                <p className='text-sm leading-none font-medium'>
+                  {tx.doctype === 'Orden de Trabajo' ? 'Orden de Producción' : tx.doctype}
+                </p>
+                <p className='text-muted-foreground font-mono text-xs'>{tx.id}</p>
               </div>
-              <div className='ml-auto font-medium'>
-                {formatNumber(tx.amount, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}
+              <div className='ml-auto font-mono text-sm font-semibold tabular-nums'>
+                {tx.module === 'Producción'
+                  ? `${formatNumber(tx.amount, { minimumFractionDigits: 0, maximumFractionDigits: 2 })} u.`
+                  : `$${formatNumber(tx.amount, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`}
               </div>
             </div>
           ))}
