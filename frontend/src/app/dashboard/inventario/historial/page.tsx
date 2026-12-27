@@ -152,6 +152,7 @@ export default function HistorialMovimientosPage() {
           scopeLabel: vals.pointOfSale !== 'ALL' ? vals.pointOfSale : vals.product || undefined,
         }),
         issuedBy: 'Auditoría de Inventario',
+        signatureSlots: vals.signatureSlots,
         sheets,
       });
       toast.success(`Excel corporativo generado con ${rows.length} movimientos.`);

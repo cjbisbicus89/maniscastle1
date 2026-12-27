@@ -1050,6 +1050,7 @@ export default function POSPage() {
               dateTo: vals.dateTo,
             }),
             issuedBy: activeRole?.name || 'Punto de Venta (POS)',
+        signatureSlots: vals.signatureSlots,
             sheets,
           });
         }}

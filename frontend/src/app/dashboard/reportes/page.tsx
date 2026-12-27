@@ -820,6 +820,7 @@ export default function CentroReportesPage() {
           scopeLabel: scope !== 'ALL' ? scope : vals.product || undefined,
         }),
         issuedBy: activeRole?.name || 'Administración',
+        signatureSlots: vals.signatureSlots,
         sheets,
       });
       toast.success(`Excel corporativo (${sheets.length} hojas) descargado correctamente.`);

@@ -1,5 +1,6 @@
 import ExcelJS from 'exceljs';
 import { fetchClient } from '@/lib/api/fetch-client';
+import type { SignatureSlotData } from '@/components/print/signature-types';
 
 export type ExcelColumnFormat = 'text' | 'currency' | 'number' | 'date' | 'center';
 
@@ -56,6 +57,7 @@ export interface CorporateWorkbookOptions {
   filename: string;
   companyName?: string;
   issuedBy?: string;
+  signatureSlots?: [SignatureSlotData, SignatureSlotData, SignatureSlotData];
   sheets: ExcelSheetSpec[];
 }
 
@@ -96,6 +98,60 @@ async function fetchLogoBase64(): Promise<string | null> {
       binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
     }
     return btoa(binary);
+  } catch {
+    return null;
+  }
+}
+
+async function buildSoftWatermarkBase64(
+  logoBase64: string | null,
+  companyName: string,
+): Promise<string | null> {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return null;
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = 920;
+    canvas.height = 640;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.save();
+    ctx.translate(canvas.width / 2, canvas.height / 2);
+    ctx.rotate((-14 * Math.PI) / 180);
+    ctx.globalAlpha = 0.065;
+
+    if (logoBase64) {
+      await new Promise<void>((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          try {
+            ctx.filter = 'grayscale(100%)';
+            const targetW = 300;
+            const ratio = img.height / (img.width || 1);
+            const targetH = Math.round(targetW * ratio);
+            ctx.drawImage(img, -targetW / 2, -targetH / 2 - 22, targetW, targetH);
+          } catch {
+            // ignore filter issues
+          }
+          resolve();
+        };
+        img.onerror = () => resolve();
+        img.src = `data:image/png;base64,${logoBase64}`;
+      });
+    }
+
+    ctx.filter = 'none';
+    ctx.fillStyle = '#0F172A';
+    ctx.font = 'bold 28px Calibri, Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(companyName.toUpperCase(), 0, 92);
+    ctx.restore();
+
+    const dataUrl = canvas.toDataURL('image/png');
+    const commaIdx = dataUrl.indexOf(',');
+    return commaIdx >= 0 ? dataUrl.slice(commaIdx + 1) : null;
   } catch {
     return null;
   }
@@ -164,6 +220,14 @@ export async function exportCorporateWorkbook(
       })
     : null;
 
+  const watermarkBase64 = await buildSoftWatermarkBase64(logoBase64, company.name);
+  const watermarkImageId = watermarkBase64
+    ? workbook.addImage({
+        base64: watermarkBase64,
+        extension: 'png',
+      })
+    : null;
+
   const issuedBy = options.issuedBy || 'Administración';
   const issuedStamp = new Date().toLocaleString('es-CO');
 
@@ -187,6 +251,10 @@ export async function exportCorporateWorkbook(
         },
       },
     });
+
+    if (watermarkImageId !== null) {
+      ws.addBackgroundImage(watermarkImageId);
+    }
 
     const colCount = Math.max(3, sheetSpec.columns.length);
     const lastColLetter = colIndexToLetter(colCount);
@@ -443,22 +511,92 @@ export async function exportCorporateWorkbook(
       }
     }
 
-    // Pie de documento / firmas corporativas
-    const signRowIdx = lastContentRow + 3;
-    const signRow = ws.getRow(signRowIdx);
-    signRow.height = 22;
-    const signLabels = [
+    // Pie de documento / 3 firmas corporativas (Firma Digital y Firma Manual)
+    const signSpaceRowIdx = lastContentRow + 2;
+    const signLineRowIdx = signSpaceRowIdx + 1;
+    const signMetaRowIdx = signLineRowIdx + 1;
+    const signVerifyRowIdx = signMetaRowIdx + 1;
+
+    ws.getRow(signSpaceRowIdx).height = 46;
+    ws.getRow(signLineRowIdx).height = 20;
+    ws.getRow(signMetaRowIdx).height = 16;
+    ws.getRow(signVerifyRowIdx).height = 14;
+
+    const fallbackSignLabels: [string, string, string] = [
       `Elaborado por: ${issuedBy}`,
       'Revisado por: Contabilidad / Operaciones',
       `Vo. Bo. Gerencia · ${company.name}`,
     ];
-    signLabels.forEach((lbl, idx) => {
-      const targetCol = Math.min(idx + 1, sheetSpec.columns.length);
-      const cell = signRow.getCell(targetCol);
-      cell.value = lbl;
-      cell.font = { name: 'Calibri', size: 9, italic: true, color: { argb: 'FF475569' } };
-      cell.border = { top: { style: 'thin', color: { argb: 'FF94A3B8' } } };
-      cell.alignment = { vertical: 'middle', horizontal: 'center' };
+    const totalCols = Math.max(3, sheetSpec.columns.length);
+    const sigCols = [
+      1,
+      Math.max(2, Math.ceil(totalCols / 2)),
+      totalCols,
+    ];
+
+    [0, 1, 2].forEach((idx) => {
+      const targetCol = sigCols[idx];
+      const slot = options.signatureSlots?.[idx];
+      const label = slot?.label || fallbackSignLabels[idx];
+      const isElectronic =
+        slot?.mode === 'electronic' &&
+        Boolean(slot.signerName?.trim() || slot.drawnDataUrl);
+
+      // Espacio superior de firma (imagen dibujada, texto cursivo o blanco para firma manual)
+      const spaceCell = ws.getRow(signSpaceRowIdx).getCell(targetCol);
+      if (isElectronic && slot?.style === 'draw' && slot.drawnDataUrl) {
+        const commaIdx = slot.drawnDataUrl.indexOf(',');
+        const sigBase64 = commaIdx >= 0 ? slot.drawnDataUrl.slice(commaIdx + 1) : '';
+        if (sigBase64) {
+          const sigImgId = workbook.addImage({
+            base64: sigBase64,
+            extension: 'png',
+          });
+          ws.addImage(sigImgId, {
+            tl: { col: targetCol - 0.92, row: signSpaceRowIdx - 0.92 },
+            ext: { width: 128, height: 42 },
+          });
+        }
+      } else if (isElectronic && slot?.signerName?.trim()) {
+        spaceCell.value = slot.signerName.trim();
+        spaceCell.font = {
+          name: 'Georgia',
+          size: 13,
+          italic: true,
+          color: { argb: 'FF0F172A' },
+        };
+        spaceCell.alignment = { vertical: 'bottom', horizontal: 'center' };
+      }
+
+      // Línea de firma + cargo/etiqueta
+      const lineCell = ws.getRow(signLineRowIdx).getCell(targetCol);
+      lineCell.value = label;
+      lineCell.font = { name: 'Calibri', size: 9.5, bold: true, color: { argb: 'FF0F172A' } };
+      lineCell.border = { top: { style: 'thin', color: { argb: 'FF475569' } } };
+      lineCell.alignment = { vertical: 'middle', horizontal: 'center' };
+
+      // Detalle de firmante o etiqueta de Firma manual
+      const metaCell = ws.getRow(signMetaRowIdx).getCell(targetCol);
+      if (isElectronic) {
+        const who = [slot?.signerName?.trim(), slot?.signerRole?.trim()].filter(Boolean).join(' · ');
+        metaCell.value = who || 'Firma electrónica registrada';
+        metaCell.font = { name: 'Calibri', size: 8.5, color: { argb: 'FF334155' } };
+        metaCell.alignment = { vertical: 'middle', horizontal: 'center' };
+
+        const verifyCell = ws.getRow(signVerifyRowIdx).getCell(targetCol);
+        const verifyParts = [
+          'Firmado electrónicamente',
+          slot?.signedAt || '',
+          slot?.verificationCode || '',
+        ].filter(Boolean);
+        verifyCell.value = verifyParts.join(' · ');
+        verifyCell.font = { name: 'Calibri', size: 7.5, italic: true, color: { argb: 'FF065F46' } };
+        verifyCell.alignment = { vertical: 'middle', horizontal: 'center' };
+      } else {
+        metaCell.value = 'Firma manual';
+        metaCell.font = { name: 'Calibri', size: 8.5, italic: true, color: { argb: 'FF64748B' } };
+        metaCell.alignment = { vertical: 'middle', horizontal: 'center' };
+      }
     });
 
     // Anchos de columna generosos con buen margen

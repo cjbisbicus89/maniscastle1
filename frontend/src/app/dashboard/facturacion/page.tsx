@@ -417,6 +417,7 @@ export default function FacturacionCentroPage() {
           scopeLabel: vals.pointOfSale !== 'ALL' ? vals.pointOfSale : undefined,
         }),
         issuedBy: 'Centro de Facturación y Cartera',
+        signatureSlots: vals.signatureSlots,
         sheets,
       });
       toast.success(`Excel corporativo generado con ${allDocs.length} documentos.`);

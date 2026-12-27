@@ -307,6 +307,7 @@ export default function ListadoOrdenesPage() {
         dateTo: vals.dateTo,
       }),
       issuedBy: activeRole?.name || 'Compras',
+        signatureSlots: vals.signatureSlots,
       sheets,
     });
   };

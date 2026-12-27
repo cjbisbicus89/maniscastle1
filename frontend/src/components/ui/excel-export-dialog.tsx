@@ -19,7 +19,24 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { IconCalendar, IconFileSpreadsheet, IconFilter, IconInfoCircle } from '@tabler/icons-react';
+import {
+  IconCalendar,
+  IconFileSpreadsheet,
+  IconFilter,
+  IconInfoCircle,
+  IconPencil,
+  IconSignature,
+} from '@tabler/icons-react';
+import SignaturePadCanvas from '@/components/print/SignaturePadCanvas';
+import {
+  createDefaultSignatureSlots,
+  formatSignatureTimestamp,
+  generateVerificationCode,
+  loadSavedSignatureProfile,
+  saveSignatureProfile,
+  type SignatureMode,
+  type SignatureSlotData,
+} from '@/components/print/signature-types';
 
 export type ExportPeriodPreset = 'TODAY' | 'WEEK' | 'FORTNIGHT' | 'MONTH' | 'ALL' | 'CUSTOM';
 
@@ -32,6 +49,7 @@ export interface ExcelExportFilterValues {
   party: string;
   status: string;
   includeSummary: boolean;
+  signatureSlots: [SignatureSlotData, SignatureSlotData, SignatureSlotData];
 }
 
 export interface ExcelExportDialogProps {
@@ -152,6 +170,11 @@ export function ExcelExportDialog({
   const [status, setStatus] = useState('ALL');
   const [includeSummary, setIncludeSummary] = useState(true);
   const [exporting, setExporting] = useState(false);
+  const [sigMode, setSigMode] = useState<SignatureMode>('manual');
+  const [activeSigIdx, setActiveSigIdx] = useState<0 | 1 | 2>(0);
+  const [sigSlots, setSigSlots] = useState<[SignatureSlotData, SignatureSlotData, SignatureSlotData]>(
+    () => createDefaultSignatureSlots(['Elaborado por', 'Revisado por', 'Vo. Bo. Gerencia']),
+  );
 
   useEffect(() => {
     if (!open) return;
@@ -168,7 +191,45 @@ export function ExcelExportDialog({
     setParty(initialValues?.party || '');
     setStatus(initialValues?.status || 'ALL');
     setIncludeSummary(initialValues?.includeSummary ?? true);
+    setSigMode('manual');
+    setActiveSigIdx(0);
+    setSigSlots(createDefaultSignatureSlots(['Elaborado por', 'Revisado por', 'Vo. Bo. Gerencia']));
   }, [open, initialValues]);
+
+  const handleToggleSigMode = (mode: SignatureMode) => {
+    setSigMode(mode);
+    if (mode === 'manual') {
+      setSigSlots((prev) =>
+        prev.map((s) => ({ ...s, mode: 'manual' })) as [
+          SignatureSlotData,
+          SignatureSlotData,
+          SignatureSlotData,
+        ],
+      );
+    } else {
+      const saved = loadSavedSignatureProfile();
+      setSigSlots((prev) => {
+        const next = [...prev] as [SignatureSlotData, SignatureSlotData, SignatureSlotData];
+        next[0] = {
+          ...next[0],
+          mode: 'electronic',
+          signerName: next[0].signerName || saved?.signerName || '',
+          signerRole: next[0].signerRole || saved?.signerRole || '',
+          style: saved?.style || 'draw',
+          drawnDataUrl: next[0].drawnDataUrl || saved?.drawnDataUrl,
+        };
+        return next;
+      });
+    }
+  };
+
+  const updateSigSlot = (idx: 0 | 1 | 2, patch: Partial<SignatureSlotData>) => {
+    setSigSlots((prev) => {
+      const next = [...prev] as [SignatureSlotData, SignatureSlotData, SignatureSlotData];
+      next[idx] = { ...next[idx], ...patch };
+      return next;
+    });
+  };
 
   const handleSelectPreset = (next: ExportPeriodPreset) => {
     setPreset(next);
@@ -181,6 +242,26 @@ export function ExcelExportDialog({
     if (exporting) return;
     setExporting(true);
     try {
+      const nowStamp = formatSignatureTimestamp();
+      const finalizedSlots = sigSlots.map((slot, idx) => {
+        if (slot.mode === 'electronic' && (slot.signerName.trim() || slot.drawnDataUrl)) {
+          saveSignatureProfile({
+            signerName: slot.signerName.trim(),
+            signerRole: slot.signerRole.trim(),
+            style: slot.style,
+            drawnDataUrl: slot.drawnDataUrl,
+          });
+          return {
+            ...slot,
+            signedAt: slot.signedAt || nowStamp,
+            verificationCode:
+              slot.verificationCode ||
+              generateVerificationCode(title, idx, slot.signerName || 'FIRMANTE', nowStamp),
+          };
+        }
+        return slot;
+      }) as [SignatureSlotData, SignatureSlotData, SignatureSlotData];
+
       await onExport({
         preset,
         dateFrom,
@@ -190,6 +271,7 @@ export function ExcelExportDialog({
         party: party.trim(),
         status,
         includeSummary,
+        signatureSlots: finalizedSlots,
       });
       onOpenChange(false);
     } finally {
@@ -199,7 +281,7 @@ export function ExcelExportDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className='max-w-lg bg-white'>
+      <DialogContent className='max-h-[90vh] max-w-lg overflow-y-auto bg-white'>
         <DialogHeader>
           <DialogTitle className='flex items-center gap-2 text-emerald-900'>
             <span className='flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200'>
@@ -355,6 +437,116 @@ export function ExcelExportDialog({
               </span>
             </label>
           )}
+
+          {/* Firmas del Excel (Firma Manual / Firma Digital) */}
+          <div className='space-y-2.5 rounded-lg border border-emerald-950/15 bg-white p-3'>
+            <div className='flex flex-wrap items-center justify-between gap-2'>
+              <Label className='flex items-center gap-1.5 text-xs font-semibold text-slate-800'>
+                <IconSignature className='h-4 w-4 text-emerald-700' />
+                Firmas en el Excel (Digital / Manual)
+              </Label>
+              <div className='flex items-center gap-1.5'>
+                <Button
+                  type='button'
+                  size='sm'
+                  variant={sigMode === 'manual' ? 'default' : 'outline'}
+                  onClick={() => handleToggleSigMode('manual')}
+                  className={
+                    sigMode === 'manual'
+                      ? 'h-7 bg-emerald-700 px-2.5 text-[11px] text-white hover:bg-emerald-800'
+                      : 'h-7 px-2.5 text-[11px]'
+                  }
+                >
+                  <IconPencil className='mr-1 h-3 w-3' />
+                  Firma Manual
+                </Button>
+                <Button
+                  type='button'
+                  size='sm'
+                  variant={sigMode === 'electronic' ? 'default' : 'outline'}
+                  onClick={() => handleToggleSigMode('electronic')}
+                  className={
+                    sigMode === 'electronic'
+                      ? 'h-7 bg-emerald-700 px-2.5 text-[11px] text-white hover:bg-emerald-800'
+                      : 'h-7 px-2.5 text-[11px]'
+                  }
+                >
+                  <IconSignature className='mr-1 h-3 w-3' />
+                  Firma Digital
+                </Button>
+              </div>
+            </div>
+
+            {sigMode === 'electronic' && (
+              <div className='space-y-2.5 border-t border-slate-100 pt-2.5'>
+                <div className='flex flex-wrap gap-1.5'>
+                  {([0, 1, 2] as const).map((idx) => (
+                    <Button
+                      key={idx}
+                      type='button'
+                      size='sm'
+                      variant={activeSigIdx === idx ? 'secondary' : 'outline'}
+                      onClick={() => {
+                        setActiveSigIdx(idx);
+                        if (sigSlots[idx].mode !== 'electronic') {
+                          updateSigSlot(idx, { mode: 'electronic' });
+                        }
+                      }}
+                      className='h-7 px-2.5 text-[11px]'
+                    >
+                      {sigSlots[idx].label}
+                    </Button>
+                  ))}
+                </div>
+                <div className='grid grid-cols-1 gap-2 sm:grid-cols-2'>
+                  <Input
+                    value={sigSlots[activeSigIdx].signerName}
+                    onChange={(e) =>
+                      updateSigSlot(activeSigIdx, { mode: 'electronic', signerName: e.target.value })
+                    }
+                    placeholder='Nombre del firmante'
+                    className='h-8 bg-white text-xs'
+                  />
+                  <Input
+                    value={sigSlots[activeSigIdx].signerRole}
+                    onChange={(e) =>
+                      updateSigSlot(activeSigIdx, { mode: 'electronic', signerRole: e.target.value })
+                    }
+                    placeholder='Cargo (ej. Jefe de Operaciones)'
+                    className='h-8 bg-white text-xs'
+                  />
+                </div>
+                <div className='flex items-center gap-2'>
+                  <Button
+                    type='button'
+                    size='sm'
+                    variant={sigSlots[activeSigIdx].style === 'draw' ? 'secondary' : 'outline'}
+                    onClick={() => updateSigSlot(activeSigIdx, { style: 'draw' })}
+                    className='h-7 px-2.5 text-[11px]'
+                  >
+                    Dibujar firma
+                  </Button>
+                  <Button
+                    type='button'
+                    size='sm'
+                    variant={sigSlots[activeSigIdx].style === 'typed' ? 'secondary' : 'outline'}
+                    onClick={() => updateSigSlot(activeSigIdx, { style: 'typed' })}
+                    className='h-7 px-2.5 text-[11px]'
+                  >
+                    Firma tipográfica
+                  </Button>
+                </div>
+                {sigSlots[activeSigIdx].style === 'draw' && (
+                  <SignaturePadCanvas
+                    value={sigSlots[activeSigIdx].drawnDataUrl}
+                    onChange={(url) =>
+                      updateSigSlot(activeSigIdx, { mode: 'electronic', drawnDataUrl: url })
+                    }
+                  />
+                )}
+              </div>
+            )}
+          </div>
 
           <div className='flex items-start gap-2 rounded-lg bg-slate-50 px-3 py-2 text-[11px] text-slate-600'>
             <IconInfoCircle className='mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-700' />

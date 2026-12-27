@@ -350,6 +350,7 @@ export default function MovimientosListadoPage() {
         scopeLabel: vals.party || undefined,
       }),
       issuedBy: activeRole?.name || 'Despachos / Inventario',
+        signatureSlots: vals.signatureSlots,
       sheets,
     });
   };

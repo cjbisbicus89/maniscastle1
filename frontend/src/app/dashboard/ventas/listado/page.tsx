@@ -383,6 +383,7 @@ export default function ListadoVentasPage() {
         dateTo: vals.dateTo,
       }),
       issuedBy: activeRole?.name || 'Comercial / Ventas',
+        signatureSlots: vals.signatureSlots,
       sheets,
     });
   };
