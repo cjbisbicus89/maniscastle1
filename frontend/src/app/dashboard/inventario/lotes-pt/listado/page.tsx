@@ -408,7 +408,7 @@ export default function LotesPTListadoPage() {
 
   return (
     <>
-    <div className='space-y-5 p-6 print:hidden'>
+    <div className='space-y-5 p-3 sm:p-4 lg:p-6 print:hidden'>
       {/* Cabecera ejecutiva blanca */}
       <div className='flex flex-col justify-between gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3.5 shadow-xs dark:bg-card lg:flex-row lg:items-center'>
         <div className='flex min-w-0 items-center gap-2.5'>
@@ -420,7 +420,7 @@ export default function LotesPTListadoPage() {
           </h1>
         </div>
 
-        <div className='flex flex-wrap items-center gap-2'>
+        <div className='flex w-full flex-wrap items-center gap-2 lg:w-auto'>
           <QrScannerDialogButton
             onStockUpdated={() => {
               qc.invalidateQueries({ queryKey: ['inventory', 'current-stock'] });

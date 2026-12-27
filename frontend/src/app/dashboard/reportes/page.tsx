@@ -872,7 +872,7 @@ export default function CentroReportesPage() {
       scrollable={true}
       pageTitle='Centro de Reportes y Analítica'
       pageHeaderAction={
-        <div className='flex flex-wrap items-center gap-2 print:hidden'>
+        <div className='flex w-full flex-wrap items-center gap-2 lg:w-auto print:hidden'>
           <Button
             type='button'
             size='sm'

@@ -72,7 +72,7 @@ export default function TarjetasPage() {
   const totalPages = Math.ceil(total / pageSize);
 
   return (
-    <div className="p-6">
+    <div className="p-3 sm:p-4 lg:p-6">
       <div className="flex justify-between items-center mb-6">
         <div>
           <h1 className="text-2xl font-bold">Tarjetas de Trabajo</h1>

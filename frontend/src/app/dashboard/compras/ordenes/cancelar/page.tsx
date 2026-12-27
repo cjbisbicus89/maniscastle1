@@ -51,15 +51,15 @@ export default function CancelarOrdenPage() {
     }
   };
 
-  if (loading) return <div className="p-6">Cargando...</div>;
+  if (loading) return <div className="p-3 sm:p-4 lg:p-6">Cargando...</div>;
 
-  if (error) return <div className="p-6"><Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert></div>;
+  if (error) return <div className="p-3 sm:p-4 lg:p-6"><Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert></div>;
 
-  if (!order) return <div className="p-6">Orden no encontrada</div>;
+  if (!order) return <div className="p-3 sm:p-4 lg:p-6">Orden no encontrada</div>;
 
   if (order.docstatus !== 1) {
     return (
-      <div className="p-6 max-w-4xl mx-auto">
+      <div className="p-3 sm:p-4 lg:p-6 max-w-4xl mx-auto">
         <div className="mb-6">
           <Link href={`/dashboard/compras/ordenes/detalle/${params.id}`}>
             <Button variant="ghost" size="sm">
@@ -68,7 +68,7 @@ export default function CancelarOrdenPage() {
           </Link>
         </div>
         <Card className="rounded-xl border border-emerald-950/10 bg-white shadow-xs">
-          <CardContent className="p-6">
+          <CardContent className="p-3 sm:p-4 lg:p-6">
             <Alert variant="destructive"><AlertDescription>Solo se pueden cancelar órdenes en estado Submitted (docstatus = 1)</AlertDescription></Alert>
           </CardContent>
         </Card>
@@ -77,7 +77,7 @@ export default function CancelarOrdenPage() {
   }
 
   return (
-    <div className="p-6 max-w-4xl mx-auto">
+    <div className="p-3 sm:p-4 lg:p-6 max-w-4xl mx-auto">
       <div className="mb-6">
         <Link href={`/dashboard/compras/ordenes/detalle/${params.id}`}>
           <Button variant="ghost" size="sm">

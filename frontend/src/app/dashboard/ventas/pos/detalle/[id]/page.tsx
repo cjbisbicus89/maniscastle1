@@ -52,12 +52,12 @@ export default function POSDetallePage({ params }: { params: Promise<{ id: strin
   }, [resolvedParams.id]);
 
   if (loading) {
-    return <div className="p-6">{t('common:loading')}</div>;
+    return <div className="p-3 sm:p-4 lg:p-6">{t('common:loading')}</div>;
   }
 
   if (error || !invoice) {
     return (
-      <div className="p-6">
+      <div className="p-3 sm:p-4 lg:p-6">
         <Alert variant="destructive" className="mb-4">
           <AlertDescription>{error || 'No se encontró la factura'}</AlertDescription>
         </Alert>
@@ -73,7 +73,7 @@ export default function POSDetallePage({ params }: { params: Promise<{ id: strin
   const totalQty = (invoice.items || []).reduce((acc, it) => acc + (Number(it.qty) || 0), 0);
 
   return (
-    <div className="p-6 print:p-0">
+    <div className="p-3 sm:p-4 lg:p-6 print:p-0">
       <CorporatePrintDocument
         companyName="MANI'S CASTLE"
         subtitle="ERP Frutos Secos · Punto de Venta (POS)"

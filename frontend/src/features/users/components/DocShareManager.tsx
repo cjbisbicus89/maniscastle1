@@ -1220,7 +1220,7 @@ const DocShareManager: React.FC<DocShareManagerProps> = ({
               
               <div>
                 <h4 className="font-medium mb-2">Permissions</h4>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                   {Object.entries(selectedShare.permissions).map(([key, value]) => (
                     <div key={key} className="flex items-center space-x-2 text-sm">
                       <Checkbox checked={value} disabled />

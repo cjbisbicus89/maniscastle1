@@ -106,7 +106,7 @@ export default function AprobarCalidadPage({ params }: { params: Promise<{ id: s
               <p className="text-sm text-muted-foreground">{inspection.name}</p>
             </CardHeader>
             <Separator />
-            <CardContent className="p-6 space-y-6">
+            <CardContent className="p-3 sm:p-4 lg:p-6 space-y-6">
               
               {/* Alerta Informativa */}
               <div className="bg-muted border rounded-lg p-4 flex gap-3 items-start">

@@ -47,7 +47,7 @@ export default function NewTaskDialog() {
           className='grid gap-4 py-4'
           onSubmit={handleSubmit}
         >
-          <div className='grid grid-cols-4 items-center gap-4'>
+          <div className='grid grid-cols-1 items-center gap-2 sm:grid-cols-4 sm:gap-4'>
             <Input
               id='title'
               name='title'
@@ -55,7 +55,7 @@ export default function NewTaskDialog() {
               className='col-span-4'
             />
           </div>
-          <div className='grid grid-cols-4 items-center gap-4'>
+          <div className='grid grid-cols-1 items-center gap-2 sm:grid-cols-4 sm:gap-4'>
             <Textarea
               id='description'
               name='description'

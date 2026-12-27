@@ -785,7 +785,7 @@ export function StockCurrentTable({ filters = {} }: { filters?: StockCurrentFilt
           </DialogHeader>
 
           {/* 3 pestañas de acción */}
-          <div className='grid grid-cols-3 gap-1.5 rounded-lg bg-slate-100 p-1'>
+          <div className='grid grid-cols-1 gap-1.5 rounded-lg bg-slate-100 p-1 sm:grid-cols-3'>
             <button
               type='button'
               onClick={() => setActionTab('ISSUE')}

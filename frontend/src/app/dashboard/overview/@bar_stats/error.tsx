@@ -40,7 +40,7 @@ export default function StatsError({ error, reset }: StatsErrorProps) {
           </Alert>
         </div>
       </CardHeader>
-      <CardContent className='flex h-[316px] items-center justify-center p-6'>
+      <CardContent className='flex h-[316px] items-center justify-center p-3 sm:p-4 lg:p-6'>
         <div className='text-center'>
           <p className='text-muted-foreground mb-4 text-sm'>
             Unable to display statistics at this time

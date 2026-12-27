@@ -51,15 +51,15 @@ export default function EliminarRecepcionPage() {
     }
   };
 
-  if (loading) return <div className="p-6">Cargando...</div>;
+  if (loading) return <div className="p-3 sm:p-4 lg:p-6">Cargando...</div>;
 
-  if (error) return <div className="p-6"><Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert></div>;
+  if (error) return <div className="p-3 sm:p-4 lg:p-6"><Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert></div>;
 
-  if (!receipt) return <div className="p-6">Recepción no encontrada</div>;
+  if (!receipt) return <div className="p-3 sm:p-4 lg:p-6">Recepción no encontrada</div>;
 
   if (receipt.docstatus !== 0) {
     return (
-      <div className="p-6 max-w-4xl mx-auto">
+      <div className="p-3 sm:p-4 lg:p-6 max-w-4xl mx-auto">
         <div className="mb-6">
           <Link href={`/dashboard/compras/recepciones/detalle/${params.id}`}>
             <Button variant="ghost" size="sm">
@@ -68,7 +68,7 @@ export default function EliminarRecepcionPage() {
           </Link>
         </div>
         <Card className="rounded-xl border border-emerald-950/10 bg-white shadow-xs">
-          <CardContent className="p-6">
+          <CardContent className="p-3 sm:p-4 lg:p-6">
             <Alert variant="destructive"><AlertDescription>Solo se pueden eliminar recepciones en estado Draft (docstatus = 0)</AlertDescription></Alert>
           </CardContent>
         </Card>
@@ -77,7 +77,7 @@ export default function EliminarRecepcionPage() {
   }
 
   return (
-    <div className="p-6 max-w-4xl mx-auto">
+    <div className="p-3 sm:p-4 lg:p-6 max-w-4xl mx-auto">
       <div className="mb-6">
         <Link href={`/dashboard/compras/recepciones/detalle/${params.id}`}>
           <Button variant="ghost" size="sm">

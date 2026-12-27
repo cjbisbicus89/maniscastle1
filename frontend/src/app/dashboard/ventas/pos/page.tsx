@@ -321,7 +321,7 @@ export default function POSPage() {
 
   return (
     <>
-    <div className='space-y-5 p-6 print:hidden'>
+    <div className='space-y-5 p-3 sm:p-4 lg:p-6 print:hidden'>
       {/* Cabecera ejecutiva blanca */}
       <div className='flex flex-col justify-between gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3.5 shadow-xs dark:bg-card lg:flex-row lg:items-center'>
         <div className='flex min-w-0 items-center gap-2.5'>
@@ -333,7 +333,7 @@ export default function POSPage() {
           </h1>
         </div>
 
-        <div className='flex flex-wrap items-center gap-2 print:hidden'>
+        <div className='flex w-full flex-wrap items-center gap-2 lg:w-auto print:hidden'>
           <PrintWithSignaturesButton
               documentCode='VENTAS-POS-LISTADO'
               signatureLabels={pdfSignatureLabels}
@@ -920,7 +920,7 @@ export default function POSPage() {
             </div>
           </div>
         </div>
-        <div className='mt-4 grid grid-cols-4 gap-3 text-xs'>
+        <div className='mt-4 grid grid-cols-2 gap-3 text-xs sm:grid-cols-4'>
           <div className='rounded border p-2.5'>
             <div className='uppercase text-slate-500'>Total Vendido</div>
             <div className='mt-1 text-base font-bold'>${closingSummary.totalSales.toLocaleString('es-CO')}</div>

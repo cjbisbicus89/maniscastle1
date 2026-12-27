@@ -352,7 +352,7 @@ export default function ListadoRecepcionesPage() {
         {/* Cabecera ejecutiva */}
         <div className='flex flex-col justify-between gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3.5 shadow-xs dark:bg-card lg:flex-row lg:items-center'>
           <div className='min-w-0'>
-            <div className='flex flex-wrap items-center gap-2'>
+            <div className='flex w-full flex-wrap items-center gap-2 lg:w-auto'>
               <span className='flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70'>
                 <IconTruckDelivery className='h-4 w-4' />
               </span>
@@ -362,7 +362,7 @@ export default function ListadoRecepcionesPage() {
             </div>
           </div>
 
-          <div className='flex shrink-0 flex-wrap items-center gap-2'>
+          <div className='flex w-full shrink-0 flex-wrap items-center gap-2 lg:w-auto'>
             <PrintWithSignaturesButton
               documentCode='COMPRAS-RECEPCIONES-LISTADO'
               signatureLabels={pdfSignatureLabels}

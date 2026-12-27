@@ -234,9 +234,9 @@ export default function ActualizarRecetaPage() {
     }
   };
 
-  if (loading) return <div className="p-6">{t('common:loading')}</div>;
+  if (loading) return <div className="p-3 sm:p-4 lg:p-6">{t('common:loading')}</div>;
 
-  if (error) return <div className="p-6"><Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert></div>;
+  if (error) return <div className="p-3 sm:p-4 lg:p-6"><Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert></div>;
 
   return (
     <PageContainer scrollable>

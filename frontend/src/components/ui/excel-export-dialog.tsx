@@ -302,7 +302,7 @@ export function ExcelExportDialog({
               <IconCalendar className='h-3.5 w-3.5 text-emerald-700' />
               Período de corte
             </Label>
-            <div className='flex flex-wrap gap-1.5'>
+            <div className='grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap'>
               {PRESETS.map((p) => (
                 <Button
                   key={p.id}
@@ -445,7 +445,7 @@ export function ExcelExportDialog({
                 <IconSignature className='h-4 w-4 text-emerald-700' />
                 Firmas en el Excel (Digital / Manual)
               </Label>
-              <div className='flex items-center gap-1.5'>
+              <div className='grid w-full grid-cols-2 gap-1.5 sm:flex sm:w-auto sm:items-center'>
                 <Button
                   type='button'
                   size='sm'
@@ -479,7 +479,7 @@ export function ExcelExportDialog({
 
             {sigMode === 'electronic' && (
               <div className='space-y-2.5 border-t border-slate-100 pt-2.5'>
-                <div className='flex flex-wrap gap-1.5'>
+                <div className='grid grid-cols-1 gap-1.5 sm:grid-cols-3'>
                   {([0, 1, 2] as const).map((idx) => (
                     <Button
                       key={idx}
@@ -516,7 +516,7 @@ export function ExcelExportDialog({
                     className='h-8 bg-white text-xs'
                   />
                 </div>
-                <div className='flex items-center gap-2'>
+                <div className='grid grid-cols-2 gap-2 sm:flex sm:items-center'>
                   <Button
                     type='button'
                     size='sm'
@@ -564,6 +564,7 @@ export function ExcelExportDialog({
             size='sm'
             onClick={() => onOpenChange(false)}
             disabled={exporting}
+            className='w-full sm:w-auto'
           >
             Cancelar
           </Button>
@@ -572,7 +573,7 @@ export function ExcelExportDialog({
             size='sm'
             onClick={handleConfirm}
             disabled={exporting}
-            className='gap-1.5 bg-emerald-700 text-white hover:bg-emerald-800'
+            className='w-full gap-1.5 bg-emerald-700 text-white hover:bg-emerald-800 sm:w-auto'
           >
             <IconFileSpreadsheet className='h-4 w-4' />
             {exporting ? 'Generando Excel...' : 'Descargar Excel (.xlsx)'}

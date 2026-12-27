@@ -273,7 +273,7 @@ export default function NuevoLotePage() {
   };
 
   return (
-    <div className="w-full space-y-5 p-6">
+    <div className="w-full space-y-5 p-3 sm:p-4 lg:p-6">
       <div className="flex items-center justify-between rounded-xl border border-emerald-950/10 bg-white px-4 py-3 shadow-xs dark:bg-card">
         <div className="flex items-center gap-3">
           <Link href={destino === 'DIRECTO' ? '/dashboard/compras/lotes-directos' : '/dashboard/compras/lotes/listado'}>

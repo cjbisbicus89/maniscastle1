@@ -187,10 +187,10 @@ export default function LotesPtDetallePage() {
     }
   };
 
-  if (loading) return <div className='p-6 text-center text-sm text-muted-foreground'>Cargando detalle del lote...</div>;
+  if (loading) return <div className='p-3 sm:p-4 lg:p-6 text-center text-sm text-muted-foreground'>Cargando detalle del lote...</div>;
   if (error || !batch) {
     return (
-      <div className='mx-auto max-w-4xl space-y-4 p-6'>
+      <div className='mx-auto max-w-4xl space-y-4 p-3 sm:p-4 lg:p-6'>
         <Alert variant='destructive'>
           <AlertDescription>{error || 'Lote no encontrado'}</AlertDescription>
         </Alert>
@@ -207,7 +207,7 @@ export default function LotesPtDetallePage() {
   const isDisabled = Boolean(batch.disabled);
 
   return (
-    <div className='w-full space-y-4 p-6'>
+    <div className='w-full space-y-4 p-3 sm:p-4 lg:p-6'>
       {/* Cabecera ejecutiva blanca */}
       <div className='flex flex-col gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3.5 shadow-xs dark:bg-card sm:flex-row sm:items-center sm:justify-between'>
         <div className='flex flex-wrap items-center gap-3'>

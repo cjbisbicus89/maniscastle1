@@ -99,7 +99,7 @@ export default function CancelarCalidadPage({ params }: { params: Promise<{ id: 
               <p className="text-sm text-muted-foreground">{inspection.name}</p>
             </CardHeader>
             <Separator />
-            <CardContent className="p-6 space-y-6">
+            <CardContent className="p-3 sm:p-4 lg:p-6 space-y-6">
               
               {/* Alerta de Advertencia Crítica */}
               <div className="bg-destructive/5 border border-destructive/20 rounded-lg p-4 flex gap-3 items-start">

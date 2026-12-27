@@ -199,11 +199,11 @@ export default function DetalleOrdenPage() {
     }
   };
 
-  if (loading) return <div className="p-6">{t('common:loading')}</div>;
+  if (loading) return <div className="p-3 sm:p-4 lg:p-6">{t('common:loading')}</div>;
 
-  if (error) return <div className="p-6"><Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert></div>;
+  if (error) return <div className="p-3 sm:p-4 lg:p-6"><Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert></div>;
 
-  if (!order) return <div className="p-6">{t('purchase_order.not_found')}</div>;
+  if (!order) return <div className="p-3 sm:p-4 lg:p-6">{t('purchase_order.not_found')}</div>;
 
   const statusBadgeClass =
     order.docstatus === 2 || order.status === 'Cancelled'

@@ -295,7 +295,7 @@ export default function ActualizarOrdenPage() {
     return (
       <PageContainer scrollable>
         <div className="mx-auto max-w-2xl space-y-4 py-8">
-          <div className="rounded-xl border border-amber-200 bg-white p-6 shadow-xs">
+          <div className="rounded-xl border border-amber-200 bg-white p-3 sm:p-4 lg:p-6 shadow-xs">
             <h2 className="text-base font-bold text-foreground">
               Orden {String(params.id)} ya confirmada (no editable)
             </h2>

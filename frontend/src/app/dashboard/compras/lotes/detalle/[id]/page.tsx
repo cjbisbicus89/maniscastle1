@@ -214,7 +214,7 @@ export default function DetalleLotePage() {
 
   if (!batch) {
     return (
-      <div className='p-6'>
+      <div className='p-3 sm:p-4 lg:p-6'>
         <Alert variant='destructive'>
           <AlertDescription>{error || t('batch.not_found')}</AlertDescription>
         </Alert>

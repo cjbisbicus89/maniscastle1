@@ -164,7 +164,7 @@ export default function StockDetail360Page({ params }: PageProps) {
   const warehouseName = decodeURIComponent(warehouse);
 
   return (
-    <div className='flex flex-col gap-5 p-6'>
+    <div className='flex flex-col gap-5 p-3 sm:p-4 lg:p-6'>
       {/* Cabecera ejecutiva blanca */}
       <div className='flex flex-col gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3.5 shadow-xs dark:bg-card sm:flex-row sm:items-center sm:justify-between'>
         <div className='flex flex-wrap items-center gap-3'>

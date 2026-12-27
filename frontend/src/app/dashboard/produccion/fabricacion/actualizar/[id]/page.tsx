@@ -116,14 +116,14 @@ export default function ActualizarFabricacionPage() {
     }
   };
 
-  if (loading) return <div className="p-6">{t('common:loading')}</div>;
+  if (loading) return <div className="p-3 sm:p-4 lg:p-6">{t('common:loading')}</div>;
 
-  if (error && !entry) return <div className="p-6"><Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert></div>;
+  if (error && !entry) return <div className="p-3 sm:p-4 lg:p-6"><Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert></div>;
 
-  if (!entry) return <div className="p-6">Fabricación no encontrada</div>;
+  if (!entry) return <div className="p-3 sm:p-4 lg:p-6">Fabricación no encontrada</div>;
 
   return (
-    <div className="w-full space-y-4 p-6">
+    <div className="w-full space-y-4 p-3 sm:p-4 lg:p-6">
       <div className="flex flex-col gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3 shadow-xs dark:bg-card sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
           <Link href="/dashboard/produccion/fabricacion/listado">

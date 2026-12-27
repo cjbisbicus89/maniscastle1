@@ -739,7 +739,7 @@ export const PermissionMatrix: React.FC<PermissionMatrixProps> = ({
                                 key={doctype}
                                 className={`p-1 ${getCellVariant(role.name, doctype)}`}
                               >
-                                <div className="grid grid-cols-5 gap-1 text-xs">
+                                <div className="grid grid-cols-2 gap-1.5 text-xs sm:grid-cols-5 sm:gap-1">
                                   <Tooltip>
                                     <TooltipTrigger asChild>
                                       <div className="flex justify-center">

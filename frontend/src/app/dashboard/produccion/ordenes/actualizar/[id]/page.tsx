@@ -128,7 +128,7 @@ export default function ActualizarOrdenPage() {
     }
   };
 
-  if (loading) return <div className="p-6">{t('common:loading')}</div>;
+  if (loading) return <div className="p-3 sm:p-4 lg:p-6">{t('common:loading')}</div>;
 
   return (
     <PageContainer scrollable>

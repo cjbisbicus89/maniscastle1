@@ -121,7 +121,7 @@ export default function FabricacionNuevaPage() {
   };
 
   return (
-    <div className="w-full space-y-4 p-6">
+    <div className="w-full space-y-4 p-3 sm:p-4 lg:p-6">
       <div className="flex flex-col gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3 shadow-xs dark:bg-card sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
           <Link href="/dashboard/produccion/fabricacion/listado">

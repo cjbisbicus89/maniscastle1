@@ -267,7 +267,7 @@ export default function PrintWithSignaturesButton({
           {globalMode === 'electronic' && (
             <div className='space-y-3 rounded-xl border bg-muted/20 p-3.5'>
               {/* Pestañas de los 3 espacios */}
-              <div className='grid grid-cols-3 gap-2'>
+              <div className='grid grid-cols-1 gap-2 sm:grid-cols-3'>
                 {([0, 1, 2] as const).map((idx) => {
                   const s = draft[idx];
                   const isSigned =

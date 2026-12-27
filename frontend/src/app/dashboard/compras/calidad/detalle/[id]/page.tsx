@@ -660,7 +660,7 @@ export default function DetalleCalidadPage({ params }: { params: Promise<{ id: s
                     ))}
                   </div>
                 ) : (
-                  <div className='p-6 text-center text-xs italic text-muted-foreground'>
+                  <div className='p-3 sm:p-4 lg:p-6 text-center text-xs italic text-muted-foreground'>
                     {t('quality_inspection.no_readings')}
                   </div>
                 )}

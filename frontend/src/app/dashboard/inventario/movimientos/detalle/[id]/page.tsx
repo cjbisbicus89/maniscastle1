@@ -172,19 +172,19 @@ export default function MovimientosDetallePage() {
 
   if (loading) return (
     <PageContainer>
-      <div className="p-6 text-center">{t('common:loading')}</div>
+      <div className="p-3 sm:p-4 lg:p-6 text-center">{t('common:loading')}</div>
     </PageContainer>
   );
 
   if (error) return (
     <PageContainer>
-      <div className="p-6"><Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert></div>
+      <div className="p-3 sm:p-4 lg:p-6"><Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert></div>
     </PageContainer>
   );
 
   if (!stockEntry) return (
     <PageContainer>
-      <div className="p-6">Movimiento no encontrado</div>
+      <div className="p-3 sm:p-4 lg:p-6">Movimiento no encontrado</div>
     </PageContainer>
   );
 
@@ -387,7 +387,7 @@ export default function MovimientosDetallePage() {
                   {t('inventory:movements.information')}
                 </CardTitle>
               </CardHeader>
-              <CardContent className="p-6">
+              <CardContent className="p-3 sm:p-4 lg:p-6">
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
                   <div>
                     <p className="text-[10px] text-muted-foreground uppercase font-black mb-1">{t('inventory:stock_entry.stock_entry_type')}</p>
@@ -482,7 +482,7 @@ export default function MovimientosDetallePage() {
                   {t('inventory:movements.tracking')}
                 </CardTitle>
               </CardHeader>
-              <CardContent className="p-6 space-y-8">
+              <CardContent className="p-3 sm:p-4 lg:p-6 space-y-8">
                 
                 {/* Paso 1: Alistador */}
                 <div className="flex gap-4 relative">
@@ -561,7 +561,7 @@ export default function MovimientosDetallePage() {
               <CardHeader className="pb-2 relative">
                 <CardTitle className="text-xs font-black uppercase tracking-widest opacity-80">Acciones Disponibles</CardTitle>
               </CardHeader>
-              <CardContent className="p-6 pt-2 relative">
+              <CardContent className="p-3 sm:p-4 lg:p-6 pt-2 relative">
                 <div className="space-y-4">
                   {stockEntry.workflow_state === 'Alistado' && (
                     <Button 
@@ -597,7 +597,7 @@ export default function MovimientosDetallePage() {
                   )}
 
                   {stockEntry.workflow_state === 'Recibido' && (
-                    <div className="bg-white/10 backdrop-blur-sm rounded-xl p-6 text-center border border-white/20">
+                    <div className="bg-white/10 backdrop-blur-sm rounded-xl p-3 sm:p-4 lg:p-6 text-center border border-white/20">
                       <div className="flex justify-center mb-3">
                         <div className="bg-white rounded-full p-2 text-primary">
                           <IconCheck size={24} stroke={4} />
