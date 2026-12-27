@@ -44,6 +44,7 @@ import {
   IconCheck,
   IconChevronDown,
   IconEdit,
+  IconFileSpreadsheet,
   IconPackage,
   IconPackageImport,
   IconPlus,
@@ -53,6 +54,7 @@ import {
   IconX,
 } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
+import { exportCorporateWorkbook } from '@/lib/export-excel';
 import { toast } from 'sonner';
 import inventoryManagementService from '@/features/inventario/services/inventory-management.service';
 import { useDynamicMenu } from '@/hooks/use-dynamic-menu';
@@ -307,6 +309,48 @@ export default function CatalogoProductosPage() {
   useEffect(() => {
     setCurrentPage(1);
   }, [search, groupFilter, stockFilter, includeDisabled]);
+  const [exportingExcel, setExportingExcel] = useState(false);
+
+  const handleExportExcel = async () => {
+    if (filteredItems.length === 0 || exportingExcel) return;
+    setExportingExcel(true);
+    try {
+      const stamp = new Date().toISOString().slice(0, 10);
+      await exportCorporateWorkbook({
+        filename: `catalogo-productos-${stamp}.xlsx`,
+        issuedBy: activeRole?.name || 'Inventario',
+        sheets: [
+          {
+            sheetName: 'Catálogo Productos',
+            title: 'Catálogo Oficial de Productos y Existencias',
+            subtitle: `${filteredItems.length} productos visibles en catálogo`,
+            columns: [
+              { header: 'Código SKU', key: 'code', format: 'text', minWidth: 20 },
+              { header: 'Nombre Producto', key: 'name', format: 'text', minWidth: 32 },
+              { header: 'Categoría', key: 'group', format: 'center', minWidth: 20 },
+              { header: 'UOM', key: 'uom', format: 'center', minWidth: 10 },
+              { header: 'Stock Total', key: 'stock', format: 'number', minWidth: 14, sum: true },
+              { header: 'Precio Venta COP', key: 'price', format: 'currency', minWidth: 18 },
+              { header: 'Estado', key: 'status', format: 'center', minWidth: 14 },
+            ],
+            rows: filteredItems.map((it) => ({
+              code: it.item_code || '',
+              name: it.item_name || it.item_code || '',
+              group: it.item_group || '',
+              uom: it.stock_uom || 'Und',
+              stock: Number(it.total_stock ?? 0),
+              price: Number(it.standard_rate ?? 0),
+              status: it.disabled ? 'Inactivo' : 'Activo',
+            })),
+            totalLabel: 'TOTAL EXISTENCIAS EN CATÁLOGO',
+          },
+        ],
+      });
+    } finally {
+      setExportingExcel(false);
+    }
+  };
+
   const totalPages = Math.max(1, Math.ceil(filteredItems.length / PAGE_SIZE));
   const safePage = Math.min(currentPage, totalPages);
   const paginatedItems = useMemo(
@@ -511,6 +555,16 @@ export default function CatalogoProductosPage() {
           </div>
 
           <div className='flex flex-wrap items-center gap-2'>
+            <Button
+              variant='outline'
+              size='sm'
+              onClick={handleExportExcel}
+              disabled={loading || exportingExcel || filteredItems.length === 0}
+              className='h-9 shrink-0 gap-1.5 whitespace-nowrap border-emerald-700/30 bg-emerald-50/60 px-3.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100'
+            >
+              <IconFileSpreadsheet className='h-4 w-4' />
+              {exportingExcel ? 'Generando...' : 'Exportar Excel'}
+            </Button>
             <Button
               variant='outline'
               size='sm'

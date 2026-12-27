@@ -171,7 +171,7 @@ export default function FabricacionListadoPage() {
 
           <div className='flex shrink-0 flex-wrap items-center gap-2'>
             <Button onClick={handleExportCsv} variant='outline' size='sm' className='h-9 gap-1.5' disabled={filteredOrders.length === 0}>
-              <IconDownload className='h-4 w-4' /> Exportar CSV
+              <IconDownload className='h-4 w-4' /> Exportar Excel
             </Button>
             <Button onClick={() => loadWorkOrders(currentPage)} variant='outline' size='sm' className='h-9 gap-1.5'>
               <IconRefresh className='h-4 w-4' /> {t('common:refresh')}

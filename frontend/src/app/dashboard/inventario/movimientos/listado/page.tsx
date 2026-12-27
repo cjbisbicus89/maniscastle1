@@ -14,6 +14,7 @@ import {
   IconChevronLeft,
   IconChevronRight,
   IconEye,
+  IconFileSpreadsheet,
   IconPlus,
   IconRefresh,
   IconSearch,
@@ -46,6 +47,7 @@ import inventoryManagementService from '@/features/inventario/services/inventory
 import { StockEntry } from '@/features/inventario/types/inventory.types';
 import { useStockEntryTranslation } from '@/lib/utils/translation-utils';
 import { useDynamicMenu } from '@/hooks/use-dynamic-menu';
+import { exportCorporateWorkbook } from '@/lib/export-excel';
 
 const MOV_CANCEL_PRESET_REASONS = [
   'Error en cantidades o productos alistados',
@@ -256,6 +258,53 @@ export default function MovimientosListadoPage() {
     }
   };
 
+  const [exportingExcel, setExportingExcel] = useState(false);
+
+  const handleExportExcel = async () => {
+    if (filteredEntries.length === 0 || exportingExcel) return;
+    setExportingExcel(true);
+    try {
+      const stamp = new Date().toISOString().slice(0, 10);
+      await exportCorporateWorkbook({
+        filename: `despachos-y-traslados-${stamp}.xlsx`,
+        issuedBy: activeRole?.name || 'Despachos / Inventario',
+        sheets: [
+          {
+            sheetName: 'Despachos y Traslados',
+            title: 'Planilla Oficial de Despachos y Traslados',
+            subtitle: `Página ${currentPage} · ${filteredEntries.length} movimientos visibles de ${total} totales`,
+            columns: [
+              { header: 'Código Movimiento', key: 'code', format: 'text', minWidth: 24 },
+              { header: 'Tipo Operación', key: 'type', format: 'center', minWidth: 20 },
+              { header: 'Fecha', key: 'date', format: 'date', minWidth: 15 },
+              { header: 'Módulo / Destino', key: 'module', format: 'text', minWidth: 26 },
+              { header: 'Canastilla', key: 'canastilla', format: 'center', minWidth: 16 },
+              { header: 'Alistador', key: 'alistador', format: 'text', minWidth: 18 },
+              { header: 'Revisor', key: 'revisor', format: 'text', minWidth: 18 },
+              { header: 'Estado Flujo', key: 'workflow', format: 'center', minWidth: 18 },
+            ],
+            rows: filteredEntries.map((entry) => ({
+              code: entry.name || '',
+              type: translateStockEntryType(entry.stock_entry_type || entry.purpose || ''),
+              date: entry.posting_date || '',
+              module: entry.module_name || entry.to_warehouse || '—',
+              canastilla: entry.canastilla_no || '—',
+              alistador: entry.alistador_name || '—',
+              revisor: entry.revisor_name || '—',
+              workflow:
+                entry.docstatus === 2
+                  ? 'Anulado'
+                  : entry.workflow_state || (entry.docstatus === 1 ? 'Confirmado' : 'Borrador'),
+            })),
+            totalLabel: 'TOTAL MOVIMIENTOS',
+          },
+        ],
+      });
+    } finally {
+      setExportingExcel(false);
+    }
+  };
+
   const totalPages = Math.ceil(total / pageSize);
 
   return (
@@ -272,6 +321,16 @@ export default function MovimientosListadoPage() {
         </div>
 
         <div className='flex flex-wrap items-center gap-2'>
+          <Button
+            onClick={handleExportExcel}
+            variant='outline'
+            size='sm'
+            disabled={loading || exportingExcel || filteredEntries.length === 0}
+            className='h-9 gap-1.5 whitespace-nowrap border-emerald-700/30 bg-emerald-50/60 px-3 text-xs font-semibold text-emerald-800 hover:bg-emerald-100'
+          >
+            <IconFileSpreadsheet className='h-4 w-4' />
+            {exportingExcel ? 'Generando...' : 'Exportar Excel'}
+          </Button>
           <Link href='/pedidos'>
             <Button variant='outline' size='sm' className='h-9 gap-1.5 whitespace-nowrap border-emerald-950/15 bg-white px-3 text-xs font-medium hover:bg-emerald-50/70'>
               <IconShoppingCart className='h-4 w-4' /> Portal Pedidos

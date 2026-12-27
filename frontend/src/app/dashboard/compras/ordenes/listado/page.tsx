@@ -218,21 +218,21 @@ export default function ListadoOrdenesPage() {
     try {
       const stamp = new Date().toISOString().slice(0, 10);
       await exportCorporateWorkbook({
-        filename: `ManisCastle_Ordenes_Compra_${stamp}.xlsx`,
-        title: 'LISTADO DE ÓRDENES DE COMPRA',
-        subtitle: `Página ${currentPage} · ${orders.length} órdenes visibles de ${total} totales`,
+        filename: `ordenes-de-compra-${stamp}.xlsx`,
+        issuedBy: activeRole?.name || 'Compras',
         sheets: [
           {
-            name: 'Órdenes de Compra',
-            sectionTitle: 'REGISTRO DE ÓRDENES DE COMPRA A PROVEEDORES',
+            sheetName: 'Órdenes de Compra',
+            title: 'Listado Oficial de Órdenes de Compra',
+            subtitle: `Página ${currentPage} · ${orders.length} órdenes visibles de ${total} totales`,
             columns: [
-              { header: 'Código OC', key: 'code', width: 22, align: 'left' },
-              { header: 'Proveedor', key: 'supplier', width: 32, align: 'left' },
-              { header: 'Fecha Orden', key: 'orderDate', width: 16, align: 'center' },
-              { header: 'Fecha Entrega', key: 'deliveryDate', width: 16, align: 'center' },
-              { header: 'Total (COP)', key: 'total', width: 20, numFmt: '"$"#,##0', align: 'right' },
-              { header: 'Moneda', key: 'currency', width: 12, align: 'center' },
-              { header: 'Estado', key: 'status', width: 22, align: 'center' },
+              { header: 'Código OC', key: 'code', format: 'text', minWidth: 22 },
+              { header: 'Proveedor', key: 'supplier', format: 'text', minWidth: 30 },
+              { header: 'Fecha Orden', key: 'orderDate', format: 'date', minWidth: 15 },
+              { header: 'Fecha Entrega', key: 'deliveryDate', format: 'date', minWidth: 15 },
+              { header: 'Total COP', key: 'total', format: 'currency', minWidth: 18, sum: true },
+              { header: 'Moneda', key: 'currency', format: 'center', minWidth: 12 },
+              { header: 'Estado', key: 'status', format: 'center', minWidth: 20 },
             ],
             rows: orders.map((order) => ({
               code: order.name,
@@ -245,8 +245,7 @@ export default function ListadoOrdenesPage() {
                 order.status || (order.docstatus === 0 ? 'Draft' : order.docstatus === 2 ? 'Cancelled' : '')
               ),
             })),
-            sumColumns: ['total'],
-            totalLabelColumn: 'code',
+            totalLabel: 'TOTAL ÓRDENES DE COMPRA',
           },
         ],
       });

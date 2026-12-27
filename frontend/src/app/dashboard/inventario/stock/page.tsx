@@ -9,7 +9,8 @@ import { StockCurrentTable } from '@/features/inventario/components/StockCurrent
 import { QrScannerDialogButton } from '@/features/inventario/components/QrProductLabel';
 import inventoryManagementService from '@/features/inventario/services/inventory-management.service';
 import { realtimeStockService } from '@/features/inventario/services/realtime-stock.service';
-import { IconDownload, IconPlus, IconPrinter, IconRefresh, IconSearch, IconX } from '@tabler/icons-react';
+import { IconFileSpreadsheet, IconPlus, IconPrinter, IconRefresh, IconSearch, IconX } from '@tabler/icons-react';
+import { exportCorporateWorkbook } from '@/lib/export-excel';
 import { toast } from 'sonner';
 import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
@@ -34,7 +35,7 @@ export default function StockActualPage() {
     }
   };
 
-  const handleExportCsv = async () => {
+  const handleExportExcel = async () => {
     try {
       setExporting(true);
       const res = await realtimeStockService.getCurrentStock({
@@ -48,34 +49,42 @@ export default function StockActualPage() {
         toast.info('No hay registros de stock para exportar con los filtros actuales.');
         return;
       }
-      const headers = ['Código', 'Bodega', 'Stock Actual', 'Reservado', 'Proyectado', 'UOM', 'Costo Unitario', 'Valor Total'];
-      const csvRows = [
-        headers.join(','),
-        ...rows.map((r) =>
-          [
-            r.item_code,
-            r.warehouse,
-            r.actual_qty ?? 0,
-            r.reserved_qty ?? 0,
-            r.projected_qty ?? 0,
-            r.stock_uom || '',
-            r.valuation_rate ?? 0,
-            r.stock_value ?? 0,
-          ]
-            .map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`)
-            .join(',')
-        ),
-      ];
-      const blob = new Blob(['\uFEFF' + csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `stock-actual-${new Date().toISOString().slice(0, 10)}.csv`;
-      a.click();
-      URL.revokeObjectURL(url);
-      toast.success(`Exportados ${rows.length} registros de stock.`);
+      const stamp = new Date().toISOString().slice(0, 10);
+      await exportCorporateWorkbook({
+        filename: `stock-actual-${stamp}.xlsx`,
+        issuedBy: 'Control de Inventario',
+        sheets: [
+          {
+            sheetName: 'Stock Actual',
+            title: 'Planilla Oficial de Stock Actual (Tiempo Real)',
+            subtitle: `Bodega: ${warehouseFilter || 'Todas las bodegas'} · ${rows.length} registros`,
+            columns: [
+              { header: 'Código Producto', key: 'item_code', format: 'text', minWidth: 22 },
+              { header: 'Bodega', key: 'warehouse', format: 'text', minWidth: 26 },
+              { header: 'Stock Actual', key: 'actual_qty', format: 'number', minWidth: 14, sum: true },
+              { header: 'Reservado', key: 'reserved_qty', format: 'number', minWidth: 14, sum: true },
+              { header: 'Proyectado', key: 'projected_qty', format: 'number', minWidth: 14, sum: true },
+              { header: 'UOM', key: 'uom', format: 'center', minWidth: 10 },
+              { header: 'Costo Unitario', key: 'rate', format: 'currency', minWidth: 16 },
+              { header: 'Valor Total COP', key: 'value', format: 'currency', minWidth: 18, sum: true },
+            ],
+            rows: rows.map((r) => ({
+              item_code: r.item_code || '',
+              warehouse: r.warehouse || '',
+              actual_qty: Number(r.actual_qty ?? 0),
+              reserved_qty: Number(r.reserved_qty ?? 0),
+              projected_qty: Number(r.projected_qty ?? 0),
+              uom: r.stock_uom || '',
+              rate: Number(r.valuation_rate ?? 0),
+              value: Number(r.stock_value ?? 0),
+            })),
+            totalLabel: 'TOTAL VALORIZADO DE INVENTARIO',
+          },
+        ],
+      });
+      toast.success(`Excel corporativo generado con ${rows.length} registros de stock.`);
     } catch {
-      toast.error('No se pudo exportar el archivo CSV.');
+      toast.error('No se pudo exportar el archivo Excel.');
     } finally {
       setExporting(false);
     }
@@ -113,11 +122,11 @@ export default function StockActualPage() {
             variant='outline'
             size='sm'
             disabled={exporting}
-            onClick={handleExportCsv}
-            className='h-9 gap-1.5 bg-white text-xs'
+            onClick={handleExportExcel}
+            className='h-9 gap-1.5 border-emerald-700/30 bg-emerald-50/60 text-xs font-semibold text-emerald-800 hover:bg-emerald-100'
           >
-            <IconDownload className='h-4 w-4' />
-            {exporting ? 'Exportando...' : 'Exportar CSV'}
+            <IconFileSpreadsheet className='h-4 w-4' />
+            {exporting ? 'Generando...' : 'Exportar Excel'}
           </Button>
           <Button
             type='button'

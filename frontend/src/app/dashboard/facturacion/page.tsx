@@ -22,9 +22,9 @@ import {
 import {
   IconCash,
   IconCreditCard,
-  IconDownload,
   IconEye,
   IconFileInvoice,
+  IconFileSpreadsheet,
   IconPlus,
   IconPrinter,
   IconRefresh,
@@ -36,6 +36,7 @@ import ventasManagementService from '@/features/ventas/services/ventas-managemen
 import type { POSInvoice, PaymentEntry, SalesInvoice } from '@/features/ventas/types/ventas.types';
 import { useStatusTranslation } from '@/lib/utils/translation-utils';
 import { useDynamicMenu } from '@/hooks/use-dynamic-menu';
+import { exportCorporateWorkbook } from '@/lib/export-excel';
 
 interface UnifiedInvoiceRow {
   id: string;
@@ -254,37 +255,45 @@ export default function FacturacionCentroPage() {
     setDateTo('');
   };
 
-  const handleExportCsv = () => {
+  const handleExportExcel = async () => {
     if (filteredRows.length === 0) {
       toast.info('No hay documentos para exportar con los filtros actuales.');
       return;
     }
-    const headers = ['ID Documento', 'Canal', 'Cliente', 'Fecha', 'Total', 'Pagado', 'Pendiente', 'Estado'];
-    const csvRows = [
-      headers.join(','),
-      ...filteredRows.map((r) =>
-        [
-          r.id,
-          r.kind === 'POS' ? 'POS' : 'Factura',
-          r.customer,
-          r.date || '',
-          r.total,
-          r.paid,
-          r.pending,
-          r.docstatus === 2 ? 'Anulada' : translateStatus(r.status),
-        ]
-          .map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`)
-          .join(',')
-      ),
-    ];
-    const blob = new Blob(['\uFEFF' + csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `libro-facturacion-${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-    toast.success(`Exportados ${filteredRows.length} documentos de facturación.`);
+    const stamp = new Date().toISOString().slice(0, 10);
+    await exportCorporateWorkbook({
+      filename: `libro-facturacion-cartera-${stamp}.xlsx`,
+      issuedBy: 'Centro de Facturación y Cartera',
+      sheets: [
+        {
+          sheetName: 'Facturación y Cartera',
+          title: 'Libro Oficial de Facturación y Cartera',
+          subtitle: `${filteredRows.length} documentos emitidos (Facturas + POS)`,
+          columns: [
+            { header: 'ID Documento', key: 'id', format: 'text', minWidth: 24 },
+            { header: 'Canal', key: 'channel', format: 'center', minWidth: 14 },
+            { header: 'Cliente', key: 'customer', format: 'text', minWidth: 30 },
+            { header: 'Fecha', key: 'date', format: 'date', minWidth: 15 },
+            { header: 'Total COP', key: 'total', format: 'currency', minWidth: 18, sum: true },
+            { header: 'Recaudado COP', key: 'paid', format: 'currency', minWidth: 18, sum: true },
+            { header: 'Saldo Pendiente COP', key: 'pending', format: 'currency', minWidth: 20, sum: true },
+            { header: 'Estado', key: 'status', format: 'center', minWidth: 16 },
+          ],
+          rows: filteredRows.map((r) => ({
+            id: r.id,
+            channel: r.kind === 'POS' ? 'POS Contado' : 'Factura Venta',
+            customer: r.customer,
+            date: r.date || '',
+            total: Number(r.total || 0),
+            paid: Number(r.paid || 0),
+            pending: Number(r.pending || 0),
+            status: r.docstatus === 2 ? 'Anulada' : translateStatus(r.status),
+          })),
+          totalLabel: 'TOTAL FACTURACIÓN Y CARTERA',
+        },
+      ],
+    });
+    toast.success(`Excel corporativo generado con ${filteredRows.length} documentos.`);
   };
 
   return (
@@ -306,12 +315,12 @@ export default function FacturacionCentroPage() {
           <Button
             variant='outline'
             size='sm'
-            onClick={handleExportCsv}
+            onClick={handleExportExcel}
             disabled={loading || filteredRows.length === 0}
-            className='h-9 gap-1.5 bg-white text-xs'
+            className='h-9 gap-1.5 border-emerald-700/30 bg-emerald-50/60 text-xs font-semibold text-emerald-800 hover:bg-emerald-100'
           >
-            <IconDownload className='h-4 w-4' />
-            Exportar CSV
+            <IconFileSpreadsheet className='h-4 w-4' />
+            Exportar Excel
           </Button>
           <Button
             variant='outline'

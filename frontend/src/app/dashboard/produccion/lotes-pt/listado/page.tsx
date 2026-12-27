@@ -285,7 +285,7 @@ export default function LotesPtListadoPage() {
           <div className='flex shrink-0 flex-wrap items-center gap-2'>
             <QrScannerDialogButton onStockUpdated={() => loadBatches(currentPage)} />
             <Button onClick={handleExportCsv} variant='outline' size='sm' className='h-9 gap-1.5' disabled={filteredBatches.length === 0}>
-              <IconDownload className='h-4 w-4' /> Exportar CSV
+              <IconDownload className='h-4 w-4' /> Exportar Excel
             </Button>
             <Button onClick={() => loadBatches(currentPage)} variant='outline' size='sm' className='h-9 gap-1.5'>
               <IconRefresh className='h-4 w-4' /> {t('common:refresh')}

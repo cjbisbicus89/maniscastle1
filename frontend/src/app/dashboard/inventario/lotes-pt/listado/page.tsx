@@ -353,23 +353,23 @@ export default function LotesPTListadoPage() {
     try {
       const stamp = new Date().toISOString().slice(0, 10);
       await exportCorporateWorkbook({
-        filename: `ManisCastle_Lotes_Producto_Terminado_${stamp}.xlsx`,
-        title: 'CONTROL DE LOTES FABRICADOS (PRODUCTO TERMINADO)',
-        subtitle: `Página ${currentPage} · ${filteredBatches.length} lotes visibles · Control FEFO y Cuarentena`,
+        filename: `lotes-producto-terminado-${stamp}.xlsx`,
+        issuedBy: activeRole?.name || 'Inventario / Producción',
         sheets: [
           {
-            name: 'Lotes Fabricados PT',
-            sectionTitle: 'INVENTARIO DE LOTES DE PRODUCTO TERMINADO Y CONTROL FEFO',
+            sheetName: 'Lotes Fabricados PT',
+            title: 'Control de Lotes Fabricados (Producto Terminado)',
+            subtitle: `Página ${currentPage} · ${filteredBatches.length} lotes visibles · Control FEFO y Cuarentena`,
             columns: [
-              { header: 'Código Lote', key: 'code', width: 24, align: 'left' },
-              { header: 'Código Ítem', key: 'item', width: 20, align: 'left' },
-              { header: 'Producto', key: 'itemName', width: 32, align: 'left' },
-              { header: 'Fabricación', key: 'mfgDate', width: 15, align: 'center' },
-              { header: 'Vencimiento', key: 'expDate', width: 15, align: 'center' },
-              { header: 'Cantidad', key: 'qty', width: 14, numFmt: '#,##0.##', align: 'right' },
-              { header: 'UOM', key: 'uom', width: 10, align: 'center' },
-              { header: 'Estado FEFO', key: 'fefo', width: 18, align: 'center' },
-              { header: 'Disponibilidad', key: 'avail', width: 18, align: 'center' },
+              { header: 'Código Lote', key: 'code', format: 'text', minWidth: 24 },
+              { header: 'Código Ítem', key: 'item', format: 'text', minWidth: 18 },
+              { header: 'Producto', key: 'itemName', format: 'text', minWidth: 30 },
+              { header: 'Fabricación', key: 'mfgDate', format: 'date', minWidth: 15 },
+              { header: 'Vencimiento', key: 'expDate', format: 'date', minWidth: 15 },
+              { header: 'Cantidad', key: 'qty', format: 'number', minWidth: 14, sum: true },
+              { header: 'UOM', key: 'uom', format: 'center', minWidth: 10 },
+              { header: 'Estado FEFO', key: 'fefo', format: 'center', minWidth: 18 },
+              { header: 'Disponibilidad', key: 'avail', format: 'center', minWidth: 18 },
             ],
             rows: filteredBatches.map((batch) => {
               const fefo = getFefoInfo(batch.expiry_date);
@@ -385,8 +385,7 @@ export default function LotesPTListadoPage() {
                 avail: batch.disabled ? 'En Cuarentena' : 'Disponible',
               };
             }),
-            sumColumns: ['qty'],
-            totalLabelColumn: 'code',
+            totalLabel: 'TOTAL UNIDADES EN LOTES PT',
           },
         ],
       });

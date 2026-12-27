@@ -345,7 +345,7 @@ export const SystemAuditChangesTable: React.FC = () => {
               title='Descargar eventos visibles en formato Excel (CSV)'
             >
               <Download className='h-3.5 w-3.5' />
-              Exportar CSV
+              Exportar Excel
             </Button>
             <Button
               type='button'

@@ -316,7 +316,7 @@ export default function ReportesComprasPage() {
               disabled={loading || bySupplier.length === 0}
             >
               <IconDownload className='h-3.5 w-3.5' />
-              Exportar CSV
+              Exportar Excel
             </Button>
             <Button
               variant='outline'

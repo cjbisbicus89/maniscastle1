@@ -8,7 +8,8 @@ import { FilterToggleButton } from '@/components/ui/filter-toggle-button';
 import { MovementHistoryTable } from '@/features/inventario/components/MovementHistoryTable';
 import inventoryManagementService from '@/features/inventario/services/inventory-management.service';
 import { realtimeStockService } from '@/features/inventario/services/realtime-stock.service';
-import { IconDownload, IconPrinter, IconRefresh, IconSearch, IconX } from '@tabler/icons-react';
+import { IconFileSpreadsheet, IconPrinter, IconRefresh, IconSearch, IconX } from '@tabler/icons-react';
+import { exportCorporateWorkbook } from '@/lib/export-excel';
 import { toast } from 'sonner';
 import { useQueryClient } from '@tanstack/react-query';
 
@@ -39,7 +40,7 @@ export default function HistorialMovimientosPage() {
     }
   };
 
-  const handleExportCsv = async () => {
+  const handleExportExcel = async () => {
     try {
       setExporting(true);
       const res = await realtimeStockService.getMovementHistory({
@@ -58,37 +59,46 @@ export default function HistorialMovimientosPage() {
         toast.info('No hay movimientos para exportar con los filtros actuales.');
         return;
       }
-      const headers = ['Fecha', 'Hora', 'Tipo', 'Documento', 'Producto', 'Bodega', 'Lote', 'Cantidad', 'Saldo Posterior', 'UOM', 'Detalle'];
-      const csvRows = [
-        headers.join(','),
-        ...rows.map((r: any) =>
-          [
-            r.posting_date || '',
-            r.posting_time ? String(r.posting_time).split('.')[0] : '',
-            r.voucher_type || '',
-            r.voucher_no || '',
-            r.item_code || '',
-            r.warehouse || '',
-            r.batch_no || '',
-            r.actual_qty ?? 0,
-            r.qty_after_transaction ?? 0,
-            r.stock_uom || '',
-            r.description || '',
-          ]
-            .map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`)
-            .join(',')
-        ),
-      ];
-      const blob = new Blob(['\uFEFF' + csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `historial-movimientos-${new Date().toISOString().slice(0, 10)}.csv`;
-      a.click();
-      URL.revokeObjectURL(url);
-      toast.success(`Exportados ${rows.length} movimientos.`);
+      const stamp = new Date().toISOString().slice(0, 10);
+      await exportCorporateWorkbook({
+        filename: `kardex-movimientos-${stamp}.xlsx`,
+        issuedBy: 'Auditoría de Inventario',
+        sheets: [
+          {
+            sheetName: 'Kardex Movimientos',
+            title: 'Acta Oficial de Movimientos de Inventario (Kardex)',
+            subtitle: `Bodega: ${filters.warehouse || 'Todas'} · ${rows.length} movimientos registrados`,
+            columns: [
+              { header: 'Fecha', key: 'date', format: 'date', minWidth: 14 },
+              { header: 'Hora', key: 'time', format: 'center', minWidth: 12 },
+              { header: 'Tipo Operación', key: 'type', format: 'center', minWidth: 20 },
+              { header: 'Documento', key: 'voucher', format: 'text', minWidth: 22 },
+              { header: 'Producto', key: 'item', format: 'text', minWidth: 22 },
+              { header: 'Bodega', key: 'warehouse', format: 'text', minWidth: 24 },
+              { header: 'Lote', key: 'batch', format: 'text', minWidth: 20 },
+              { header: 'Cantidad', key: 'qty', format: 'number', minWidth: 14, sum: true },
+              { header: 'Saldo Posterior', key: 'balance', format: 'number', minWidth: 15 },
+              { header: 'UOM', key: 'uom', format: 'center', minWidth: 10 },
+            ],
+            rows: rows.map((r: any) => ({
+              date: r.posting_date || '',
+              time: r.posting_time ? String(r.posting_time).split('.')[0] : '',
+              type: r.voucher_type || '',
+              voucher: r.voucher_no || '',
+              item: r.item_code || '',
+              warehouse: r.warehouse || '',
+              batch: r.batch_no || '—',
+              qty: Number(r.actual_qty ?? 0),
+              balance: Number(r.qty_after_transaction ?? 0),
+              uom: r.stock_uom || '',
+            })),
+            totalLabel: 'VARIACIÓN NETA DE UNIDADES',
+          },
+        ],
+      });
+      toast.success(`Excel corporativo generado con ${rows.length} movimientos.`);
     } catch {
-      toast.error('No se pudo exportar el archivo CSV.');
+      toast.error('No se pudo exportar el archivo Excel.');
     } finally {
       setExporting(false);
     }
@@ -141,11 +151,11 @@ export default function HistorialMovimientosPage() {
             variant='outline'
             size='sm'
             disabled={exporting}
-            onClick={handleExportCsv}
-            className='h-9 gap-1.5 bg-white text-xs'
+            onClick={handleExportExcel}
+            className='h-9 gap-1.5 border-emerald-700/30 bg-emerald-50/60 text-xs font-semibold text-emerald-800 hover:bg-emerald-100'
           >
-            <IconDownload className='h-4 w-4' />
-            {exporting ? 'Exportando...' : 'Exportar CSV'}
+            <IconFileSpreadsheet className='h-4 w-4' />
+            {exporting ? 'Generando...' : 'Exportar Excel'}
           </Button>
           <Button
             type='button'

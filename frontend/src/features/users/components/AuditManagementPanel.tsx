@@ -920,7 +920,7 @@ export const AuditManagementPanel: React.FC<AuditManagementPanelProps> = ({
                   title='Descargar registros en formato Excel (CSV)'
                 >
                   <Download className='h-3.5 w-3.5' />
-                  Exportar CSV
+                  Exportar Excel
                 </Button>
                 <Button
                   type='button'

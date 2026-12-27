@@ -141,7 +141,7 @@ export const EXACT_ES_TO_EN: Record<string, string> = {
   'Iniciar Sesión': 'Sign In',
 
   // === BOTONES Y ACCIONES COMUNES ===
-  'Exportar CSV': 'Export CSV',
+  'Exportar Excel': 'Export Excel',
   'Exportar': 'Export',
   'Actualizar': 'Refresh',
   'Recargar': 'Reload',

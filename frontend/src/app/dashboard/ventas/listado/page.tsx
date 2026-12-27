@@ -278,22 +278,22 @@ export default function ListadoVentasPage() {
     try {
       const stamp = new Date().toISOString().slice(0, 10);
       await exportCorporateWorkbook({
-        filename: `ManisCastle_Facturas_Ventas_${stamp}.xlsx`,
-        title: 'LISTADO DE FACTURAS DE VENTAS',
-        subtitle: `Página ${currentPage} · ${filteredInvoices.length} facturas visibles de ${total} totales`,
+        filename: `facturas-de-ventas-${stamp}.xlsx`,
+        issuedBy: activeRole?.name || 'Comercial / Ventas',
         sheets: [
           {
-            name: 'Facturas de Ventas',
-            sectionTitle: 'REGISTRO DE FACTURACIÓN Y CARTERA DE CLIENTES',
+            sheetName: 'Facturas de Ventas',
+            title: 'Listado Oficial de Facturas de Ventas',
+            subtitle: `Página ${currentPage} · ${filteredInvoices.length} facturas visibles de ${total} totales`,
             columns: [
-              { header: 'Código Factura', key: 'code', width: 24, align: 'left' },
-              { header: 'Cliente', key: 'customer', width: 32, align: 'left' },
-              { header: 'Fecha Emisión', key: 'postingDate', width: 16, align: 'center' },
-              { header: 'Vencimiento', key: 'dueDate', width: 16, align: 'center' },
-              { header: 'Total (COP)', key: 'total', width: 18, numFmt: '"$"#,##0', align: 'right' },
-              { header: 'Recaudado (COP)', key: 'paid', width: 18, numFmt: '"$"#,##0', align: 'right' },
-              { header: 'Saldo Pendiente (COP)', key: 'pending', width: 20, numFmt: '"$"#,##0', align: 'right' },
-              { header: 'Estado', key: 'status', width: 18, align: 'center' },
+              { header: 'Código Factura', key: 'code', format: 'text', minWidth: 24 },
+              { header: 'Cliente', key: 'customer', format: 'text', minWidth: 30 },
+              { header: 'Fecha Emisión', key: 'postingDate', format: 'date', minWidth: 15 },
+              { header: 'Vencimiento', key: 'dueDate', format: 'date', minWidth: 15 },
+              { header: 'Total COP', key: 'total', format: 'currency', minWidth: 18, sum: true },
+              { header: 'Recaudado COP', key: 'paid', format: 'currency', minWidth: 18, sum: true },
+              { header: 'Saldo Pendiente COP', key: 'pending', format: 'currency', minWidth: 20, sum: true },
+              { header: 'Estado', key: 'status', format: 'center', minWidth: 16 },
             ],
             rows: filteredInvoices.map((inv) => {
               const grandTotal = Number(inv.grand_total || 0);
@@ -312,8 +312,7 @@ export default function ListadoVentasPage() {
                 ),
               };
             }),
-            sumColumns: ['total', 'paid', 'pending'],
-            totalLabelColumn: 'code',
+            totalLabel: 'TOTAL FACTURAS DE VENTAS',
           },
         ],
       });

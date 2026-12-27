@@ -429,7 +429,7 @@ export default function ProveedoresPage() {
               disabled={loading || filteredSuppliers.length === 0}
             >
               <IconDownload className='h-4 w-4' />
-              Exportar CSV
+              Exportar Excel
             </Button>
             <Button
               variant='outline'

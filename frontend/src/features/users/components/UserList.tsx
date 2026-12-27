@@ -493,7 +493,7 @@ export const UserList: React.FC<UserListProps> = ({
               title='Descargar listado actual de usuarios en Excel (CSV)'
             >
               <Download className='h-3.5 w-3.5' />
-              Exportar CSV
+              Exportar Excel
             </Button>
           </div>
         </div>
