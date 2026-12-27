@@ -878,7 +878,7 @@ export default function CentroReportesPage() {
           <div className='flex items-center justify-between'>
             <div className='flex items-center gap-3'>
               <img
-                src='/images/logo-real.png'
+                src='/logo-real.png'
                 alt="Mani's Castle"
                 className='h-12 w-auto object-contain'
               />

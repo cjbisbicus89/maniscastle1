@@ -280,7 +280,7 @@ export function ExecutivePeriodDashboard() {
       <div className='hidden items-center justify-between border-b-2 border-emerald-800 pb-3 print:flex'>
         <div className='flex items-center gap-3'>
           <img
-            src='/images/logo-real.png'
+            src='/logo-real.png'
             alt="Mani's Castle"
             className='h-11 w-auto object-contain'
           />

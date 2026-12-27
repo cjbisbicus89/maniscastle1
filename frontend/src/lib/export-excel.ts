@@ -55,7 +55,7 @@ function sanitizeSheetName(name: string): string {
 
 async function fetchLogoBase64(): Promise<string | null> {
   try {
-    const res = await fetch('/images/logo-real.png');
+    const res = await fetch('/logo-real.png');
     if (!res.ok) return null;
     const buffer = await res.arrayBuffer();
     const bytes = new Uint8Array(buffer);

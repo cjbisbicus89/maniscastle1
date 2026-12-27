@@ -140,7 +140,7 @@ export default function RutasEntregaPage() {
         {/* Membrete corporativo solo para impresión PDF */}
         <div className='hidden items-center justify-between border-b-2 border-emerald-800 pb-3 print:flex'>
           <div className='flex items-center gap-3'>
-            <img src='/images/logo-real.png' alt="Mani's Castle" className='h-11 w-auto object-contain' />
+            <img src='/logo-real.png' alt="Mani's Castle" className='h-11 w-auto object-contain' />
             <div>
               <p className='text-base font-bold text-emerald-900'>Mani&apos;s Castle S.A.S.</p>
               <p className='text-xs font-semibold uppercase tracking-wide text-slate-600'>
