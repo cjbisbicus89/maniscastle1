@@ -1,192 +1,129 @@
-import PageContainer from '@/components/layout/page-container';
-import { buttonVariants } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { cn } from '@/lib/utils';
+'use client';
+
+import React from 'react';
+import Link from 'next/link';
+import ModuleHubList from '@/components/layout/ModuleHubList';
+import { Button } from '@/components/ui/button';
 import {
-  IconArrowRight,
+  IconBox,
   IconBuildingStore,
   IconChartBar,
   IconClipboardList,
   IconHistory,
   IconKey,
-  IconPackage,
   IconPlus,
   IconShieldCheck,
+  IconShoppingCart,
   IconTruckDelivery,
 } from '@tabler/icons-react';
-import Link from 'next/link';
-
-export const metadata = {
-  title: 'Dashboard: Compras y Abastecimiento',
-};
-
-const purchaseFlowSteps = [
-  {
-    step: 'Paso 1',
-    title: 'Proveedores',
-    href: '/dashboard/compras/proveedores',
-    icon: IconBuildingStore,
-    color: 'text-emerald-600',
-  },
-  {
-    step: 'Paso 2',
-    title: 'Órdenes de Compra',
-    href: '/dashboard/compras/ordenes/listado',
-    icon: IconClipboardList,
-    color: 'text-blue-600',
-  },
-  {
-    step: 'Paso 3',
-    title: 'Recepciones de Mercancía',
-    href: '/dashboard/compras/recepciones/listado',
-    icon: IconTruckDelivery,
-    color: 'text-amber-600',
-  },
-  {
-    step: 'Paso 4',
-    title: 'Control de Calidad MP',
-    href: '/dashboard/compras/calidad/listado',
-    icon: IconShieldCheck,
-    color: 'text-green-700',
-  },
-  {
-    step: 'Paso 5A',
-    title: 'Lotes para Proceso (MP)',
-    href: '/dashboard/compras/lotes/listado',
-    icon: IconKey,
-    color: 'text-emerald-700',
-  },
-  {
-    step: 'Paso 5B',
-    title: 'Lotes Directos (Inventario)',
-    href: '/dashboard/compras/lotes-directos',
-    icon: IconPackage,
-    color: 'text-blue-700',
-  },
-  {
-    step: 'Análisis',
-    title: 'Reportes de Compras',
-    href: '/dashboard/compras/reportes',
-    icon: IconChartBar,
-    color: 'text-indigo-600',
-  },
-];
-
-const inventorySupportLinks = [
-  {
-    title: 'Stock Actual (Tiempo Real)',
-    href: '/dashboard/inventario/stock',
-    icon: IconPackage,
-  },
-  {
-    title: 'Historial de Movimientos',
-    href: '/dashboard/inventario/historial',
-    icon: IconHistory,
-  },
-  {
-    title: 'Movimientos de Inventario',
-    href: '/dashboard/inventario/movimientos/listado',
-    icon: IconTruckDelivery,
-  },
-];
 
 export default function ComprasHubPage() {
   return (
-    <PageContainer
-      scrollable={true}
-      pageTitle='Compras y Abastecimiento'
-      pageHeaderAction={
-        <div className='flex flex-wrap items-center gap-2'>
-          <Link
-            href='/dashboard/compras/proveedores'
-            className={cn(buttonVariants({ variant: 'outline' }), 'bg-white text-xs md:text-sm')}
-          >
-            <IconBuildingStore className='mr-1.5 h-4 w-4' /> Proveedores
+    <ModuleHubList
+      title='Compras y Abastecimiento'
+      subtitle='Gestión de proveedores, órdenes con correo automático, recepciones iniciadas y control de lotes.'
+      headerIcon={<IconShoppingCart className='h-4 w-4' />}
+      headerActions={
+        <>
+          <Link href='/dashboard/compras/proveedores'>
+            <Button variant='outline' size='sm' className='h-9 gap-1.5 bg-white text-xs'>
+              <IconBuildingStore className='h-4 w-4' /> Proveedores
+            </Button>
           </Link>
-          <Link
-            href='/dashboard/compras/ordenes/nueva'
-            className={cn(buttonVariants(), 'text-xs md:text-sm')}
-          >
-            <IconPlus className='mr-1.5 h-4 w-4' /> Nueva Orden de Compra
+          <Link href='/dashboard/compras/ordenes/nueva'>
+            <Button size='sm' className='h-9 gap-1.5 bg-emerald-700 text-xs text-white hover:bg-emerald-800'>
+              <IconPlus className='h-4 w-4' /> Nueva Orden de Compra
+            </Button>
           </Link>
-        </div>
+        </>
       }
-    >
-      <div className='space-y-6'>
-        {/* Flujo Principal del Proceso 1 */}
-        <section className='space-y-3'>
-          <div className='flex items-center justify-between'>
-            <h2 className='text-base font-semibold text-slate-900'>Flujo Operativo de Compras</h2>
-            <Badge variant='outline' className='border-emerald-950/10 bg-white text-xs text-slate-600'>
-              7 Módulos
-            </Badge>
-          </div>
-          <div className='grid gap-4 sm:grid-cols-2 lg:grid-cols-3'>
-            {purchaseFlowSteps.map((item) => (
-              <Card
-                key={item.href}
-                className='flex flex-col justify-between rounded-xl border border-emerald-950/10 bg-white shadow-xs transition hover:border-emerald-500/40 hover:shadow-md'
-              >
-                <CardHeader className='space-y-2.5 pb-3'>
-                  <div className='flex items-center justify-between'>
-                    <Badge variant='secondary' className='text-[11px] font-medium'>
-                      {item.step}
-                    </Badge>
-                    <item.icon className={`h-5 w-5 ${item.color}`} />
-                  </div>
-                  <CardTitle className='text-base font-semibold text-slate-900'>
-                    {item.title}
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className='pt-0'>
-                  <Link
-                    href={item.href}
-                    className={cn(
-                      buttonVariants({ variant: 'outline', size: 'sm' }),
-                      'w-full justify-between border-slate-200 bg-white text-slate-700 hover:bg-emerald-50 hover:text-emerald-800'
-                    )}
-                  >
-                    <span>Abrir módulo</span>
-                    <IconArrowRight className='h-4 w-4' />
-                  </Link>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        </section>
-
-        {/* Seguimiento de Inventario MP */}
-        <section className='space-y-3'>
-          <h2 className='text-base font-semibold text-slate-900'>
-            Seguimiento de Inventario de Materia Prima
-          </h2>
-          <div className='grid gap-4 sm:grid-cols-3'>
-            {inventorySupportLinks.map((item) => (
-              <Card
-                key={item.href}
-                className='rounded-xl border border-emerald-950/10 bg-white shadow-xs transition hover:border-emerald-500/40 hover:shadow-sm'
-              >
-                <CardHeader className='flex flex-row items-center justify-between gap-3 py-4'>
-                  <CardTitle className='flex items-center gap-2 text-sm font-semibold text-slate-900'>
-                    <item.icon className='h-4 w-4 shrink-0 text-emerald-600' />
-                    <span>{item.title}</span>
-                  </CardTitle>
-                  <Link
-                    href={item.href}
-                    className={cn(
-                      buttonVariants({ variant: 'outline', size: 'sm' }),
-                      'shrink-0 border-slate-200 bg-white text-xs text-slate-700 hover:bg-emerald-50 hover:text-emerald-800'
-                    )}
-                  >
-                    Consultar
-                  </Link>
-                </CardHeader>
-              </Card>
-            ))}
-          </div>
-        </section>
-      </div>
-    </PageContainer>
+      categories={['Abastecimiento', 'Calidad y Lotes', 'Análisis']}
+      items={[
+        {
+          id: 'proveedores',
+          step: 'Paso 1',
+          category: 'Abastecimiento',
+          title: 'Proveedores',
+          description: 'Directorio de proveedores de materia prima e insumos, NIT, contacto y correo oficial.',
+          badge: 'Maestro',
+          href: '/dashboard/compras/proveedores',
+          icon: <IconBuildingStore className='h-4 w-4' />,
+        },
+        {
+          id: 'ordenes-compra',
+          step: 'Paso 2',
+          category: 'Abastecimiento',
+          title: 'Órdenes de Compra',
+          description: 'Órdenes de compra (Proceso MP o Directo a Inventario) con correo automático al proveedor.',
+          badge: 'Compras',
+          href: '/dashboard/compras/ordenes/listado',
+          secondaryHref: '/dashboard/compras/ordenes/nueva',
+          secondaryLabel: '+ Nueva OC',
+          icon: <IconClipboardList className='h-4 w-4' />,
+        },
+        {
+          id: 'recepciones',
+          step: 'Paso 3',
+          category: 'Abastecimiento',
+          title: 'Recepciones de Mercancía',
+          description: 'Recepciones iniciadas automáticamente desde la OC con checklist de transformación/máquina.',
+          badge: 'Ingreso Bodega',
+          href: '/dashboard/compras/recepciones/listado',
+          secondaryHref: '/dashboard/compras/recepciones/nueva',
+          secondaryLabel: '+ Nueva',
+          icon: <IconTruckDelivery className='h-4 w-4' />,
+        },
+        {
+          id: 'calidad-mp',
+          step: 'Paso 4',
+          category: 'Calidad y Lotes',
+          title: 'Control de Calidad MP',
+          description: 'Inspecciones de calidad de materia prima recibida, aprobación y liberación de lotes.',
+          badge: 'Calidad',
+          href: '/dashboard/compras/calidad/listado',
+          secondaryHref: '/dashboard/compras/calidad/nueva',
+          secondaryLabel: '+ Nueva',
+          icon: <IconShieldCheck className='h-4 w-4' />,
+        },
+        {
+          id: 'lotes-mp',
+          step: 'Paso 5A',
+          category: 'Calidad y Lotes',
+          title: 'Lotes para Proceso (MP)',
+          description: 'Lotes de materia prima destinados a transformación, empaque y sellado con control FEFO.',
+          badge: 'Lotes MP-*',
+          href: '/dashboard/compras/lotes/listado',
+          secondaryHref: '/dashboard/compras/lotes/nuevo',
+          secondaryLabel: '+ Nuevo',
+          icon: <IconKey className='h-4 w-4' />,
+        },
+        {
+          id: 'lotes-directos',
+          step: 'Paso 5B',
+          category: 'Calidad y Lotes',
+          title: 'Lotes Comerciales (Directo a Inventario)',
+          description: 'Productos comprados ya procesados que entran directo a bodega comercial para venta.',
+          badge: 'Lotes INV-*',
+          href: '/dashboard/compras/lotes-directos',
+          icon: <IconBox className='h-4 w-4' />,
+        },
+        {
+          id: 'reportes-compras',
+          step: 'Análisis',
+          category: 'Análisis',
+          title: 'Reportes de Compras',
+          description: 'Indicadores de abastecimiento, compras por proveedor y exportaciones corporativas.',
+          badge: 'Analítica',
+          href: '/dashboard/compras/reportes',
+          icon: <IconChartBar className='h-4 w-4' />,
+        },
+      ]}
+      supportTitle='Seguimiento de Inventario de Materia Prima'
+      supportLinks={[
+        { title: 'Stock Actual', href: '/dashboard/inventario/stock', icon: <IconBox className='h-3.5 w-3.5' /> },
+        { title: 'Kardex Movimientos', href: '/dashboard/inventario/historial', icon: <IconHistory className='h-3.5 w-3.5' /> },
+        { title: 'Despachos y Traslados', href: '/dashboard/inventario/movimientos/listado', icon: <IconTruckDelivery className='h-3.5 w-3.5' /> },
+      ]}
+    />
   );
 }

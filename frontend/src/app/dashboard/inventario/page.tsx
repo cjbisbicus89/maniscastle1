@@ -1,189 +1,155 @@
-import PageContainer from '@/components/layout/page-container';
-import { buttonVariants } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { cn } from '@/lib/utils';
+'use client';
+
+import React from 'react';
+import Link from 'next/link';
+import ModuleHubList from '@/components/layout/ModuleHubList';
+import { Button } from '@/components/ui/button';
 import {
-  IconArrowRight,
   IconBox,
   IconChartBar,
   IconHistory,
+  IconKey,
+  IconMapPin,
+  IconPackage,
   IconPlus,
-  IconShieldLock,
+  IconShield,
   IconShoppingCart,
   IconTruckDelivery,
 } from '@tabler/icons-react';
-import Link from 'next/link';
 
-export const metadata = {
-  title: 'Dashboard: Inventario y Alistamiento (Proceso 3)',
-};
-
-const process3Modules = [
-  {
-    step: 'Tiempo Real',
-    title: 'Stock Actual (Bodegas)',
-    description: 'Consulta existencias en tiempo real por producto, almacén, valorizado y stock proyectado.',
-    href: '/dashboard/inventario/stock',
-    icon: IconChartBar,
-    color: 'text-emerald-600',
-  },
-  {
-    step: 'Catálogo Maestro',
-    title: 'Catálogo de Productos',
-    description: 'Crea y administra productos en el sistema (SKU, categoría, precio, lotes FEFO e ingreso de stock inicial).',
-    href: '/dashboard/inventario/productos',
-    icon: IconBox,
-    color: 'text-teal-600',
-  },
-  {
-    step: 'Alistamiento',
-    title: 'Portal de Pedidos B2B',
-    description: 'Portal móvil con PIN por módulo para solicitar despachos de producto terminado (excluye MP).',
-    href: '/pedidos',
-    icon: IconShoppingCart,
-    color: 'text-orange-600',
-  },
-  {
-    step: 'Accesos B2B',
-    title: 'Módulos y PINs',
-    description: 'Crea módulos o vendedores del Portal de Pedidos, asigna su PIN numérico y activa o bloquea accesos.',
-    href: '/dashboard/inventario/modulos',
-    icon: IconShieldLock,
-    color: 'text-emerald-700',
-  },
-  {
-    step: 'Flujo 4 Estados',
-    title: 'Movimientos y Despachos',
-    description: 'Máquina de estados Alistado → Revisado → Despachado → Recibido con Hablador Digital A4.',
-    href: '/dashboard/inventario/movimientos/listado',
-    icon: IconTruckDelivery,
-    color: 'text-indigo-600',
-  },
-  {
-    step: 'Trazabilidad',
-    title: 'Historial de Movimientos (SLE)',
-    description: 'Traza completa de entradas, salidas, consumos y transferencias por documento y lote.',
-    href: '/dashboard/inventario/historial',
-    icon: IconHistory,
-    color: 'text-blue-600',
-  },
-  {
-    step: 'FEFO',
-    title: 'Lotes de Producto Terminado',
-    description: 'Control de vencimientos FEFO, cuarentena y disponibilidad de lotes de PT para despacho.',
-    href: '/dashboard/inventario/lotes-pt/listado',
-    icon: IconBox,
-    color: 'text-purple-600',
-  },
-];
-
-const workflowStages = [
-  { step: '1', name: 'Alistado', detail: 'Pedido desde módulo en borrador', cls: 'border-blue-300 bg-blue-50 text-blue-800' },
-  { step: '2', name: 'Revisado', detail: 'Validación física, canastillas y firmas', cls: 'border-indigo-300 bg-indigo-50 text-indigo-800' },
-  { step: '3', name: 'Despachado', detail: 'Salida hacia módulo con Hablador Digital', cls: 'border-amber-300 bg-amber-50 text-amber-900' },
-  { step: '4', name: 'Recibido', detail: 'Confirmación física del vendedor', cls: 'border-emerald-300 bg-emerald-50 text-emerald-800' },
-];
-
-export default async function InventarioHubPage() {
+export default function InventarioHubPage() {
   return (
-    <PageContainer
-      scrollable={true}
-      pageTitle='Inventario, Alistamiento y Distribución (Proceso 3)'
-      pageHeaderAction={
-        <div className='flex flex-wrap items-center gap-2'>
-          <Link
-            href='/dashboard/inventario/productos'
-            className={cn(buttonVariants({ variant: 'outline' }), 'bg-white text-xs md:text-sm')}
-          >
-            <IconBox className='mr-1.5 h-4 w-4' /> Productos
+    <ModuleHubList
+      title='Inventario, Alistamiento y Distribución'
+      subtitle='Control de stock en tiempo real, lotes FEFO, despachos y las 3 rutas de entrega.'
+      headerIcon={<IconBox className='h-4 w-4' />}
+      headerActions={
+        <>
+          <Link href='/dashboard/inventario/productos'>
+            <Button variant='outline' size='sm' className='h-9 gap-1.5 bg-white text-xs'>
+              <IconPackage className='h-4 w-4' /> Productos
+            </Button>
           </Link>
-          <Link
-            href='/dashboard/inventario/modulos'
-            className={cn(buttonVariants({ variant: 'outline' }), 'bg-white text-xs md:text-sm')}
-          >
-            <IconShieldLock className='mr-1.5 h-4 w-4' /> Módulos y PINs
+          <Link href='/dashboard/inventario/rutas'>
+            <Button variant='outline' size='sm' className='h-9 gap-1.5 bg-white text-xs'>
+              <IconMapPin className='h-4 w-4' /> Rutas (1, 2, 3)
+            </Button>
           </Link>
-          <Link
-            href='/pedidos'
-            className={cn(buttonVariants({ variant: 'outline' }), 'bg-white text-xs md:text-sm')}
-          >
-            <IconShoppingCart className='mr-1.5 h-4 w-4' /> Portal Pedidos
+          <Link href='/pedidos'>
+            <Button variant='outline' size='sm' className='h-9 gap-1.5 bg-white text-xs'>
+              <IconShoppingCart className='h-4 w-4' /> Portal Pedidos
+            </Button>
           </Link>
-          <Link
-            href='/dashboard/inventario/movimientos/nuevo'
-            className={cn(buttonVariants(), 'text-xs md:text-sm')}
-          >
-            <IconPlus className='mr-1.5 h-4 w-4' /> Nuevo Movimiento
+          <Link href='/dashboard/inventario/movimientos/nuevo'>
+            <Button size='sm' className='h-9 gap-1.5 bg-emerald-700 text-xs text-white hover:bg-emerald-800'>
+              <IconPlus className='h-4 w-4' /> Nuevo Movimiento
+            </Button>
           </Link>
-        </div>
+        </>
       }
-    >
-      <div className='space-y-6'>
-        {/* Máquina de Estados Proceso 3 */}
-        <section className='space-y-3'>
-          <div className='flex items-center justify-between'>
-            <h2 className='text-base font-semibold text-slate-900'>
-              Máquina de Estados — Alistamiento y Distribución
-            </h2>
-            <Badge variant='outline' className='border-emerald-950/10 bg-white text-xs text-slate-600'>
-              el sistema Stock Entry
-            </Badge>
-          </div>
-          <div className='grid grid-cols-2 gap-3 lg:grid-cols-4'>
-            {workflowStages.map((stage) => (
-              <div
-                key={stage.step}
-                className={cn('rounded-xl border px-4 py-3 shadow-xs', stage.cls)}
-              >
-                <span className='text-sm font-bold'>
-                  {stage.step}. {stage.name}
-                </span>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {/* Módulos de Inventario */}
-        <section className='space-y-3'>
-          <h2 className='text-base font-semibold text-slate-900'>Módulos Operativos</h2>
-          <div className='grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3'>
-            {process3Modules.map((mod) => {
-              const Icon = mod.icon;
-              return (
-                <Card
-                  key={mod.href}
-                  className='flex flex-col justify-between rounded-xl border border-emerald-950/10 bg-white shadow-xs transition hover:border-emerald-500/40 hover:shadow-md'
-                >
-                  <CardHeader className='space-y-2.5 pb-3'>
-                    <div className='flex items-center justify-between'>
-                      <Icon className={cn('h-5 w-5', mod.color)} />
-                      <Badge variant='secondary' className='text-[11px]'>
-                        {mod.step}
-                      </Badge>
-                    </div>
-                    <CardTitle className='text-base font-semibold text-slate-900'>
-                      {mod.title}
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className='pt-0'>
-                    <Link
-                      href={mod.href}
-                      className={cn(
-                        buttonVariants({ variant: 'outline', size: 'sm' }),
-                        'w-full justify-between border-slate-200 bg-white text-slate-700 hover:bg-emerald-50 hover:text-emerald-800'
-                      )}
-                    >
-                      <span>Abrir módulo</span>
-                      <IconArrowRight className='h-4 w-4' />
-                    </Link>
-                  </CardContent>
-                </Card>
-              );
-            })}
-          </div>
-        </section>
-      </div>
-    </PageContainer>
+      workflowStrip={[
+        { step: '1.', label: 'Alistado', tone: 'blue' },
+        { step: '2.', label: 'Revisado', tone: 'indigo' },
+        { step: '3.', label: 'Despachado', tone: 'amber' },
+        { step: '4.', label: 'Recibido', tone: 'emerald' },
+      ]}
+      categories={['Stock y Catálogo', 'Despachos y Rutas', 'Lotes FEFO', 'Accesos B2B']}
+      items={[
+        {
+          id: 'stock-actual',
+          step: '01',
+          category: 'Stock y Catálogo',
+          title: 'Stock Actual (Bodegas)',
+          description: 'Existencias en tiempo real por bodega, origen (Ya Procesado vs Proceso MP vs PT), FEFO y bajas.',
+          badge: 'Tiempo Real',
+          href: '/dashboard/inventario/stock',
+          icon: <IconChartBar className='h-4 w-4' />,
+        },
+        {
+          id: 'catalogo-productos',
+          step: '02',
+          category: 'Stock y Catálogo',
+          title: 'Catálogo de Productos',
+          description: 'Maestro de productos, categorías, precios, unidades de medida e ingreso inicial de stock.',
+          badge: 'Catálogo Maestro',
+          href: '/dashboard/inventario/productos',
+          icon: <IconPackage className='h-4 w-4' />,
+        },
+        {
+          id: 'kardex-movimientos',
+          step: '03',
+          category: 'Stock y Catálogo',
+          title: 'Kardex / Historial de Movimientos',
+          description: 'Trazabilidad detallada de cada entrada, salida, traslado y saldo posterior por lote.',
+          badge: 'Trazabilidad',
+          href: '/dashboard/inventario/historial',
+          icon: <IconHistory className='h-4 w-4' />,
+        },
+        {
+          id: 'despachos-traslados',
+          step: '04',
+          category: 'Despachos y Rutas',
+          title: 'Despachos y Traslados',
+          description: 'Control de alistamiento, revisión, canastillas, punto de despacho y tarjeta imprimible.',
+          badge: 'Flujo 4 Estados',
+          href: '/dashboard/inventario/movimientos/listado',
+          secondaryHref: '/dashboard/inventario/movimientos/nuevo',
+          secondaryLabel: '+ Nuevo',
+          icon: <IconTruckDelivery className='h-4 w-4' />,
+        },
+        {
+          id: 'rutas-entrega',
+          step: '05',
+          category: 'Despachos y Rutas',
+          title: 'Rutas de Entrega (Ruta 1, 2 y 3)',
+          description: 'Configuración de las 3 rutas, placas de vehículos, conductores, horarios y planilla diaria.',
+          badge: 'Logística',
+          href: '/dashboard/inventario/rutas',
+          icon: <IconMapPin className='h-4 w-4' />,
+        },
+        {
+          id: 'lotes-fabricados',
+          step: '06',
+          category: 'Lotes FEFO',
+          title: 'Lotes Fabricados (Producto Terminado)',
+          description: 'Lotes de producto terminado, vencimientos FEFO, códigos QR y control de cuarentena.',
+          badge: 'FEFO PT',
+          href: '/dashboard/inventario/lotes-pt/listado',
+          secondaryHref: '/dashboard/inventario/lotes-pt/nuevo',
+          secondaryLabel: '+ Nuevo',
+          icon: <IconKey className='h-4 w-4' />,
+        },
+        {
+          id: 'lotes-comerciales',
+          step: '07',
+          category: 'Lotes FEFO',
+          title: 'Lotes Comerciales (Directo a Inventario)',
+          description: 'Productos comprados ya procesados que ingresan directo para venta sin empaque.',
+          badge: 'Ingreso Directo',
+          href: '/dashboard/compras/lotes-directos',
+          icon: <IconBox className='h-4 w-4' />,
+        },
+        {
+          id: 'portal-pedidos',
+          step: '08',
+          category: 'Accesos B2B',
+          title: 'Portal de Pedidos B2B',
+          description: 'Portal de solicitud de pedidos para puntos de venta y módulos con PIN.',
+          badge: 'Alistamiento',
+          href: '/pedidos',
+          icon: <IconShoppingCart className='h-4 w-4' />,
+        },
+        {
+          id: 'modulos-pins',
+          step: '09',
+          category: 'Accesos B2B',
+          title: 'Módulos y PINs',
+          description: 'Administración de puntos de venta autorizados y códigos PIN de acceso.',
+          badge: 'Accesos',
+          href: '/dashboard/inventario/modulos',
+          icon: <IconShield className='h-4 w-4' />,
+        },
+      ]}
+    />
   );
 }
