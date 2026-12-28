@@ -143,6 +143,7 @@ export class RbacSeedService implements OnApplicationBootstrap {
     if (roleCount > 0 && menuCount > 0) {
       await this.ensureComprasModulesSynced();
       await this.ensureProfessionalMenuSynced();
+      await this.ensureFinalBlocksAndPermissionsSynced();
       this.logger.log(`RBAC PostgreSQL listo (${roleCount} roles, ${await this.menuRepo.count()} ítems de menú).`);
       return;
     }
@@ -150,8 +151,9 @@ export class RbacSeedService implements OnApplicationBootstrap {
     const roleMap = await this.seedRoles();
     const menuMap = await this.seedMenuTree(INITIAL_MENU_TREE, null);
     await this.seedDefaultPermissions(roleMap, Array.from(menuMap.values()));
+    await this.ensureFinalBlocksAndPermissionsSynced();
     await this.seedAdminUser(roleMap.get('ADMIN'));
-    this.logger.log(`Seed RBAC Clean Architecture completado (${roleMap.size} roles, ${menuMap.size} ítems).`);
+    this.logger.log(`Seed RBAC Clean Architecture completado (${roleMap.size} roles, ${await this.menuRepo.count()} ítems).`);
   }
 
   /**
@@ -436,6 +438,221 @@ export class RbacSeedService implements OnApplicationBootstrap {
     }
   }
 
+  /**
+   * Garantiza de forma idempotente que los bloques finales (Maestros y Catálogos,
+   * Datos de la Empresa, Gestor de Correos, Lotes Comerciales), sus permisos RBAC
+   * para los 8 roles y la desactivación temporal de Facturación / duplicados en Compras
+   * se mantengan siempre en cualquier instalación o reinicio.
+   */
+  private async ensureFinalBlocksAndPermissionsSynced(): Promise<void> {
+    const upsertMenu = async (spec: {
+      code: string;
+      title: string;
+      url: string;
+      icon: string;
+      parentId: string | null;
+      sortOrder: number;
+      shortcut?: string;
+    }): Promise<RbacMenuItemEntity> => {
+      let item = await this.menuRepo.findOne({ where: { code: spec.code } });
+      if (!item) {
+        item = await this.menuRepo.save(
+          this.menuRepo.create({
+            code: spec.code,
+            title: spec.title,
+            url: spec.url,
+            icon: spec.icon,
+            parentId: spec.parentId,
+            sortOrder: spec.sortOrder,
+            shortcut: spec.shortcut || null,
+            isActive: true,
+          }),
+        );
+      } else if (item.parentId !== spec.parentId) {
+        item.parentId = spec.parentId;
+        item.sortOrder = spec.sortOrder;
+        await this.menuRepo.save(item);
+      }
+      return item;
+    };
+
+    const grantIfMissing = async (
+      roleCode: string,
+      menuCode: string,
+      flags: [boolean, boolean, boolean, boolean],
+    ) => {
+      const [role, menu] = await Promise.all([
+        this.roleRepo.findOne({ where: { code: roleCode } }),
+        this.menuRepo.findOne({ where: { code: menuCode } }),
+      ]);
+      if (!role || !menu) return;
+      const exists = await this.permRepo.findOne({
+        where: { roleId: role.id, menuItemId: menu.id },
+      });
+      if (!exists) {
+        await this.permRepo.save(
+          this.permRepo.create({
+            roleId: role.id,
+            menuItemId: menu.id,
+            canView: flags[0],
+            canCreate: flags[1],
+            canEdit: flags[2],
+            canDelete: flags[3],
+          }),
+        );
+      }
+    };
+
+    // 1. Módulo padre Maestros y Catálogos + sus 7 CRUDs
+    const maestrosRoot = await upsertMenu({
+      code: 'maestros',
+      title: 'Maestros y Catálogos',
+      url: '/dashboard/maestros',
+      icon: 'command',
+      parentId: null,
+      sortOrder: 65,
+      shortcut: 'm,c',
+    });
+
+    await upsertMenu({
+      code: 'inventario.productos',
+      title: 'Catálogo de Productos',
+      url: '/dashboard/inventario/productos',
+      icon: 'product',
+      parentId: maestrosRoot.id,
+      sortOrder: 10,
+      shortcut: 'i,p',
+    });
+
+    const maestrosChildren = [
+      { code: 'maestros.clientes', title: 'Clientes', url: '/dashboard/maestros/clientes', icon: 'users', sortOrder: 20, shortcut: 'm,l' },
+      { code: 'maestros.proveedores', title: 'Proveedores', url: '/dashboard/compras/proveedores', icon: 'users', sortOrder: 30, shortcut: 'm,p' },
+      { code: 'maestros.bodegas', title: 'Bodegas y Almacenes', url: '/dashboard/maestros/bodegas', icon: 'package', sortOrder: 40, shortcut: 'm,b' },
+      { code: 'maestros.estaciones', title: 'Máquinas y Estaciones', url: '/dashboard/produccion/estaciones/listado', icon: 'workspace', sortOrder: 50, shortcut: 'm,e' },
+      { code: 'maestros.rutas', title: 'Rutas de Entrega', url: '/dashboard/inventario/rutas', icon: 'post', sortOrder: 60, shortcut: 'm,r' },
+      { code: 'maestros.modulos', title: 'Módulos y PINs', url: '/dashboard/inventario/modulos', icon: 'shield', sortOrder: 70, shortcut: 'm,n' },
+    ];
+    for (const child of maestrosChildren) {
+      await upsertMenu({ ...child, parentId: maestrosRoot.id });
+    }
+
+    // 2. Bloques administrativos (Datos de la Empresa y Gestor de Correos) y Lotes Comerciales
+    const adminRoot = await this.menuRepo.findOne({ where: { code: 'administracion' } });
+    if (adminRoot) {
+      await upsertMenu({
+        code: 'admin_empresa',
+        title: 'Datos de la Empresa',
+        url: '/dashboard/empresa',
+        icon: 'settings',
+        parentId: adminRoot.id,
+        sortOrder: 5,
+      });
+      await upsertMenu({
+        code: 'admin_correos',
+        title: 'Gestor de Correos',
+        url: '/dashboard/correos',
+        icon: 'mail',
+        parentId: adminRoot.id,
+        sortOrder: 45,
+      });
+    }
+
+    const invRoot = await this.menuRepo.findOne({ where: { code: 'inventario' } });
+    if (invRoot) {
+      await upsertMenu({
+        code: 'compras.lotes_directos',
+        title: 'Lotes Comerciales',
+        url: '/dashboard/compras/lotes-directos',
+        icon: 'package',
+        parentId: invRoot.id,
+        sortOrder: 45,
+      });
+    }
+
+    // 3. Desactivar duplicados en Compras (Proveedores y Reportes de Compras) y Facturación temporalmente
+    for (const inactiveCode of ['compras.proveedores', 'compras.reportes', 'facturacion']) {
+      const node = await this.menuRepo.findOne({ where: { code: inactiveCode } });
+      if (node && node.isActive) {
+        node.isActive = false;
+        await this.menuRepo.save(node);
+      }
+    }
+
+    // 4. Matriz de permisos RBAC garantizada para los 8 roles en todos los bloques finales
+    const finalGrants: Array<[string, string, [boolean, boolean, boolean, boolean]]> = [
+      // ADMIN — acceso total a todos los bloques nuevos
+      ['ADMIN', 'maestros', [true, true, true, true]],
+      ['ADMIN', 'inventario.productos', [true, true, true, true]],
+      ['ADMIN', 'maestros.clientes', [true, true, true, true]],
+      ['ADMIN', 'maestros.proveedores', [true, true, true, true]],
+      ['ADMIN', 'maestros.bodegas', [true, true, true, true]],
+      ['ADMIN', 'maestros.estaciones', [true, true, true, true]],
+      ['ADMIN', 'maestros.rutas', [true, true, true, true]],
+      ['ADMIN', 'maestros.modulos', [true, true, true, true]],
+      ['ADMIN', 'admin_empresa', [true, true, true, true]],
+      ['ADMIN', 'admin_correos', [true, true, true, true]],
+      ['ADMIN', 'compras.lotes_directos', [true, true, true, true]],
+
+      // Hub Maestros visible para todos los roles (evita Error 403)
+      ['AUDITOR', 'maestros', [true, false, false, false]],
+      ['CALIDAD', 'maestros', [true, false, false, false]],
+      ['COMPRAS', 'maestros', [true, false, false, false]],
+      ['CONSULTA', 'maestros', [true, false, false, false]],
+      ['INVENTARIO', 'maestros', [true, false, false, false]],
+      ['PRODUCCION', 'maestros', [true, false, false, false]],
+      ['VENTAS', 'maestros', [true, false, false, false]],
+
+      // Clientes
+      ['VENTAS', 'maestros.clientes', [true, true, true, false]],
+      ['AUDITOR', 'maestros.clientes', [true, false, false, false]],
+      ['CONSULTA', 'maestros.clientes', [true, false, false, false]],
+
+      // Proveedores
+      ['COMPRAS', 'maestros.proveedores', [true, true, true, false]],
+      ['CALIDAD', 'maestros.proveedores', [true, false, false, false]],
+      ['INVENTARIO', 'maestros.proveedores', [true, false, false, false]],
+      ['AUDITOR', 'maestros.proveedores', [true, false, false, false]],
+      ['CONSULTA', 'maestros.proveedores', [true, false, false, false]],
+
+      // Bodegas y Almacenes
+      ['INVENTARIO', 'maestros.bodegas', [true, true, true, false]],
+      ['COMPRAS', 'maestros.bodegas', [true, false, false, false]],
+      ['PRODUCCION', 'maestros.bodegas', [true, false, false, false]],
+      ['VENTAS', 'maestros.bodegas', [true, false, false, false]],
+      ['CALIDAD', 'maestros.bodegas', [true, false, false, false]],
+      ['AUDITOR', 'maestros.bodegas', [true, false, false, false]],
+      ['CONSULTA', 'maestros.bodegas', [true, false, false, false]],
+
+      // Máquinas y Estaciones
+      ['PRODUCCION', 'maestros.estaciones', [true, true, true, false]],
+      ['CALIDAD', 'maestros.estaciones', [true, false, false, false]],
+      ['AUDITOR', 'maestros.estaciones', [true, false, false, false]],
+      ['CONSULTA', 'maestros.estaciones', [true, false, false, false]],
+
+      // Rutas de Entrega
+      ['INVENTARIO', 'maestros.rutas', [true, true, true, false]],
+      ['VENTAS', 'maestros.rutas', [true, true, true, false]],
+      ['AUDITOR', 'maestros.rutas', [true, false, false, false]],
+      ['CONSULTA', 'maestros.rutas', [true, false, false, false]],
+
+      // Módulos y PINs
+      ['INVENTARIO', 'maestros.modulos', [true, true, true, false]],
+      ['AUDITOR', 'maestros.modulos', [true, false, false, false]],
+      ['CONSULTA', 'maestros.modulos', [true, false, false, false]],
+
+      // Catálogo de Productos para Auditor + Lotes Comerciales para Inventario/Compras/Ventas
+      ['AUDITOR', 'inventario.productos', [true, false, false, false]],
+      ['INVENTARIO', 'compras.lotes_directos', [true, true, true, false]],
+      ['COMPRAS', 'compras.lotes_directos', [true, true, false, false]],
+      ['VENTAS', 'compras.lotes_directos', [true, false, false, false]],
+      ['AUDITOR', 'compras.lotes_directos', [true, false, false, false]],
+      ['CONSULTA', 'compras.lotes_directos', [true, false, false, false]],
+    ];
+
+    for (const [roleCode, menuCode, flags] of finalGrants) {
+      await grantIfMissing(roleCode, menuCode, flags);
+    }
+  }
   private async seedRoles(): Promise<Map<string, RbacRoleEntity>> {
     const map = new Map<string, RbacRoleEntity>();
     for (const r of INITIAL_ROLES) {
