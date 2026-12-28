@@ -54,6 +54,37 @@ export default function NuevaOrdenPage() {
   const [showOrderDetails, setShowOrderDetails] = useState<boolean>(true);
   const itemCardRefs = useRef<Array<HTMLDivElement | null>>([]);
   const [highlightedItemIndex, setHighlightedItemIndex] = useState<number | null>(null);
+  const [orderType, setOrderType] = useState<'PROCESO' | 'DIRECTO'>('PROCESO');
+
+  const handleOrderTypeChange = (nextType: 'PROCESO' | 'DIRECTO') => {
+    setOrderType(nextType);
+    const targetWh = nextType === 'DIRECTO' ? 'Bodega PT Principal - MC' : 'Bodega MP Principal - MC';
+    setFormData((prev) => ({
+      ...prev,
+      items: prev.items.map((it) => ({
+        ...it,
+        warehouse: !it.warehouse || it.warehouse.includes('Principal') ? targetWh : it.warehouse,
+      })),
+    }));
+  };
+
+  const handleSupplierChange = async (supplierValue: string) => {
+    setFormData((prev) => ({ ...prev, supplier: supplierValue }));
+    if (!supplierValue) return;
+    try {
+      const supRes = await fetchClient<any>(`/api/resource/Supplier/${encodeURIComponent(supplierValue)}`);
+      const supDoc = supRes?.data?.data || supRes?.data || supRes;
+      const foundEmail = String(supDoc?.email_id || '').trim();
+      if (foundEmail) {
+        setFormData((prev) => ({
+          ...prev,
+          contact_email: prev.contact_email?.trim() ? prev.contact_email : foundEmail,
+        }));
+      }
+    } catch {
+      // Si el proveedor no tiene correo registrado, el usuario puede escribirlo manualmente
+    }
+  };
 
   const [formData, setFormData] = useState<PurchaseOrderFormData>({
     supplier: '',
@@ -218,17 +249,36 @@ export default function NuevaOrdenPage() {
       setLoading(true);
       setError(null);
 
+      const typeTag =
+        orderType === 'DIRECTO'
+          ? '[TIPO_OC:DIRECTO] Producto ya procesado — ingreso directo a inventario'
+          : '[TIPO_OC:PROCESO] Materia prima para transformación / empaque y sellos';
+      const defaultWh =
+        orderType === 'DIRECTO' ? 'Bodega PT Principal - MC' : 'Bodega MP Principal - MC';
+      const cleanRemarks = String(formData.remarks || '').trim();
+      const taggedRemarks = cleanRemarks.includes('[TIPO_OC:')
+        ? cleanRemarks
+        : cleanRemarks
+          ? `${typeTag} | ${cleanRemarks}`
+          : typeTag;
+
       const response = await purchaseManagementService.createPurchaseOrder({
         ...formData,
-        items: validItems,
+        remarks: taggedRemarks,
+        items: validItems.map((it) => ({
+          ...it,
+          warehouse: it.warehouse || defaultWh,
+        })),
       });
       if (response.success) {
         const createdPo = (response as any)?.data;
         const poName = createdPo?.name || '';
-        const autoReceiptName = createdPo?._auto_receipt?.name || (response as any)?._auto_receipt?.name;
+        const autoReceipt = createdPo?._auto_receipt || (response as any)?._auto_receipt;
+        const autoReceiptName = autoReceipt?.name;
+        const sentEmail = autoReceipt?.supplier_email || formData.contact_email?.trim();
         if (autoReceiptName) {
           toast.success(
-            `Orden ${poName} creada y Recepción ${autoReceiptName} iniciada automáticamente.`,
+            `Orden ${poName} creada${sentEmail ? ` · Correo enviado a ${sentEmail}` : ''} · Recepción ${autoReceiptName} iniciada automáticamente.`,
           );
         } else {
           toast.success(t('common:saved_successfully'));
@@ -343,14 +393,49 @@ export default function NuevaOrdenPage() {
             {showOrderDetails && (
               <>
                 <Separator />
-                <CardContent className="overflow-visible p-3.5 sm:p-4">
+                <CardContent className="overflow-visible space-y-3 p-3.5 sm:p-4">
+                  {/* Selector de Tipo de Orden de Compra + Aviso de Correo Automático */}
+                  <div className="grid grid-cols-1 gap-2 rounded-lg border border-emerald-950/10 bg-emerald-50/40 p-2.5 sm:grid-cols-2">
+                    <button
+                      type="button"
+                      onClick={() => handleOrderTypeChange('PROCESO')}
+                      className={`flex flex-col items-start rounded-lg border px-3 py-2 text-left transition ${
+                        orderType === 'PROCESO'
+                          ? 'border-emerald-700 bg-white shadow-xs ring-1 ring-emerald-700/30'
+                          : 'border-transparent bg-white/60 hover:bg-white'
+                      }`}
+                    >
+                      <span className="text-xs font-bold text-emerald-900">
+                        Compra para Proceso / Empaque (MP)
+                      </span>
+                      <span className="text-[11px] text-slate-600">
+                        Materia prima que pasa por máquina, receta y sellos → Bodega MP · Lote MP-*
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleOrderTypeChange('DIRECTO')}
+                      className={`flex flex-col items-start rounded-lg border px-3 py-2 text-left transition ${
+                        orderType === 'DIRECTO'
+                          ? 'border-emerald-700 bg-white shadow-xs ring-1 ring-emerald-700/30'
+                          : 'border-transparent bg-white/60 hover:bg-white'
+                      }`}
+                    >
+                      <span className="text-xs font-bold text-emerald-900">
+                        Compra Producto Ya Procesado (Directo a Inventario)
+                      </span>
+                      <span className="text-[11px] text-slate-600">
+                        Producto comprado listo para venta sin transformación → Bodega PT · Lote INV-*
+                      </span>
+                    </button>
+                  </div>
                   <div className="grid grid-cols-1 gap-x-3 gap-y-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
                     {/* Fila 1 */}
                     <div className="space-y-1">
                       <RelatedSelect
                         label={t('purchase_order.supplier')}
                         value={formData.supplier}
-                        onChange={(value) => setFormData({ ...formData, supplier: value })}
+                        onChange={handleSupplierChange}
                         entityType="supplier"
                         placeholder={t('purchase_order.select_supplier')}
                         required

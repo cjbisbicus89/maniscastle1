@@ -30,6 +30,39 @@ export default function RecetasNuevaPage() {
   const [error, setError] = useState<string | null>(null);
   const [highlightedIndex, setHighlightedIndex] = useState<number | null>(null);
   const itemRowRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const [childProcesses, setChildProcesses] = useState<
+    Array<{ step: number; name: string; workstation: string; qty: number; time_mins: number; requires_validation: boolean }>
+  >([
+    { step: 1, name: 'Selección y Pesaje de Materia Prima', workstation: 'Estación Selección', qty: 1, time_mins: 15, requires_validation: true },
+    { step: 2, name: 'Empaque y Sellado', workstation: 'Máquina Empacadora', qty: 1, time_mins: 20, requires_validation: true },
+  ]);
+
+  const applyRecipeTemplate = (tpl: 'TOSTADO_EMPAQUE' | 'MEZCLA_FRUTOS' | 'REEMPAQUE') => {
+    if (tpl === 'TOSTADO_EMPAQUE') {
+      setFormData((prev) => ({ ...prev, quantity: 10, process_loss_percentage: 3 }));
+      setChildProcesses([
+        { step: 1, name: 'Selección y Limpieza', workstation: 'Mesa Selección', qty: 10, time_mins: 15, requires_validation: true },
+        { step: 2, name: 'Tostado / Horneado', workstation: 'Horno Tostador', qty: 10, time_mins: 35, requires_validation: true },
+        { step: 3, name: 'Enfriamiento y Empaque con Sellos', workstation: 'Máquina Empacadora', qty: 10, time_mins: 20, requires_validation: true },
+      ]);
+      toast.success('Plantilla "Tostado + Empaque y Sellos" aplicada.');
+    } else if (tpl === 'MEZCLA_FRUTOS') {
+      setFormData((prev) => ({ ...prev, quantity: 20, process_loss_percentage: 2 }));
+      setChildProcesses([
+        { step: 1, name: 'Pesaje de Ingredientes (Hijos MP)', workstation: 'Báscula Industrial', qty: 20, time_mins: 10, requires_validation: true },
+        { step: 2, name: 'Mezclado Homogéneo', workstation: 'Mezcladora Planta', qty: 20, time_mins: 15, requires_validation: true },
+        { step: 3, name: 'Dosificado, Sellado y Etiquetado', workstation: 'Máquina Empacadora', qty: 20, time_mins: 25, requires_validation: true },
+      ]);
+      toast.success('Plantilla "Mezcla Frutos Secos + Empaque" aplicada.');
+    } else {
+      setFormData((prev) => ({ ...prev, quantity: 10, process_loss_percentage: 1 }));
+      setChildProcesses([
+        { step: 1, name: 'Verificación de Calidad y Lote', workstation: 'Control Calidad', qty: 10, time_mins: 10, requires_validation: true },
+        { step: 2, name: 'Reempaque y Colocación de Sellos', workstation: 'Máquina Selladora', qty: 10, time_mins: 15, requires_validation: true },
+      ]);
+      toast.success('Plantilla "Reempaque y Sellado Directo" aplicada.');
+    }
+  };
   
   const [formData, setFormData] = useState<BOMFormData>({
     item: '',
@@ -165,8 +198,22 @@ export default function RecetasNuevaPage() {
       // Finalmente, limpiar decimales microscópicos de javascript (ej: 33.3333333%)
       finalLossPercentage = parseFloat(finalLossPercentage.toFixed(4));
       
+      const processNotes =
+        childProcesses.length > 0
+          ? `[HIJOS_PROCESO] ${childProcesses
+              .map(
+                (cp, i) =>
+                  `${i + 1}. ${cp.name} (Estación: ${cp.workstation}, Cant: ${cp.qty}, ${cp.time_mins} min${cp.requires_validation ? ', Validación OK' : ''})`,
+              )
+              .join(' | ')}`
+          : '';
+      const mergedDescription = [formData.description?.trim(), processNotes]
+        .filter(Boolean)
+        .join('\n');
+
       const submitData = {
         ...formData,
+        description: mergedDescription,
         quantity: finalQuantity,
         process_loss_percentage: finalLossPercentage,
         process_loss_qty: finalLossQty,
@@ -613,6 +660,127 @@ export default function RecetasNuevaPage() {
               )}
             </div>
           </div>
+
+          {/* Plantilla de Recetas e Hijos de Procesos (Sub-procesos por Estación) */}
+          <Card className="rounded-xl border-emerald-950/10 bg-white shadow-xs dark:bg-card">
+            <CardHeader className="flex flex-col gap-2 border-b border-emerald-950/10 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <CardTitle className="text-sm font-semibold text-emerald-950">
+                  Plantilla de Receta e Hijos de Procesos (Estaciones)
+                </CardTitle>
+                <p className="text-[11px] text-muted-foreground">
+                  Aplica una plantilla predefinida o configura los sub-procesos hijos, cantidades y validación por estación.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                <Button type="button" size="sm" variant="outline" className="h-8 text-xs" onClick={() => applyRecipeTemplate('TOSTADO_EMPAQUE')}>
+                  Tostado + Empaque
+                </Button>
+                <Button type="button" size="sm" variant="outline" className="h-8 text-xs" onClick={() => applyRecipeTemplate('MEZCLA_FRUTOS')}>
+                  Mezcla Frutos Secos
+                </Button>
+                <Button type="button" size="sm" variant="outline" className="h-8 text-xs" onClick={() => applyRecipeTemplate('REEMPAQUE')}>
+                  Reempaque y Sellos
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-3 p-4">
+              {childProcesses.map((cp, idx) => (
+                <div
+                  key={idx}
+                  className="grid grid-cols-1 gap-2 rounded-lg border border-emerald-950/10 bg-slate-50/60 p-2.5 sm:grid-cols-12 sm:items-end"
+                >
+                  <div className="sm:col-span-4">
+                    <Label className="text-[11px]">Hijo / Sub-proceso #{idx + 1}</Label>
+                    <Input
+                      value={cp.name}
+                      onChange={(e) => {
+                        const next = [...childProcesses];
+                        next[idx] = { ...next[idx], name: e.target.value };
+                        setChildProcesses(next);
+                      }}
+                      placeholder="Ej. Empaque y sellado"
+                      className="h-8 bg-white text-xs"
+                    />
+                  </div>
+                  <div className="sm:col-span-3">
+                    <Label className="text-[11px]">Estación de Trabajo</Label>
+                    <Input
+                      value={cp.workstation}
+                      onChange={(e) => {
+                        const next = [...childProcesses];
+                        next[idx] = { ...next[idx], workstation: e.target.value };
+                        setChildProcesses(next);
+                      }}
+                      placeholder="Máquina / Estación"
+                      className="h-8 bg-white text-xs"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <Label className="text-[11px]">Cantidad</Label>
+                    <Input
+                      type="number"
+                      min={0}
+                      value={cp.qty}
+                      onChange={(e) => {
+                        const next = [...childProcesses];
+                        next[idx] = { ...next[idx], qty: Number(e.target.value || 0) };
+                        setChildProcesses(next);
+                      }}
+                      className="h-8 bg-white text-xs"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <Label className="text-[11px]">Minutos</Label>
+                    <Input
+                      type="number"
+                      min={1}
+                      value={cp.time_mins}
+                      onChange={(e) => {
+                        const next = [...childProcesses];
+                        next[idx] = { ...next[idx], time_mins: Number(e.target.value || 1) };
+                        setChildProcesses(next);
+                      }}
+                      className="h-8 bg-white text-xs"
+                    />
+                  </div>
+                  <div className="flex justify-end sm:col-span-1">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setChildProcesses(childProcesses.filter((_, i) => i !== idx))}
+                      className="h-8 w-8 border-red-200 p-0 text-red-700 hover:bg-red-50"
+                    >
+                      <IconTrash className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                </div>
+              ))}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-8 gap-1.5 border-emerald-700/30 text-xs text-emerald-800 hover:bg-emerald-50"
+                onClick={() =>
+                  setChildProcesses([
+                    ...childProcesses,
+                    {
+                      step: childProcesses.length + 1,
+                      name: '',
+                      workstation: 'Estación Planta',
+                      qty: Number(formData.quantity || 1),
+                      time_mins: 15,
+                      requires_validation: true,
+                    },
+                  ])
+                }
+              >
+                <IconPlus className="h-3.5 w-3.5" />
+                Agregar Hijo de Proceso
+              </Button>
+            </CardContent>
+          </Card>
         </form>
       </div>
     </PageContainer>

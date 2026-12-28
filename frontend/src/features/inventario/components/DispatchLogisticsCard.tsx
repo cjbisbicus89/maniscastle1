@@ -13,14 +13,30 @@ import deliveryRoutesService, {
   DispatchAssignment,
 } from '@/features/inventario/services/delivery-routes.service';
 import {
+  IconBuildingWarehouse,
   IconCar,
   IconCheck,
   IconClock,
   IconEdit,
   IconMapPin,
+  IconPrinter,
   IconTruckDelivery,
   IconUser,
 } from '@tabler/icons-react';
+
+function extractDispatchPoint(notes?: string): { point: string; cleanNotes: string } {
+  const raw = String(notes || '');
+  const m = raw.match(/\[PUNTO_DESPACHO:([^\]]+)\]\s*/i);
+  if (m) {
+    return { point: m[1].trim(), cleanNotes: raw.replace(m[0], '').trim() };
+  }
+  return { point: 'Bodega PT Principal - MC', cleanNotes: raw.trim() };
+}
+
+function formatRouteNumber(routeCode: string): string {
+  const m = String(routeCode || '').match(/(\d+)/);
+  return m ? `RUTA ${m[1]}` : String(routeCode || 'RUTA 1').toUpperCase();
+}
 
 interface DispatchLogisticsCardProps {
   stockEntryId: string;
@@ -43,6 +59,7 @@ export function DispatchLogisticsCard({
 
   const [form, setForm] = useState({
     route_code: 'RUTA-1',
+    dispatch_point: 'Bodega PT Principal - MC',
     vehicle_plate: '',
     vehicle_type: '',
     driver_name: '',
@@ -67,8 +84,10 @@ export function DispatchLogisticsCard({
         setAssignment(existing);
 
         if (existing) {
+          const parsed = extractDispatchPoint(existing.notes);
           setForm({
             route_code: existing.route_code || 'RUTA-1',
+            dispatch_point: parsed.point,
             vehicle_plate: existing.vehicle_plate || '',
             vehicle_type: existing.vehicle_type || '',
             driver_name: existing.driver_name || '',
@@ -76,12 +95,13 @@ export function DispatchLogisticsCard({
             driver_id_number: existing.driver_id_number || '',
             dispatch_date: existing.dispatch_date || dispatchDate || todayIso(),
             departure_time: existing.departure_time || '',
-            notes: existing.notes || '',
+            notes: parsed.cleanNotes,
           });
         } else if (rList.length > 0) {
           const first = rList[0];
           setForm({
             route_code: first.code,
+            dispatch_point: 'Bodega PT Principal - MC',
             vehicle_plate: first.default_vehicle_plate || '',
             vehicle_type: first.default_vehicle_type || '',
             driver_name: first.default_driver_name || '',
@@ -128,11 +148,19 @@ export function DispatchLogisticsCard({
     setSaving(true);
     try {
       const matched = routes.find((r) => r.code === form.route_code);
+      const packedNotes = `[PUNTO_DESPACHO:${form.dispatch_point.trim() || 'Bodega PT Principal - MC'}] ${form.notes.trim()}`.trim();
       const saved = await deliveryRoutesService.upsertAssignment(stockEntryId, {
-        ...form,
+        route_code: form.route_code,
         route_name: matched?.name || form.route_code,
+        vehicle_plate: form.vehicle_plate,
+        vehicle_type: form.vehicle_type,
+        driver_name: form.driver_name,
+        driver_phone: form.driver_phone,
+        driver_id_number: form.driver_id_number,
         dispatch_date: form.dispatch_date || dispatchDate || todayIso(),
+        departure_time: form.departure_time,
         destination_module: destinationModule || '',
+        notes: packedNotes,
       });
       setAssignment(saved);
       setEditing(false);
@@ -142,6 +170,88 @@ export function DispatchLogisticsCard({
     } finally {
       setSaving(false);
     }
+  };
+
+  const handlePrintDispatchCard = () => {
+    const active = assignment;
+    const parsed = extractDispatchPoint(active?.notes || form.notes);
+    const dispatchPoint = active ? parsed.point : form.dispatch_point;
+    const routeCode = active?.route_code || form.route_code || 'RUTA-1';
+    const routeBadge = formatRouteNumber(routeCode);
+    const routeName = active?.route_name || routeBadge;
+    const plate = active?.vehicle_plate || form.vehicle_plate || 'Sin placa';
+    const vType = active?.vehicle_type || form.vehicle_type || 'Vehículo reparto';
+    const driver = active?.driver_name || form.driver_name || 'Sin asignar';
+    const phone = active?.driver_phone || form.driver_phone || '—';
+    const dateVal = active?.dispatch_date || form.dispatch_date || todayIso();
+    const timeVal = active?.departure_time || form.departure_time || 'Por definir';
+    const dest = destinationModule || active?.destination_module || 'Punto de entrega';
+
+    const win = window.open('', '_blank', 'width=820,height=640');
+    if (!win) {
+      toast.error('Permite ventanas emergentes para imprimir la Tarjeta de Despacho.');
+      return;
+    }
+    win.document.write(`<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <title>Tarjeta de Despacho - ${stockEntryId}</title>
+  <style>
+    * { box-sizing: border-box; font-family: Arial, Helvetica, sans-serif; }
+    body { margin: 20px; background: #fff; color: #111; }
+    .card { border: 2px solid #111; border-radius: 10px; padding: 18px 22px; max-width: 720px; margin: 0 auto; position: relative; }
+    .top { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #047857; padding-bottom: 12px; margin-bottom: 14px; }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand img { height: 48px; }
+    .brand h1 { margin: 0; font-size: 16px; color: #065f46; }
+    .brand p { margin: 2px 0 0; font-size: 11px; color: #444; text-transform: uppercase; font-weight: 700; }
+    .route-box { border: 2px solid #111; border-radius: 8px; padding: 8px 16px; text-align: center; background: #f3f4f6; }
+    .route-box .num { font-size: 22px; font-weight: 900; letter-spacing: 1px; }
+    .route-box .sub { font-size: 10px; color: #333; margin-top: 2px; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+    .cell { border: 1px solid #bbb; border-radius: 6px; padding: 8px 10px; }
+    .cell .lbl { font-size: 9px; text-transform: uppercase; color: #555; font-weight: 700; }
+    .cell .val { font-size: 13px; font-weight: 700; margin-top: 3px; }
+    .sigs { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 18px; margin-top: 36px; text-align: center; font-size: 10px; }
+    .sigs div { border-top: 1px solid #333; padding-top: 5px; }
+    @media print { body { margin: 0; } }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="top">
+      <div class="brand">
+        <img src="${window.location.origin}/logo-real.png" alt="Mani's Castle" />
+        <div>
+          <h1>Mani's Castle S.A.S.</h1>
+          <p>Tarjeta Oficial de Despacho</p>
+        </div>
+      </div>
+      <div class="route-box">
+        <div class="num">${routeBadge}</div>
+        <div class="sub">${routeName}</div>
+      </div>
+    </div>
+    <div class="grid">
+      <div class="cell"><div class="lbl">Código de Despacho</div><div class="val">${stockEntryId}</div></div>
+      <div class="cell"><div class="lbl">Fecha y Hora de Salida</div><div class="val">${dateVal} · ${timeVal}</div></div>
+      <div class="cell"><div class="lbl">Punto de Despacho (Origen)</div><div class="val">${dispatchPoint}</div></div>
+      <div class="cell"><div class="lbl">Módulo / Punto Destino</div><div class="val">${dest}</div></div>
+      <div class="cell"><div class="lbl">Vehículo / Placa</div><div class="val">${plate} (${vType})</div></div>
+      <div class="cell"><div class="lbl">Conductor / Contacto</div><div class="val">${driver} · ${phone}</div></div>
+    </div>
+    ${parsed.cleanNotes ? `<div class="cell" style="margin-bottom:12px;"><div class="lbl">Observaciones</div><div class="val" style="font-weight:400;font-size:12px;">${parsed.cleanNotes}</div></div>` : ''}
+    <div class="sigs">
+      <div><strong>Despachado por</strong><br/>Punto de Despacho</div>
+      <div><strong>Conductor (${routeBadge})</strong><br/>${driver}</div>
+      <div><strong>Recibido conforme</strong><br/>${dest}</div>
+    </div>
+  </div>
+  <script>window.onload = function() { window.print(); };</script>
+</body>
+</html>`);
+    win.document.close();
   };
 
   return (
@@ -157,7 +267,17 @@ export function DispatchLogisticsCard({
             </CardTitle>
           </div>
         </div>
-        <div className='flex items-center gap-2 print:hidden'>
+        <div className='flex flex-wrap items-center gap-2 print:hidden'>
+          <Button
+            type='button'
+            size='sm'
+            variant='outline'
+            onClick={handlePrintDispatchCard}
+            className='h-8 gap-1.5 border-emerald-700/30 bg-emerald-50/60 px-2.5 text-xs font-semibold text-emerald-900 hover:bg-emerald-100'
+          >
+            <IconPrinter className='h-3.5 w-3.5' />
+            Tarjeta de Impresión
+          </Button>
           <Link
             href='/dashboard/inventario/rutas'
             className='text-xs font-semibold text-emerald-700 hover:underline'
@@ -194,9 +314,15 @@ export function DispatchLogisticsCard({
                 <p className='mt-1 text-sm font-bold text-emerald-950'>
                   {assignment.route_name || assignment.route_code}
                 </p>
-                <Badge variant='outline' className='mt-1 border-emerald-300 bg-white text-[10px]'>
-                  {assignment.route_code}
-                </Badge>
+                <div className='mt-1 flex flex-wrap items-center gap-1'>
+                  <Badge variant='outline' className='border-emerald-300 bg-white text-[10px] font-bold'>
+                    {formatRouteNumber(assignment.route_code)}
+                  </Badge>
+                  <Badge variant='outline' className='border-slate-300 bg-white text-[10px]'>
+                    <IconBuildingWarehouse className='mr-1 h-3 w-3' />
+                    {extractDispatchPoint(assignment.notes).point}
+                  </Badge>
+                </div>
               </div>
 
               <div className='rounded-lg border border-slate-200 bg-slate-50/50 p-3'>
@@ -266,8 +392,8 @@ export function DispatchLogisticsCard({
         ) : (
           <div className='space-y-3'>
             <div className='grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4'>
-              <div className='space-y-1 sm:col-span-2'>
-                <Label className='text-xs font-semibold'>Ruta de Entrega (3 rutas)</Label>
+              <div className='space-y-1'>
+                <Label className='text-xs font-semibold'>Ruta de Entrega (1, 2, 3)</Label>
                 <select
                   value={form.route_code}
                   onChange={(e) => handleSelectRoute(e.target.value)}
@@ -279,6 +405,16 @@ export function DispatchLogisticsCard({
                     </option>
                   ))}
                 </select>
+              </div>
+
+              <div className='space-y-1'>
+                <Label className='text-xs font-semibold'>Punto de Despacho</Label>
+                <Input
+                  value={form.dispatch_point}
+                  onChange={(e) => setForm((p) => ({ ...p, dispatch_point: e.target.value }))}
+                  placeholder='Ej: Bodega PT Principal - MC'
+                  className='h-9 bg-white text-xs'
+                />
               </div>
 
               <div className='space-y-1'>

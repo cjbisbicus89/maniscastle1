@@ -357,10 +357,8 @@ export class ResourceService {
       const poRes = await this.erpNextClient.get('Purchase Order', poId);
       const poDoc = poRes?.data || poRes;
 
-      // Disparar correo al proveedor si tenía contact_email
-      if (poDoc?.contact_email) {
-        this.handlePurchaseOrderEmail(poDoc, 'Enviada');
-      }
+      // Disparar correo automático al proveedor (usando contact_email o buscando el correo del Supplier en ERPNext)
+      const supplierEmail = await this.handlePurchaseOrderEmail(poDoc, 'Enviada');
 
       // 2. Generar Purchase Receipt nativa vinculada a la PO
       const makeRes = await this.erpNextClient.call(
@@ -373,7 +371,26 @@ export class ResourceService {
         return null;
       }
 
-      // Asegurar bodega válida y tasas exactas de la PO en todos los ítems
+      // Arrastrar tipo de orden de compra, observaciones y transportador desde la PO hacia la Recepción Iniciada
+      const poRemarks = String(poDoc?.remarks || poDoc?.customer_notes || '').trim();
+      const poTypeIsDirecto =
+        poRemarks.toUpperCase().includes('[TIPO_OC:DIRECTO]') ||
+        poRemarks.toUpperCase().includes('DIRECTO A INVENTARIO');
+      const defaultWarehouse = poTypeIsDirecto
+        ? 'Bodega PT Principal - MC'
+        : 'Bodega MP Principal - MC';
+      const defaultDestinoTag = poTypeIsDirecto
+        ? '[DESTINO:DIRECTO_INVENTARIO] Producto ya procesado — ingreso directo a inventario'
+        : '[DESTINO:PROCESO] Materia prima para transformación / máquina (empaque y sellos)';
+
+      if (poRemarks && !prDraft.remarks) {
+        prDraft.remarks = poRemarks;
+      }
+      if (poDoc?.transporter && !prDraft.transporter_name) {
+        prDraft.transporter_name = String(poDoc.transporter);
+      }
+
+      // Asegurar bodega válida, tasas exactas y destino (Proceso vs Directo) en todos los ítems
       const poItems: any[] = Array.isArray(poDoc?.items) ? poDoc.items : [];
       const prItems: any[] = Array.isArray(prDraft.items) ? prDraft.items : [];
       prDraft.items = prItems.map((item: any, idx: number) => {
@@ -382,12 +399,19 @@ export class ResourceService {
         const qty = Number(item.qty || matchedPoItem?.qty || 1);
         const rate =
           matchedPoItem?.rate !== undefined ? Number(matchedPoItem.rate) : Number(item.rate || 0);
+        const baseDesc = String(item.description || matchedPoItem?.description || '').trim();
+        const itemDesc = baseDesc.toUpperCase().includes('[DESTINO:')
+          ? baseDesc
+          : baseDesc
+            ? `${baseDesc} | ${defaultDestinoTag}`
+            : defaultDestinoTag;
         return {
           ...item,
           qty,
           received_qty: qty,
           rate,
-          warehouse: String(item.warehouse || matchedPoItem?.warehouse || 'Bodega MP Principal - MC').trim(),
+          description: itemDesc,
+          warehouse: String(item.warehouse || matchedPoItem?.warehouse || defaultWarehouse).trim(),
           purchase_order: poId,
           purchase_order_item: item.purchase_order_item || matchedPoItem?.name,
         };
@@ -412,7 +436,8 @@ export class ResourceService {
         name: savedPr.name,
         status: 'Iniciada',
         docstatus: 0,
-      };
+        supplier_email: supplierEmail || undefined,
+      } as any;
     } catch (error: any) {
       this.logger.error(
         `[AUTO-RECEIPT] No se pudo crear recepción automática para ${poId}: ${error?.response?.data?.message || error?.message || error}`,
@@ -717,9 +742,35 @@ export class ResourceService {
   /**
    * Helper privado para manejar el envío de emails de Purchase Order
    */
-  private async handlePurchaseOrderEmail(doc: any, statusLabel: string) {
+  private async handlePurchaseOrderEmail(doc: any, statusLabel: string): Promise<string | null> {
     try {
-      const email = doc.contact_email;
+      let email = String(doc.contact_email || '').trim();
+      if (!email && doc.supplier) {
+        try {
+          const supRes = await this.erpNextClient.get('Supplier', String(doc.supplier));
+          const supDoc = supRes?.data || supRes;
+          email = String(supDoc?.email_id || '').trim();
+          if (!email) {
+            const contactList = await this.erpNextClient.get('Contact', undefined, {
+              filters: JSON.stringify([
+                ['Dynamic Link', 'link_doctype', '=', 'Supplier'],
+                ['Dynamic Link', 'link_name', '=', String(doc.supplier)],
+              ]),
+              fields: JSON.stringify(['name', 'email_id']),
+              limit_page_length: 5,
+            });
+            const contacts = Array.isArray(contactList?.data) ? contactList.data : [];
+            const found = contacts.find((c: any) => c?.email_id);
+            if (found?.email_id) email = String(found.email_id).trim();
+          }
+        } catch {
+          // continuar si no se puede resolver contacto
+        }
+      }
+      if (!email) {
+        this.logger.warn(`Purchase Order ${doc.name} sin correo de proveedor configurado.`);
+        return null;
+      }
       const orderId = doc.name;
       const supplier = doc.supplier_name || doc.supplier;
       const itemsCount = (doc.items || []).length;
@@ -749,9 +800,10 @@ export class ResourceService {
         shippingAddress,
         deliveryDate: doc.schedule_date,
       });
-    } catch (error) {
+      return email;
+    } catch (error: any) {
       this.logger.error(`Fallo al enviar notificación de Purchase Order: ${error.message}`);
-      // No lanzamos error para no bloquear la operación de ERPNext si falla el email
+      return null;
     }
   }
 }

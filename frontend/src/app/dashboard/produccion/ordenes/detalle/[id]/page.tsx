@@ -273,12 +273,17 @@ export default function DetalleOrdenPage() {
               <>
                 <Link href={`/dashboard/produccion/salidas/nueva?from_wo=${encodeURIComponent(order.name)}`}>
                   <Button variant='outline' size='sm' className='h-9 gap-1.5 border-amber-300 text-amber-800 hover:bg-amber-50'>
-                    <IconTruckDelivery className='h-4 w-4' /> Salida MP
+                    <IconTruckDelivery className='h-4 w-4' /> 1. Salida MP
+                  </Button>
+                </Link>
+                <Link href={`/dashboard/produccion/tarjetas/nueva?from_wo=${encodeURIComponent(order.name)}`}>
+                  <Button variant='outline' size='sm' className='h-9 gap-1.5 border-sky-300 text-sky-800 hover:bg-sky-50'>
+                    <IconCheck className='h-4 w-4' /> 2. Estación de Trabajo
                   </Button>
                 </Link>
                 <Link href={`/dashboard/produccion/fabricacion/nueva?from_wo=${encodeURIComponent(order.name)}`}>
                   <Button size='sm' className='h-9 gap-1.5 bg-emerald-700 text-white hover:bg-emerald-800'>
-                    <IconBuildingFactory className='h-4 w-4' /> Registrar Fabricación
+                    <IconBuildingFactory className='h-4 w-4' /> 3. Registrar Fabricación
                   </Button>
                 </Link>
                 <Button

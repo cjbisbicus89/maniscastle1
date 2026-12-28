@@ -75,6 +75,76 @@ const WRITE_OFF_REASONS = [
 ];
 
 type RotationFilter = 'ALL' | 'EXPIRING_SOON' | 'EXPIRED' | 'QUARANTINE';
+type StockFlowFilter = 'ALL' | 'DIRECTO' | 'PROCESO' | 'FABRICADO';
+
+interface StockFlowBadgeInfo {
+  type: 'DIRECTO' | 'PROCESO' | 'FABRICADO';
+  label: string;
+  hint: string;
+  badgeClass: string;
+}
+
+function classifyStockFlow(
+  bin: StockBinRow,
+  itemMeta?: { item_name?: string; item_group?: string; description?: string },
+  fefo?: ItemFefoSummary,
+): StockFlowBadgeInfo {
+  const codeUp = String(bin.item_code || '').toUpperCase();
+  const whUp = String(bin.warehouse || '').toUpperCase();
+  const groupUp = String(itemMeta?.item_group || '').toUpperCase();
+  const descUp = String(itemMeta?.description || '').toUpperCase();
+  const batchList = fefo?.allBatches || [];
+
+  const hasDirectoBatch = batchList.some((b) => {
+    const bid = String(b.batch_id || b.name || '').toUpperCase();
+    const bdesc = String(b.description || '').toUpperCase();
+    return bid.startsWith('INV-') || bdesc.includes('DIRECTO_INVENTARIO') || bdesc.includes('DIRECTO A INVENTARIO');
+  });
+  const hasMpBatch = batchList.some((b) => {
+    const bid = String(b.batch_id || b.name || '').toUpperCase();
+    const bdesc = String(b.description || '').toUpperCase();
+    return bid.startsWith('MP-') || bdesc.includes('[DESTINO:PROCESO]');
+  });
+
+  if (
+    hasDirectoBatch ||
+    descUp.includes('DIRECTO') ||
+    descUp.includes('REVENTA') ||
+    groupUp.includes('COMERCIAL') ||
+    groupUp.includes('REVENTA') ||
+    (whUp.includes('SUCURSALES') && !codeUp.startsWith('MP-'))
+  ) {
+    return {
+      type: 'DIRECTO',
+      label: 'Directo · Ya Procesado',
+      hint: 'Comprado listo para venta (no requiere empaque ni transformación)',
+      badgeClass: 'border-emerald-300 bg-emerald-50 text-emerald-800',
+    };
+  }
+
+  if (
+    codeUp.startsWith('MP-') ||
+    whUp.includes('BODEGA MP') ||
+    hasMpBatch ||
+    groupUp.includes('MATERIA') ||
+    groupUp.includes('INSUMO') ||
+    groupUp.includes('EMPAQUE')
+  ) {
+    return {
+      type: 'PROCESO',
+      label: 'Para Proceso / Empaque (MP)',
+      hint: 'Requiere transformación en máquina, receta o sellado',
+      badgeClass: 'border-amber-300 bg-amber-50 text-amber-900',
+    };
+  }
+
+  return {
+    type: 'FABRICADO',
+    label: 'Fabricado en Planta (PT)',
+    hint: 'Producto terminado procesado en planta listo para despacho',
+    badgeClass: 'border-sky-300 bg-sky-50 text-sky-800',
+  };
+}
 type ActionTab = 'ISSUE' | 'TRANSFER' | 'QUARANTINE';
 
 interface ItemFefoSummary {
@@ -139,10 +209,33 @@ export function StockCurrentTable({ filters = {} }: { filters?: StockCurrentFilt
     staleTime: 60_000
   });
 
+  // Catálogo descriptivo de ítems (nombre completo y categoría)
+  const { data: catalogRaw } = useQuery({
+    queryKey: ['inventory', 'items-catalog-descriptive'],
+    queryFn: async (): Promise<Array<{ item_code: string; item_name?: string; item_group?: string; description?: string }>> => {
+      try {
+        const res = await inventoryManagementService.getItemsCatalog({ limit: 500 });
+        return Array.isArray(res?.data) ? res.data : [];
+      } catch {
+        return [];
+      }
+    },
+    staleTime: 60_000,
+  });
+
+  const itemMetaMap = useMemo(() => {
+    const map = new Map<string, { item_name?: string; item_group?: string; description?: string }>();
+    for (const it of catalogRaw || []) {
+      if (it?.item_code) map.set(it.item_code, it);
+    }
+    return map;
+  }, [catalogRaw]);
+
   const batches = batchesRaw || [];
   const warehouses = warehousesRaw || [];
 
   const [rotationFilter, setRotationFilter] = useState<RotationFilter>('ALL');
+  const [flowFilter, setFlowFilter] = useState<StockFlowFilter>('ALL');
   const [togglingBatch, setTogglingBatch] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
 
@@ -230,6 +323,10 @@ export function StockCurrentTable({ filters = {} }: { filters?: StockCurrentFilt
 
   const filteredRows = useMemo(() => {
     const list = rows.filter((bin) => {
+      if (flowFilter !== 'ALL') {
+        const fl = classifyStockFlow(bin, itemMetaMap.get(bin.item_code), fefoByItem.get(bin.item_code));
+        if (fl.type !== flowFilter) return false;
+      }
       const info = fefoByItem.get(bin.item_code);
       if (rotationFilter === 'EXPIRING_SOON') return info?.status === 'EXPIRING_SOON';
       if (rotationFilter === 'EXPIRED') return info?.status === 'EXPIRED';
@@ -255,7 +352,7 @@ export function StockCurrentTable({ filters = {} }: { filters?: StockCurrentFilt
       if (da !== db) return da - db;
       return a.item_code.localeCompare(b.item_code);
     });
-  }, [rows, fefoByItem, rotationFilter]);
+  }, [rows, fefoByItem, rotationFilter, flowFilter, itemMetaMap]);
 
   useEffect(() => {
     setCurrentPage(1);
@@ -543,6 +640,33 @@ export function StockCurrentTable({ filters = {} }: { filters?: StockCurrentFilt
           <ShieldAlert className='h-3.5 w-3.5' />
           En Cuarentena ({rotationCounts.quarantine})
         </Button>
+
+        <span className='mx-1 hidden h-5 w-px bg-slate-200 sm:inline-block' />
+
+        {([
+          { id: 'ALL', label: 'Todos los orígenes' },
+          { id: 'DIRECTO', label: 'Directo · Ya Procesado' },
+          { id: 'PROCESO', label: 'Para Proceso (MP)' },
+          { id: 'FABRICADO', label: 'Fabricado (PT)' },
+        ] as const).map((opt) => (
+          <Button
+            key={opt.id}
+            type='button'
+            size='sm'
+            variant={flowFilter === opt.id ? 'default' : 'outline'}
+            onClick={() => {
+              setFlowFilter(opt.id);
+              setCurrentPage(1);
+            }}
+            className={
+              flowFilter === opt.id
+                ? 'h-8 bg-slate-800 text-xs font-semibold text-white hover:bg-slate-900'
+                : 'h-8 border-slate-200 bg-white text-xs text-slate-700 hover:bg-slate-50'
+            }
+          >
+            {opt.label}
+          </Button>
+        ))}
       </div>
 
       <div className='overflow-hidden rounded-xl border border-emerald-950/10 bg-white shadow-xs dark:bg-card'>
@@ -601,12 +725,37 @@ export function StockCurrentTable({ filters = {} }: { filters?: StockCurrentFilt
                     }
                   >
                     <TableCell className='align-top'>
-                      <div className='font-mono text-xs font-semibold text-foreground'>
-                        {bin.item_code}
-                      </div>
-                      <div className='mt-0.5 text-[11px] text-muted-foreground'>
-                        Costo unit.: ${fmt(bin.valuation_rate, 2)}
-                      </div>
+                      {(() => {
+                        const meta = itemMetaMap.get(bin.item_code);
+                        const flow = classifyStockFlow(bin, meta, fefo);
+                        const displayName =
+                          meta?.item_name && meta.item_name !== bin.item_code
+                            ? meta.item_name
+                            : bin.item_code;
+                        return (
+                          <div className='space-y-1'>
+                            <div className='text-xs font-semibold text-foreground leading-snug'>
+                              {displayName}
+                            </div>
+                            <div className='flex flex-wrap items-center gap-1.5'>
+                              <span className='font-mono text-[10.5px] text-muted-foreground'>
+                                {bin.item_code}
+                              </span>
+                              <Badge
+                                variant='outline'
+                                title={flow.hint}
+                                className={`px-1.5 py-0 text-[10px] font-medium ${flow.badgeClass}`}
+                              >
+                                {flow.label}
+                              </Badge>
+                            </div>
+                            <div className='text-[11px] text-muted-foreground'>
+                              Costo unit.: ${fmt(bin.valuation_rate, 2)}
+                              {meta?.item_group ? ` · ${meta.item_group}` : ''}
+                            </div>
+                          </div>
+                        );
+                      })()}
                     </TableCell>
 
                     <TableCell className='align-top text-xs text-muted-foreground'>

@@ -351,6 +351,39 @@ export class InventoryService {
       this.getCount('Batch', this.extractBusinessFilters(query), erpSid),
     ]);
     const raw = Array.isArray(result) ? result : (result?.data || []);
+    // Enriquecer batch_qty en vivo desde Stock Ledger Entry (is_cancelled=0) para reflejar bajas, ventas, recepciones y producción al instante
+    if (raw.length > 0) {
+      try {
+        const batchNames = raw.map((b: any) => b.name).filter(Boolean);
+        const sleRes = await this.erpNextClient.getResource(
+          'Stock Ledger Entry',
+          undefined,
+          {
+            fields: JSON.stringify(['batch_no', 'actual_qty']),
+            filters: JSON.stringify([
+              ['batch_no', 'in', batchNames],
+              ['is_cancelled', '=', 0],
+            ]),
+            limit_page_length: '5000',
+          },
+          erpSid,
+        );
+        const sleRows = Array.isArray(sleRes) ? sleRes : (sleRes?.data || []);
+        const liveQtyMap = new Map<string, number>();
+        for (const s of sleRows) {
+          const bn = String(s.batch_no || '').trim();
+          if (!bn) continue;
+          liveQtyMap.set(bn, (liveQtyMap.get(bn) || 0) + Number(s.actual_qty || 0));
+        }
+        for (const b of raw) {
+          if (liveQtyMap.has(b.name)) {
+            b.batch_qty = Math.round((liveQtyMap.get(b.name) || 0) * 1000) / 1000;
+          }
+        }
+      } catch (err: any) {
+        this.logger.warn(`No se pudo enriquecer batch_qty en vivo desde SLE: ${err?.message || err}`);
+      }
+    }
     return { data: raw, total };
   }
 

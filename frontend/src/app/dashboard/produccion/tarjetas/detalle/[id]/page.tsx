@@ -23,10 +23,15 @@ import {
 } from '@/components/ui/dialog';
 import {
   IconArrowLeft,
+  IconCheck,
   IconClockCheck,
   IconLayoutKanban,
+  IconShieldCheck,
   IconTrash,
 } from '@tabler/icons-react';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { toast } from 'sonner';
 import { formatNumber } from '@/lib/utils';
 import { useStatusTranslation } from '@/lib/utils/translation-utils';
 import productionManagementService from '@/features/produccion/services/production-management.service';
@@ -44,6 +49,16 @@ export default function DetalleTarjetaPage() {
   const [deleting, setDeleting] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
 
+  // Control de cantidad y validación al terminar en Estación de Trabajo
+  const [producedQty, setProducedQty] = useState<string>('');
+  const [rejectedQty, setRejectedQty] = useState<string>('0');
+  const [operatorName, setOperatorName] = useState<string>('');
+  const [validationNote, setValidationNote] = useState<string>('');
+  const [chkQty, setChkQty] = useState(true);
+  const [chkSeal, setChkSeal] = useState(true);
+  const [chkQuality, setChkQuality] = useState(true);
+  const [validating, setValidating] = useState(false);
+
   const signatureLabels = useMemo<[string, string, string]>(
     () => ['Operario Estación', 'Supervisor Planta', 'Control Calidad'],
     [],
@@ -60,6 +75,8 @@ export default function DetalleTarjetaPage() {
       const response = await productionManagementService.getJobCard(cardId);
       if (response.success && response.data) {
         setCard(response.data);
+        const initQty = Number(response.data.total_completed_qty || response.data.for_quantity || 0);
+        setProducedQty(String(initQty));
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error al cargar tarjeta');
@@ -72,6 +89,39 @@ export default function DetalleTarjetaPage() {
     loadCard();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cardId]);
+
+  const handleValidateAndComplete = async () => {
+    if (!card) return;
+    const qtyNum = Number(producedQty || 0);
+    const rejNum = Number(rejectedQty || 0);
+    if (qtyNum <= 0) {
+      toast.error('Ingresa una cantidad producida real mayor a 0.');
+      return;
+    }
+    if (!chkQty || !chkSeal || !chkQuality) {
+      toast.error('Completa las 3 verificaciones de control de estación antes de finalizar.');
+      return;
+    }
+    try {
+      setValidating(true);
+      setError(null);
+      const summaryRemarks = `[VALIDACION_ESTACION] Operario: ${operatorName.trim() || 'Planta'} | Producido: ${qtyNum} | Merma/Rechazo: ${rejNum} | Checks: Cantidad+Sellado+Calidad OK${validationNote.trim() ? ` | Obs: ${validationNote.trim()}` : ''}`;
+      await productionManagementService.updateJobCard(card.name, {
+        total_completed_qty: qtyNum,
+        status: 'Completed',
+        remarks: summaryRemarks,
+        docstatus: 1,
+      } as any);
+      toast.success(`Estación validada y finalizada (${qtyNum} uds registradas).`);
+      await loadCard();
+    } catch (err: any) {
+      const msg = err?.message || 'No se pudo validar la estación de trabajo.';
+      setError(msg);
+      toast.error(msg);
+    } finally {
+      setValidating(false);
+    }
+  };
 
   const handleDelete = async () => {
     try {
@@ -263,6 +313,165 @@ export default function DetalleTarjetaPage() {
                 </div>
               </div>
             </div>
+          </Card>
+
+          {/* Panel de Control de Cantidad y Validación al Terminar en Estación de Trabajo */}
+          <Card className='rounded-xl border-emerald-950/15 bg-white shadow-xs dark:bg-card'>
+            <CardHeader className='flex flex-row flex-wrap items-center justify-between gap-2 border-b border-emerald-950/10 px-4 py-3'>
+              <CardTitle className='flex items-center gap-2 text-sm font-semibold text-emerald-950'>
+                <IconShieldCheck className='h-4 w-4 text-emerald-700' />
+                Control de Cantidad y Validación de Estación de Trabajo
+              </CardTitle>
+              <Badge
+                variant='outline'
+                className={
+                  card.docstatus === 1 || card.status === 'Completed'
+                    ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                    : 'border-amber-300 bg-amber-50 text-amber-900'
+                }
+              >
+                {card.docstatus === 1 || card.status === 'Completed'
+                  ? 'Estación Validada y Cerrada'
+                  : 'Pendiente de Validación'}
+              </Badge>
+            </CardHeader>
+            <CardContent className='space-y-4 p-4'>
+              {(() => {
+                const prodN = Number(producedQty || 0);
+                const rejN = Number(rejectedQty || 0);
+                const diff = prodN + rejN - targetQty;
+                const isClosed = card.docstatus === 1 || card.status === 'Completed';
+                return (
+                  <>
+                    <div className='grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4'>
+                      <div className='space-y-1'>
+                        <Label className='text-xs text-muted-foreground'>Cantidad Programada</Label>
+                        <Input
+                          value={formatNumber(targetQty)}
+                          disabled
+                          className='h-9 bg-slate-50 font-semibold'
+                        />
+                      </div>
+                      <div className='space-y-1'>
+                        <Label className='text-xs font-medium'>Cantidad Producida Real *</Label>
+                        <Input
+                          type='number'
+                          min={0}
+                          step='any'
+                          disabled={isClosed}
+                          value={producedQty}
+                          onChange={(e) => setProducedQty(e.target.value)}
+                          className='h-9 bg-white'
+                        />
+                      </div>
+                      <div className='space-y-1'>
+                        <Label className='text-xs font-medium'>Merma / Rechazo</Label>
+                        <Input
+                          type='number'
+                          min={0}
+                          step='any'
+                          disabled={isClosed}
+                          value={rejectedQty}
+                          onChange={(e) => setRejectedQty(e.target.value)}
+                          className='h-9 bg-white'
+                        />
+                      </div>
+                      <div className='space-y-1'>
+                        <Label className='text-xs font-medium'>Operario Responsable</Label>
+                        <Input
+                          disabled={isClosed}
+                          value={operatorName}
+                          onChange={(e) => setOperatorName(e.target.value)}
+                          placeholder='Nombre del operario'
+                          className='h-9 bg-white'
+                        />
+                      </div>
+                    </div>
+
+                    <div className='flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs'>
+                      <span>
+                        Control de balance:{' '}
+                        <strong>
+                          {formatNumber(prodN)} producidas + {formatNumber(rejN)} merma ={' '}
+                          {formatNumber(prodN + rejN)}
+                        </strong>{' '}
+                        frente a <strong>{formatNumber(targetQty)}</strong> programadas.
+                      </span>
+                      <Badge
+                        variant='outline'
+                        className={
+                          diff === 0
+                            ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                            : 'border-amber-300 bg-amber-50 text-amber-900'
+                        }
+                      >
+                        {diff === 0
+                          ? 'Cuadre Exacto (0 diferencia)'
+                          : `Diferencia: ${diff > 0 ? '+' : ''}${formatNumber(diff)}`}
+                      </Badge>
+                    </div>
+
+                    <div className='grid grid-cols-1 gap-2 sm:grid-cols-3'>
+                      <label className='flex cursor-pointer items-center gap-2 rounded-lg border border-emerald-950/10 bg-white px-3 py-2 text-xs'>
+                        <input
+                          type='checkbox'
+                          disabled={isClosed}
+                          checked={chkQty}
+                          onChange={(e) => setChkQty(e.target.checked)}
+                          className='h-4 w-4 accent-emerald-700'
+                        />
+                        <span>Verificación de cantidad y peso</span>
+                      </label>
+                      <label className='flex cursor-pointer items-center gap-2 rounded-lg border border-emerald-950/10 bg-white px-3 py-2 text-xs'>
+                        <input
+                          type='checkbox'
+                          disabled={isClosed}
+                          checked={chkSeal}
+                          onChange={(e) => setChkSeal(e.target.checked)}
+                          className='h-4 w-4 accent-emerald-700'
+                        />
+                        <span>Control de empaque y sellado</span>
+                      </label>
+                      <label className='flex cursor-pointer items-center gap-2 rounded-lg border border-emerald-950/10 bg-white px-3 py-2 text-xs'>
+                        <input
+                          type='checkbox'
+                          disabled={isClosed}
+                          checked={chkQuality}
+                          onChange={(e) => setChkQuality(e.target.checked)}
+                          className='h-4 w-4 accent-emerald-700'
+                        />
+                        <span>Calidad y lote verificados</span>
+                      </label>
+                    </div>
+
+                    <div className='flex flex-col gap-2 sm:flex-row sm:items-end'>
+                      <div className='flex-1 space-y-1'>
+                        <Label className='text-xs'>Observaciones de Validación</Label>
+                        <Input
+                          disabled={isClosed}
+                          value={validationNote}
+                          onChange={(e) => setValidationNote(e.target.value)}
+                          placeholder='Novedades de máquina, sellos o rendimiento...'
+                          className='h-9 bg-white text-xs'
+                        />
+                      </div>
+                      {!isClosed && (
+                        <Button
+                          type='button'
+                          size='sm'
+                          disabled={validating}
+                          onClick={handleValidateAndComplete}
+                          className='h-9 gap-1.5 bg-emerald-700 px-4 text-xs font-semibold text-white hover:bg-emerald-800'
+                        >
+                          <IconCheck className='h-4 w-4' />
+                          {validating ? 'Validando...' : 'Validar y Finalizar Estación'}
+                        </Button>
+                      )}
+                    </div>
+                  </>
+                );
+              })()}
+            </CardContent>
           </Card>
         </div>
 
