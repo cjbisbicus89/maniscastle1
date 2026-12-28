@@ -112,7 +112,7 @@ export default function InventarioHubPage() {
           step: '06',
           category: 'Lotes FEFO',
           title: 'Lotes Fabricados (Producto Terminado)',
-          description: 'Lotes de producto terminado, vencimientos FEFO, códigos QR y control de cuarentena.',
+          description: 'Lotes de producto terminado, vencimientos FEFO, códigos de barras (Code 128) y control de cuarentena.',
           badge: 'FEFO PT',
           href: '/dashboard/inventario/lotes-pt/listado',
           secondaryHref: '/dashboard/inventario/lotes-pt/nuevo',

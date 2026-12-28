@@ -29,7 +29,7 @@ import {
   IconEdit,
   IconKey,
   IconPower,
-  IconQrcode,
+  IconBarcode,
   IconTrash,
   IconX,
 } from '@tabler/icons-react';
@@ -320,9 +320,9 @@ export default function DetalleLotePtPage() {
               <div className='flex flex-col xl:col-span-5'>
                 <div className='flex items-center gap-2 border-b border-emerald-950/10 px-4 py-3 text-sm font-semibold text-foreground'>
                   <span className='flex h-6 w-6 items-center justify-center rounded-md bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70'>
-                    <IconQrcode className='h-3.5 w-3.5' />
+                    <IconBarcode className='h-3.5 w-3.5' />
                   </span>
-                  Etiqueta QR Producto Terminado (+/-)
+                  Etiqueta Código de Barras Producto Terminado (+/-)
                 </div>
                 <div className='flex-1 p-4'>
                   <QrProductLabel

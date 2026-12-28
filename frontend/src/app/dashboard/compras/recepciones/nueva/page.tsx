@@ -216,7 +216,7 @@ export default function NuevaRecepcionPage() {
                 </Badge>
               </div>
               <p className="text-xs text-muted-foreground">
-                Registra el ingreso físico de materia prima a bodega con etiquetas QR por lote.
+                Registra el ingreso físico de materia prima a bodega con etiquetas de código de barras por lote.
               </p>
             </div>
           </div>
@@ -386,7 +386,7 @@ export default function NuevaRecepcionPage() {
                     <div>
                       <CardTitle className="text-base font-bold">Ítems de la Recepción</CardTitle>
                       <p className="text-xs text-muted-foreground">
-                        Verifica cantidades recibidas, asigna lote y genera tu etiqueta QR láser.
+                        Verifica cantidades recibidas, asigna lote y genera tu etiqueta de código de barras.
                       </p>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">

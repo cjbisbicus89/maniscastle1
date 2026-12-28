@@ -27,7 +27,7 @@ import {
   IconKey,
   IconLoader,
   IconPower,
-  IconQrcode,
+  IconBarcode,
   IconShieldCheck,
   IconTrash,
   IconX,
@@ -422,7 +422,7 @@ export default function DetalleLotePage() {
             </Alert>
           )}
 
-          {/* Cinta única ejecutiva: Información del Lote + Etiqueta QR */}
+          {/* Cinta única ejecutiva: Información del Lote + Etiqueta Código de Barras */}
           <div className='rounded-xl border border-emerald-950/10 bg-white shadow-xs dark:bg-card'>
             <div className='grid grid-cols-1 divide-y divide-emerald-950/10 xl:grid-cols-12 xl:divide-x xl:divide-y-0'>
               {/* Izquierda (7 cols) — Información del Lote */}
@@ -552,10 +552,10 @@ export default function DetalleLotePage() {
               <div className='p-4 xl:col-span-5'>
                 <div className='mb-3 flex items-center gap-2 border-b border-emerald-950/10 pb-2'>
                   <span className='flex h-6 w-6 items-center justify-center rounded-md bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70'>
-                    <IconQrcode className='h-3.5 w-3.5' />
+                    <IconBarcode className='h-3.5 w-3.5' />
                   </span>
                   <span className='text-xs font-bold uppercase tracking-wide text-foreground'>
-                    Etiqueta QR del Lote y Control de Stock (+/-)
+                    Etiqueta Código de Barras del Lote y Control de Stock (+/-)
                   </span>
                 </div>
                 <QrProductLabel

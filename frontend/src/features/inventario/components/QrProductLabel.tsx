@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import QRCode from 'qrcode';
+import { generateCode128Svg, sanitizeBarcodeValue } from '@/lib/code128';
 import { fetchClient } from '@/lib/api/fetch-client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -22,7 +22,7 @@ import {
   IconPackage,
   IconPlus,
   IconPrinter,
-  IconQrcode,
+  IconBarcode,
   IconRefresh,
   IconScan,
   IconUser,
@@ -107,44 +107,25 @@ export function QrProductLabel({
   const scanInputRef = useRef<HTMLInputElement | null>(null);
 
   const qrPayload = useMemo(
-    () =>
-      buildManisCastleQrPayload({
-        itemCode,
-        batchNo,
-        warehouse,
-        clientLabel,
-      }),
-    [itemCode, batchNo, warehouse, clientLabel],
+    () => sanitizeBarcodeValue(batchNo?.trim() || itemCode),
+    [itemCode, batchNo],
   );
 
-  // Generar SVG vectorial de alto contraste (Negro #000000 sobre Blanco #FFFFFF, nivel H, margen 4)
+  // Generar Código de Barras vectorial Code 128 (ISO/IEC 15417) legible por pistolas láser 1D/2D
   useEffect(() => {
-    let active = true;
-    if (!itemCode) {
+    if (!itemCode && !batchNo) {
       setQrSvg('');
       return;
     }
-    QRCode.toString(qrPayload, {
-      type: 'svg',
-      errorCorrectionLevel: 'H',
-      margin: 4,
-      width: 170,
-      color: {
-        dark: '#000000',
-        light: '#FFFFFF',
-      },
-    })
-      .then((svg) => {
-        if (active) setQrSvg(svg);
-      })
-      .catch(() => {
-        if (active) setQrSvg('');
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [qrPayload, itemCode]);
+    setQrSvg(
+      generateCode128Svg(qrPayload, {
+        barWidth: 2,
+        barHeight: 72,
+        showText: true,
+        fontSize: 13,
+      }),
+    );
+  }, [qrPayload, itemCode, batchNo]);
 
   const fetchLiveStock = useCallback(async () => {
     if (!itemCode) return;
@@ -171,31 +152,47 @@ export function QrProductLabel({
 
   const handleDownloadPng = async () => {
     try {
-      const dataUrl = await QRCode.toDataURL(qrPayload, {
-        errorCorrectionLevel: 'H',
-        margin: 4,
-        width: 600,
-        color: {
-          dark: '#000000',
-          light: '#FFFFFF',
-        },
+      const svgStr = generateCode128Svg(qrPayload, {
+        barWidth: 3,
+        barHeight: 110,
+        showText: true,
+        fontSize: 18,
       });
+      const svgBlob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
+      const svgUrl = URL.createObjectURL(svgBlob);
+      const img = new Image();
+      await new Promise<void>((resolve, reject) => {
+        img.onload = () => resolve();
+        img.onerror = () => reject(new Error('svg load error'));
+        img.src = svgUrl;
+      });
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(img.width || 640, 640);
+      canvas.height = Math.max(img.height || 180, 180);
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      }
+      URL.revokeObjectURL(svgUrl);
+      const dataUrl = canvas.toDataURL('image/png');
       const link = document.createElement('a');
       const safeClient = sanitizeQrToken(clientLabel).replace(/\s+/g, '-') || 'general';
       link.href = dataUrl;
-      link.download = `QR-${itemCode}${batchNo ? `-${batchNo}` : ''}-${safeClient}.png`;
+      link.download = `BARRAS-${qrPayload}-${safeClient}.png`;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
-      toast.success('Código QR descargado en alta resolución (PNG)');
+      toast.success('Código de barras (Code 128) descargado en alta resolución (PNG)');
     } catch {
-      toast.error('No se pudo generar la imagen PNG del código QR');
+      toast.error('No se pudo generar la imagen PNG del código de barras');
     }
   };
 
   const handlePrintThermalLabel = () => {
     if (!qrSvg) {
-      toast.error('El código QR aún se está generando');
+      toast.error('El código de barras aún se está generando');
       return;
     }
     const win = window.open('', '_blank', 'width=520,height=420');
@@ -222,7 +219,7 @@ export function QrProductLabel({
 <html lang="es">
 <head>
   <meta charset="utf-8" />
-  <title>Etiqueta QR - ${safeCode}</title>
+  <title>Etiqueta Código de Barras - ${safeCode}</title>
   <style>
     @page { size: 100mm 62mm; margin: 3mm; }
     * { box-sizing: border-box; font-family: Arial, Helvetica, sans-serif; }
@@ -233,20 +230,20 @@ export function QrProductLabel({
       border-radius: 6px;
       padding: 6px 8px;
       display: flex;
-      align-items: center;
-      gap: 8px;
+      flex-direction: column;
+      gap: 5px;
       background: #fff;
     }
     .qr-box {
-      width: 34mm;
-      height: 34mm;
-      flex-shrink: 0;
+      width: 100%;
+      min-height: 24mm;
       display: flex;
       align-items: center;
       justify-content: center;
       background: #fff;
+      padding-top: 2px;
     }
-    .qr-box svg { width: 100%; height: 100%; display: block; shape-rendering: crispEdges; }
+    .qr-box svg { width: 100%; height: auto; max-height: 28mm; display: block; shape-rendering: crispEdges; }
     .info { flex: 1; min-width: 0; }
     .brand { font-size: 10px; font-weight: 900; letter-spacing: 0.8px; text-transform: uppercase; border-bottom: 1px solid #000; padding-bottom: 2px; margin-bottom: 4px; }
     .item { font-size: 11px; font-weight: 800; line-height: 1.2; margin-bottom: 3px; }
@@ -296,7 +293,7 @@ export function QrProductLabel({
   const handleLookupScan = async (codeOverride?: string) => {
     const targetCode = (codeOverride ?? scanInput).trim();
     if (!targetCode) {
-      toast.error('Escanea o ingresa un código QR');
+      toast.error('Escanea o ingresa un código de barras');
       return;
     }
     setScanLoading(true);
@@ -361,7 +358,7 @@ export function QrProductLabel({
   return (
     <div className="mt-4 rounded-xl border border-emerald-200/80 bg-white p-4 shadow-xs dark:bg-card">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center">
-        {/* Código QR vectorial de alto contraste (100% legible por láser e impresoras) */}
+        {/* Código de Barras (Code 128) vectorial de alto contraste (100% legible por láser e impresoras) */}
         <div className="flex shrink-0 flex-col items-center gap-1.5 rounded-lg border-2 border-black bg-white p-2.5">
           {qrSvg ? (
             <div
@@ -370,7 +367,7 @@ export function QrProductLabel({
             />
           ) : (
             <div className="flex h-[144px] w-[144px] items-center justify-center bg-muted/30">
-              <IconQrcode className="h-10 w-10 text-muted-foreground" />
+              <IconBarcode className="h-10 w-10 text-muted-foreground" />
             </div>
           )}
           <span className="font-mono text-[10px] font-bold tracking-wide text-black">
@@ -385,7 +382,7 @@ export function QrProductLabel({
             <div>
               <div className="flex items-center gap-2">
                 <p className="text-sm font-bold text-foreground">
-                  Etiqueta QR Personalizada (Láser / Térmica)
+                  Etiqueta Código de Barras Personalizada (Láser / Térmica)
                 </p>
                 <Badge
                   variant="outline"
@@ -495,19 +492,19 @@ export function QrProductLabel({
               onClick={openScannerModal}
             >
               <IconScan className="h-3.5 w-3.5" />
-              Lector QR (+ / - Lote)
+              Lector de Barras (+ / - Lote)
             </Button>
           </div>
         </div>
       </div>
 
-      {/* Modal Profesional: Lector QR Láser + Sumar / Restar Stock en Lote */}
+      {/* Modal Profesional: Lector de Código de Barras + Sumar / Restar Stock en Lote */}
       <Dialog open={scannerOpen} onOpenChange={setScannerOpen}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <IconScan className="h-5 w-5 text-emerald-700" />
-              Lector QR Láser · Control de Stock y Lotes
+              Lector de Código de Barras · Control de Stock y Lotes
             </DialogTitle>
             <DialogDescription>
               Escanea la etiqueta con tu pistola láser (o presiona Enter) para consultar existencias
@@ -518,7 +515,7 @@ export function QrProductLabel({
           <div className="space-y-4 py-1">
             {/* Input preparado para lector láser HID (captura Enter automático) */}
             <div className="space-y-1.5">
-              <Label className="text-xs font-medium">Código QR escaneado</Label>
+              <Label className="text-xs font-medium">Código de Barras (Code 128) escaneado</Label>
               <div className="flex gap-2">
                 <Input
                   ref={scanInputRef}
@@ -702,11 +699,11 @@ export function QrProductLabel({
 }
 
 /**
- * Botón independiente "Lector QR (+ / - Lote)" reutilizable en Stock Actual, Lotes PT y cualquier módulo de bodega.
+ * Botón independiente "Lector de Barras (+ / - Lote)" reutilizable en Stock Actual, Lotes PT y cualquier módulo de bodega.
  */
 export function QrScannerDialogButton({
   onStockUpdated,
-  label = 'Lector QR (+ / - Lote)',
+  label = 'Lector de Barras (+ / - Lote)',
 }: {
   onStockUpdated?: () => void;
   label?: string;
@@ -735,7 +732,7 @@ export function QrScannerDialogButton({
   const handleLookup = async (override?: string) => {
     const code = (override ?? scanInput).trim();
     if (!code) {
-      toast.error('Escanea un código QR o ingresa un código de producto o lote');
+      toast.error('Escanea un código de barras o ingresa un código de producto o lote');
       return;
     }
     setScanLoading(true);
@@ -811,17 +808,17 @@ export function QrScannerDialogButton({
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <IconScan className="h-5 w-5 text-emerald-700" />
-              Lector QR Láser · Stock y Lotes
+              Lector de Código de Barras · Stock y Lotes
             </DialogTitle>
             <DialogDescription>
-              Pasa la pistola láser sobre la etiqueta QR (o escribe el código de producto/lote y pulsa
+              Pasa la pistola láser sobre el código de barras (o escribe el código de producto/lote y pulsa
               Enter) para consultar existencias y sumar o restar en el sistema.
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4 py-1">
             <div className="space-y-1.5">
-              <Label className="text-xs font-medium">Código QR / Producto / Lote</Label>
+              <Label className="text-xs font-medium">Código de Barras / Producto / Lote</Label>
               <div className="flex gap-2">
                 <Input
                   ref={inputRef}
@@ -833,7 +830,7 @@ export function QrScannerDialogButton({
                       handleLookup();
                     }
                   }}
-                  placeholder="Escanea el QR con el lector láser..."
+                  placeholder="Pasa el lector de barras o escribe el código..."
                   className="font-mono text-xs"
                 />
                 <Button
