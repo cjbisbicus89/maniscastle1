@@ -240,7 +240,11 @@ export default function ModuleHubList({
                             </Button>
                           </Link>
                         )}
-                        <Link href={item.href}>
+                        <Link
+                          href={item.href}
+                          target={item.href === '/pedidos' ? '_blank' : undefined}
+                          rel={item.href === '/pedidos' ? 'noopener noreferrer' : undefined}
+                        >
                           <Button
                             size='sm'
                             variant='outline'

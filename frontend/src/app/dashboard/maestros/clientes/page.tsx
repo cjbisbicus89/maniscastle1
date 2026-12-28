@@ -72,11 +72,13 @@ export default function ClientesCrudPage() {
   const [editing, setEditing] = useState<CustomerRecord | null>(null);
   const [saving, setSaving] = useState(false);
   const [togglingId, setTogglingId] = useState<string | null>(null);
+  const [customerGroups, setCustomerGroups] = useState<string[]>(['Comercial', 'Individual']);
+  const [territories, setTerritories] = useState<string[]>(['Colombia']);
   const [form, setForm] = useState({
     customer_name: '',
     customer_type: 'Company',
-    customer_group: 'All Customer Groups',
-    territory: 'All Territories',
+    customer_group: 'Comercial',
+    territory: 'Colombia',
     tax_id: '',
     mobile_no: '',
     email_id: '',
@@ -99,15 +101,43 @@ export default function ClientesCrudPage() {
           'disabled',
         ]),
       );
-      const res = await fetchClient<any>(
-        `/api/resource/Customer?limit_page_length=500&order_by=creation%20desc&fields=${fields}`,
-      );
+      const [res, groupsRes, terrRes] = await Promise.all([
+        fetchClient<any>(
+          `/api/resource/Customer?limit_page_length=500&order_by=creation%20desc&fields=${fields}`,
+        ),
+        fetchClient<any>(
+          `/api/resource/Customer%20Group?limit_page_length=100&fields=${encodeURIComponent(JSON.stringify(['name', 'is_group']))}`,
+        ).catch(() => null),
+        fetchClient<any>(
+          `/api/resource/Territory?limit_page_length=100&fields=${encodeURIComponent(JSON.stringify(['name', 'is_group']))}`,
+        ).catch(() => null),
+      ]);
       const list = Array.isArray(res?.data?.data)
         ? res.data.data
         : Array.isArray(res?.data)
           ? res.data
           : [];
       setCustomers(list);
+
+      const rawGroups = Array.isArray(groupsRes?.data?.data)
+        ? groupsRes.data.data
+        : Array.isArray(groupsRes?.data)
+          ? groupsRes.data
+          : [];
+      const leafGroups = rawGroups
+        .filter((g: any) => Number(g?.is_group || 0) === 0 && g?.name)
+        .map((g: any) => String(g.name));
+      if (leafGroups.length > 0) setCustomerGroups(leafGroups);
+
+      const rawTerrs = Array.isArray(terrRes?.data?.data)
+        ? terrRes.data.data
+        : Array.isArray(terrRes?.data)
+          ? terrRes.data
+          : [];
+      const leafTerrs = rawTerrs
+        .filter((t: any) => Number(t?.is_group || 0) === 0 && t?.name)
+        .map((t: any) => String(t.name));
+      if (leafTerrs.length > 0) setTerritories(leafTerrs);
     } catch (err: any) {
       setError(err?.message || 'Error al cargar el directorio de clientes.');
     } finally {
@@ -145,8 +175,8 @@ export default function ClientesCrudPage() {
     setForm({
       customer_name: '',
       customer_type: 'Company',
-      customer_group: 'All Customer Groups',
-      territory: 'All Territories',
+      customer_group: customerGroups.includes('Comercial') ? 'Comercial' : (customerGroups[0] || 'Individual'),
+      territory: territories.includes('Colombia') ? 'Colombia' : (territories[0] || 'Colombia'),
       tax_id: '',
       mobile_no: '',
       email_id: '',
@@ -159,8 +189,8 @@ export default function ClientesCrudPage() {
     setForm({
       customer_name: c.customer_name || c.name,
       customer_type: c.customer_type || 'Company',
-      customer_group: c.customer_group || 'All Customer Groups',
-      territory: c.territory || 'All Territories',
+      customer_group: c.customer_group || customerGroups[0] || 'Comercial',
+      territory: c.territory || territories[0] || 'Colombia',
       tax_id: c.tax_id || '',
       mobile_no: c.mobile_no || '',
       email_id: c.email_id || '',
@@ -176,15 +206,15 @@ export default function ClientesCrudPage() {
     }
     try {
       setSaving(true);
-      const payload = {
+      const payload: Record<string, any> = {
         customer_name: form.customer_name.trim(),
         customer_type: form.customer_type,
-        customer_group: form.customer_group || 'All Customer Groups',
-        territory: form.territory || 'All Territories',
-        tax_id: form.tax_id.trim(),
-        mobile_no: form.mobile_no.trim(),
-        email_id: form.email_id.trim(),
+        customer_group: form.customer_group || customerGroups[0] || 'Comercial',
+        territory: form.territory || territories[0] || 'Colombia',
       };
+      if (form.tax_id.trim()) payload.tax_id = form.tax_id.trim();
+      if (form.mobile_no.trim()) payload.mobile_no = form.mobile_no.trim();
+      if (form.email_id.trim()) payload.email_id = form.email_id.trim();
       if (editing) {
         await fetchClient(`/api/resource/Customer/${encodeURIComponent(editing.name)}`, {
           method: 'PUT',
@@ -483,6 +513,42 @@ export default function ClientesCrudPage() {
                     <SelectContent>
                       <SelectItem value='Company'>Empresa</SelectItem>
                       <SelectItem value='Individual'>Persona Natural</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className='space-y-1'>
+                  <Label className='text-xs font-semibold'>Grupo de Cliente</Label>
+                  <Select
+                    value={form.customer_group}
+                    onValueChange={(v) => setForm((p) => ({ ...p, customer_group: v }))}
+                  >
+                    <SelectTrigger className='h-9 bg-white text-xs'>
+                      <SelectValue placeholder='Seleccionar grupo...' />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {customerGroups.map((g) => (
+                        <SelectItem key={g} value={g}>
+                          {g}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className='space-y-1'>
+                  <Label className='text-xs font-semibold'>Territorio / País</Label>
+                  <Select
+                    value={form.territory}
+                    onValueChange={(v) => setForm((p) => ({ ...p, territory: v }))}
+                  >
+                    <SelectTrigger className='h-9 bg-white text-xs'>
+                      <SelectValue placeholder='Seleccionar territorio...' />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {territories.map((t) => (
+                        <SelectItem key={t} value={t}>
+                          {t}
+                        </SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 </div>

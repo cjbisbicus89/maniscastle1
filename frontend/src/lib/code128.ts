@@ -40,10 +40,10 @@ export function generateCode128Svg(
   },
 ): string {
   const text = sanitizeBarcodeValue(rawValue);
-  const barWidth = options?.barWidth ?? 2;
-  const barHeight = options?.barHeight ?? 68;
+  const barWidth = options?.barWidth ?? 2.4;
+  const barHeight = options?.barHeight ?? 84;
   const showText = options?.showText ?? true;
-  const fontSize = options?.fontSize ?? 13;
+  const fontSize = options?.fontSize ?? 16;
 
   const START_B = 104;
   const STOP = 106;
@@ -72,7 +72,7 @@ export function generateCode128Svg(
 
   const width = totalModules * barWidth;
   const topPad = 8;
-  const textHeight = showText ? fontSize + 10 : 8;
+  const textHeight = showText ? fontSize + 14 : 10;
   const height = topPad + barHeight + textHeight;
 
   let cursor = quietModules * barWidth;
@@ -95,7 +95,7 @@ export function generateCode128Svg(
     .replace(/>/g, '&gt;');
 
   const textSvg = showText
-    ? `<text x="${width / 2}" y="${topPad + barHeight + fontSize + 3}" text-anchor="middle" font-family="Consolas, 'Courier New', monospace" font-size="${fontSize}" font-weight="700" fill="#000000" letter-spacing="1">${escapedText}</text>`
+    ? `<text x="${width / 2}" y="${topPad + barHeight + fontSize + 6}" text-anchor="middle" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif" font-size="${fontSize}" font-weight="800" fill="#0F172A" letter-spacing="2.8">${escapedText}</text>`
     : '';
 
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="100%" height="${height}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Código de barras ${escapedText}"><rect width="100%" height="100%" fill="#FFFFFF" />${rects.join('')}${textSvg}</svg>`;

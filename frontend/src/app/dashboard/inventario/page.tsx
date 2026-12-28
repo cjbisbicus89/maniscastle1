@@ -35,7 +35,7 @@ export default function InventarioHubPage() {
               <IconMapPin className='h-4 w-4' /> Rutas (1, 2, 3)
             </Button>
           </Link>
-          <Link href='/pedidos'>
+          <Link href='/pedidos' target='_blank' rel='noopener noreferrer'>
             <Button variant='outline' size='sm' className='h-9 gap-1.5 bg-white text-xs'>
               <IconShoppingCart className='h-4 w-4' /> Portal Pedidos
             </Button>

@@ -119,10 +119,10 @@ export function QrProductLabel({
     }
     setQrSvg(
       generateCode128Svg(qrPayload, {
-        barWidth: 2,
-        barHeight: 72,
+        barWidth: 2.5,
+        barHeight: 88,
         showText: true,
-        fontSize: 13,
+        fontSize: 17,
       }),
     );
   }, [qrPayload, itemCode, batchNo]);
@@ -221,50 +221,80 @@ export function QrProductLabel({
   <meta charset="utf-8" />
   <title>Etiqueta Código de Barras - ${safeCode}</title>
   <style>
-    @page { size: 100mm 62mm; margin: 3mm; }
-    * { box-sizing: border-box; font-family: Arial, Helvetica, sans-serif; }
-    body { margin: 0; padding: 8px; background: #fff; color: #000; }
+    @page { size: 105mm 70mm; margin: 3mm; }
+    * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, Arial, Helvetica, sans-serif; }
+    body { margin: 0; padding: 6px; background: #fff; color: #0f172a; }
     .label {
-      width: 94mm;
-      border: 1.5px solid #000;
-      border-radius: 6px;
-      padding: 6px 8px;
+      position: relative;
+      overflow: hidden;
+      width: 98mm;
+      border: 1.5px solid #0f172a;
+      border-radius: 8px;
+      padding: 8px 10px;
       display: flex;
       flex-direction: column;
-      gap: 5px;
+      gap: 6px;
       background: #fff;
     }
+    .wm {
+      position: absolute;
+      right: 8px;
+      bottom: 6px;
+      width: 44mm;
+      opacity: 0.11;
+      filter: grayscale(100%);
+      pointer-events: none;
+      z-index: 0;
+    }
+    .header-row {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1.5px solid #0f172a;
+      padding-bottom: 4px;
+    }
+    .brand { font-size: 10.5px; font-weight: 900; letter-spacing: 1px; text-transform: uppercase; color: #0f172a; }
+    .std { font-size: 9px; font-weight: 700; letter-spacing: 0.8px; color: #334155; }
     .qr-box {
+      position: relative;
+      z-index: 1;
       width: 100%;
-      min-height: 24mm;
+      min-height: 28mm;
       display: flex;
       align-items: center;
       justify-content: center;
-      background: #fff;
-      padding-top: 2px;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 4px;
+      padding: 4px 6px;
     }
-    .qr-box svg { width: 100%; height: auto; max-height: 28mm; display: block; shape-rendering: crispEdges; }
-    .info { flex: 1; min-width: 0; }
-    .brand { font-size: 10px; font-weight: 900; letter-spacing: 0.8px; text-transform: uppercase; border-bottom: 1px solid #000; padding-bottom: 2px; margin-bottom: 4px; }
-    .item { font-size: 11px; font-weight: 800; line-height: 1.2; margin-bottom: 3px; }
-    .meta { font-size: 9px; line-height: 1.35; }
+    .qr-box svg { width: 100%; height: auto; max-height: 30mm; display: block; shape-rendering: crispEdges; }
+    .info { position: relative; z-index: 1; flex: 1; min-width: 0; }
+    .item { font-size: 12px; font-weight: 800; line-height: 1.25; margin-bottom: 4px; color: #000; }
+    .meta { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 8px; font-size: 9.5px; line-height: 1.35; }
     .meta strong { font-weight: 700; }
-    .client { margin-top: 4px; padding: 2px 4px; border: 1px solid #000; font-size: 9px; font-weight: 700; display: inline-block; }
-    .raw { margin-top: 4px; font-family: monospace; font-size: 7px; color: #333; word-break: break-all; }
+    .client { margin-top: 5px; padding: 2px 6px; border: 1px solid #0f172a; border-radius: 4px; font-size: 9px; font-weight: 700; display: inline-block; background: rgba(255,255,255,0.9); }
+    .raw { margin-top: 4px; font-size: 10px; font-weight: 800; letter-spacing: 1.8px; color: #0f172a; }
   </style>
 </head>
 <body>
   <div class="label">
+    <img src="${window.location.origin}/manis-castle-logo.png" alt="" class="wm" />
+    <div class="header-row">
+      <div class="brand">MANI'S CASTLE S.A.S. · CONTROL DE LOTES</div>
+      <div class="std">CODE 128</div>
+    </div>
     <div class="qr-box">${qrSvg}</div>
     <div class="info">
-      <div class="brand">MANI'S CASTLE · CONTROL DE LOTES</div>
       <div class="item">${safeTitle}</div>
       <div class="meta">
-        <div><strong>Código:</strong> ${safeCode}</div>
+        <div><strong>SKU:</strong> ${safeCode}</div>
         <div><strong>Lote:</strong> ${safeBatch}</div>
         <div><strong>Bodega:</strong> ${safeWh}</div>
+        <div><strong>Destino:</strong> ${safeClient}</div>
       </div>
-      <div class="client">Cliente: ${safeClient}</div>
       <div class="raw">${safePayload}</div>
     </div>
   </div>
@@ -358,22 +388,45 @@ export function QrProductLabel({
   return (
     <div className="mt-4 rounded-xl border border-emerald-200/80 bg-white p-4 shadow-xs dark:bg-card">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center">
-        {/* Código de Barras (Code 128) vectorial de alto contraste (100% legible por láser e impresoras) */}
-        <div className="flex shrink-0 flex-col items-center gap-1.5 rounded-lg border-2 border-black bg-white p-2.5">
+        {/* Etiqueta Código de Barras (Code 128) de formato amplio con marca de agua corporativa y tipografía de alta legibilidad */}
+        <div className="relative flex w-full shrink-0 flex-col items-center overflow-hidden rounded-xl border-2 border-slate-900 bg-white px-4 py-3 shadow-xs lg:w-[360px] xl:w-[400px]">
+          <img
+            src="/manis-castle-logo.png"
+            alt=""
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-3 -bottom-3 w-36 select-none opacity-[0.10] grayscale"
+          />
+          <div className="relative z-10 mb-2 flex w-full items-center justify-between border-b border-slate-200 pb-1.5">
+            <div className="flex items-center gap-1.5">
+              <img src="/manis-castle-logo.png" alt="Mani's Castle" className="h-5 w-auto object-contain" />
+              <span className="text-[10px] font-extrabold tracking-widest text-slate-800 uppercase">
+                Mani&apos;s Castle
+              </span>
+            </div>
+            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold tracking-wider text-slate-700">
+              CODE 128
+            </span>
+          </div>
           {qrSvg ? (
             <div
-              className="h-[144px] w-[144px] [&>svg]:h-full [&>svg]:w-full"
+              className="relative z-10 flex min-h-[112px] w-full items-center justify-center rounded-md border border-slate-100 bg-white px-2 py-1 [&>svg]:h-auto [&>svg]:max-h-[120px] [&>svg]:w-full"
               dangerouslySetInnerHTML={{ __html: qrSvg }}
             />
           ) : (
-            <div className="flex h-[144px] w-[144px] items-center justify-center bg-muted/30">
+            <div className="relative z-10 flex h-[112px] w-full items-center justify-center bg-muted/30">
               <IconBarcode className="h-10 w-10 text-muted-foreground" />
             </div>
           )}
-          <span className="font-mono text-[10px] font-bold tracking-wide text-black">
-            {itemCode}
-            {batchNo ? ` · ${batchNo}` : ''}
-          </span>
+          <div className="relative z-10 mt-2 flex w-full flex-col items-center border-t border-slate-100 pt-1.5 text-center">
+            <span className="text-sm font-extrabold tracking-[0.18em] text-slate-950">
+              {itemCode}
+            </span>
+            {batchNo && (
+              <span className="mt-0.5 text-[11px] font-semibold tracking-[0.12em] text-emerald-800">
+                LOTE: {batchNo}
+              </span>
+            )}
+          </div>
         </div>
 
         {/* Información personalizada del cliente + stock en vivo + acciones */}

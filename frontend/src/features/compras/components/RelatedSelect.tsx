@@ -391,57 +391,78 @@ export default function RelatedSelect({
     );
   }
 
-  if (useCombobox) {
+  const effectiveCombobox =
+    useCombobox ||
+    entityType === 'item' ||
+    entityType === 'supplier' ||
+    entityType === 'warehouse';
+
+  if (effectiveCombobox) {
     return (
-      <div>
-        <Label htmlFor={label}>
-          {label} {required && <span className='text-red-500'>*</span>}
-        </Label>
+      <div className='space-y-1'>
+        {label && (
+          <Label htmlFor={label} className='text-[11px] font-medium'>
+            {label} {required && <span className='text-red-500'>*</span>}
+          </Label>
+        )}
         <Popover open={open} onOpenChange={setOpen}>
           <PopoverTrigger asChild>
             <button
               id={label}
               type='button'
               className={cn(
-                'flex w-full items-center justify-between rounded-md border border-gray-300 px-3 py-2 text-left font-normal',
-                'hover:bg-accent hover:text-accent-foreground',
-                'focus:outline-none focus:ring-2 focus:ring-ring',
+                'flex w-full items-center justify-between gap-2 rounded-md border border-input bg-white px-3 py-2 text-left text-xs font-normal transition-colors',
+                'hover:bg-accent/50 focus:outline-none focus:ring-2 focus:ring-ring',
                 'disabled:cursor-not-allowed disabled:opacity-50',
-                className || 'min-h-[44px]',
+                className || 'h-9',
               )}
               disabled={loading}
             >
-              <span className='truncate'>
-                {selectedOption ? selectedOption.label : placeholder}
+              <span className={cn('truncate', !selectedOption && 'text-muted-foreground')}>
+                {loading
+                  ? 'Cargando...'
+                  : selectedOption
+                    ? selectedOption.label
+                    : placeholder}
               </span>
-              <ChevronsUpDown className='ml-2 h-4 w-4 shrink-0 opacity-50' />
+              <ChevronsUpDown className='ml-1 h-3.5 w-3.5 shrink-0 opacity-50' />
             </button>
           </PopoverTrigger>
           <PopoverContent
-            className='max-h-[400px] w-[--radix-popover-trigger-width] overflow-y-auto p-0'
+            className='max-h-[400px] min-w-[280px] w-[--radix-popover-trigger-width] overflow-y-auto p-0'
             align='start'
           >
             <Command className='w-full'>
-              <CommandInput placeholder={placeholder} />
+              <CommandInput
+                placeholder={
+                  entityType === 'item'
+                    ? 'Escribir SKU o nombre del producto...'
+                    : `Buscar ${label?.toLowerCase() || ''}...`
+                }
+                className='h-9 text-xs'
+              />
               <CommandList className='max-h-[300px] overflow-y-auto'>
-                <CommandEmpty>No se encontraron resultados.</CommandEmpty>
+                <CommandEmpty className='py-4 text-center text-xs text-muted-foreground'>
+                  No se encontraron resultados.
+                </CommandEmpty>
                 <CommandGroup>
                   {options.map((option) => (
                     <CommandItem
                       key={option.name}
-                      value={option.label}
+                      value={`${option.name} ${option.label}`}
                       onSelect={() => {
                         onChange(option.name);
                         setOpen(false);
                       }}
+                      className='text-xs'
                     >
                       <Check
                         className={cn(
-                          'mr-2 h-4 w-4',
+                          'mr-2 h-3.5 w-3.5 shrink-0 text-emerald-700',
                           value === option.name ? 'opacity-100' : 'opacity-0',
                         )}
                       />
-                      {option.label}
+                      <span className='truncate'>{option.label}</span>
                     </CommandItem>
                   ))}
                 </CommandGroup>

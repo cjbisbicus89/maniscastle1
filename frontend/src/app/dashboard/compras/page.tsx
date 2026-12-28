@@ -21,15 +21,10 @@ export default function ComprasHubPage() {
   return (
     <ModuleHubList
       title='Compras y Abastecimiento'
-      subtitle='Gestión de proveedores, órdenes con correo automático, recepciones iniciadas y control de lotes.'
+      subtitle='Órdenes con correo automático, recepciones iniciadas, control de calidad y lotes de materia prima.'
       headerIcon={<IconShoppingCart className='h-4 w-4' />}
       headerActions={
         <>
-          <Link href='/dashboard/compras/proveedores'>
-            <Button variant='outline' size='sm' className='h-9 gap-1.5 bg-white text-xs'>
-              <IconBuildingStore className='h-4 w-4' /> Proveedores
-            </Button>
-          </Link>
           <Link href='/dashboard/compras/ordenes/nueva'>
             <Button size='sm' className='h-9 gap-1.5 bg-emerald-700 text-xs text-white hover:bg-emerald-800'>
               <IconPlus className='h-4 w-4' /> Nueva Orden de Compra
@@ -37,21 +32,11 @@ export default function ComprasHubPage() {
           </Link>
         </>
       }
-      categories={['Abastecimiento', 'Calidad y Lotes', 'Análisis']}
+      categories={['Abastecimiento', 'Calidad y Lotes']}
       items={[
         {
-          id: 'proveedores',
-          step: 'Paso 1',
-          category: 'Abastecimiento',
-          title: 'Proveedores',
-          description: 'Directorio de proveedores de materia prima e insumos, NIT, contacto y correo oficial.',
-          badge: 'Maestro',
-          href: '/dashboard/compras/proveedores',
-          icon: <IconBuildingStore className='h-4 w-4' />,
-        },
-        {
           id: 'ordenes-compra',
-          step: 'Paso 2',
+          step: 'Paso 1',
           category: 'Abastecimiento',
           title: 'Órdenes de Compra',
           description: 'Órdenes de compra (Proceso MP o Directo a Inventario) con correo automático al proveedor.',
@@ -63,7 +48,7 @@ export default function ComprasHubPage() {
         },
         {
           id: 'recepciones',
-          step: 'Paso 3',
+          step: 'Paso 2',
           category: 'Abastecimiento',
           title: 'Recepciones de Mercancía',
           description: 'Recepciones iniciadas automáticamente desde la OC con checklist de transformación/máquina.',
@@ -75,7 +60,7 @@ export default function ComprasHubPage() {
         },
         {
           id: 'calidad-mp',
-          step: 'Paso 4',
+          step: 'Paso 3',
           category: 'Calidad y Lotes',
           title: 'Control de Calidad MP',
           description: 'Inspecciones de calidad de materia prima recibida, aprobación y liberación de lotes.',
@@ -87,7 +72,7 @@ export default function ComprasHubPage() {
         },
         {
           id: 'lotes-mp',
-          step: 'Paso 5A',
+          step: 'Paso 4A',
           category: 'Calidad y Lotes',
           title: 'Lotes para Proceso (MP)',
           description: 'Lotes de materia prima destinados a transformación, empaque y sellado con control FEFO.',
@@ -99,23 +84,13 @@ export default function ComprasHubPage() {
         },
         {
           id: 'lotes-directos',
-          step: 'Paso 5B',
+          step: 'Paso 4B',
           category: 'Calidad y Lotes',
           title: 'Lotes Comerciales (Directo a Inventario)',
           description: 'Productos comprados ya procesados que entran directo a bodega comercial para venta.',
           badge: 'Lotes INV-*',
           href: '/dashboard/compras/lotes-directos',
           icon: <IconBox className='h-4 w-4' />,
-        },
-        {
-          id: 'reportes-compras',
-          step: 'Análisis',
-          category: 'Análisis',
-          title: 'Reportes de Compras',
-          description: 'Indicadores de abastecimiento, compras por proveedor y exportaciones corporativas.',
-          badge: 'Analítica',
-          href: '/dashboard/compras/reportes',
-          icon: <IconChartBar className='h-4 w-4' />,
         },
       ]}
       supportTitle='Seguimiento de Inventario de Materia Prima'

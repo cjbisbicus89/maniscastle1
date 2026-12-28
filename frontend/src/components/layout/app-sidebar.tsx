@@ -447,7 +447,7 @@ function renderSubTree(
                   : accent.hoverBg
               }`}
             >
-              <Link href={subItem.url} prefetch={false}>
+              <Link href={subItem.url} prefetch={false} target={subItem.url === '/pedidos' ? '_blank' : undefined} rel={subItem.url === '/pedidos' ? 'noopener noreferrer' : undefined}>
                 <span className='flex shrink-0 items-center'>
                   <SubIcon
                     className={`h-3.5 w-3.5 ${

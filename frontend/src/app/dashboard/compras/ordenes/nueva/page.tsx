@@ -507,23 +507,6 @@ export default function NuevaOrdenPage() {
                     </div>
 
                     <div className="space-y-1">
-                      <Label htmlFor="shipping_address_name" className="text-[11px] font-medium text-foreground">
-                        {t('purchase_order.shipping_address')}
-                      </Label>
-                      <div className="relative">
-                        <IconMapPin className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-                        <Input
-                          id="shipping_address_name"
-                          type="text"
-                          value={formData.shipping_address_name || ''}
-                          onChange={(e) => setFormData({ ...formData, shipping_address_name: e.target.value })}
-                          placeholder="Bodega o dirección..."
-                          className="h-9 bg-white pl-8 text-xs dark:bg-white"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="space-y-1">
                       <Label htmlFor="terms" className="text-[11px] font-medium text-foreground">
                         {t('purchase_order.terms')}
                       </Label>
@@ -602,23 +585,6 @@ export default function NuevaOrdenPage() {
                     </div>
 
                     <div className="space-y-1">
-                      <Label htmlFor="billing_address_name" className="text-[11px] font-medium text-foreground">
-                        {t('purchase_order.billing_address')}
-                      </Label>
-                      <div className="relative">
-                        <IconReceipt className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-                        <Input
-                          id="billing_address_name"
-                          type="text"
-                          value={formData.billing_address_name || ''}
-                          onChange={(e) => setFormData({ ...formData, billing_address_name: e.target.value })}
-                          placeholder="Dirección facturación..."
-                          className="h-9 bg-white pl-8 text-xs dark:bg-white"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="space-y-1">
                       <Label htmlFor="remarks" className="text-[11px] font-medium text-foreground">
                         Observaciones / Notas
                       </Label>
@@ -630,6 +596,43 @@ export default function NuevaOrdenPage() {
                         placeholder="Observaciones adicionales..."
                         className="h-9 bg-white text-xs dark:bg-white"
                       />
+                    </div>
+                  </div>
+
+                  {/* Fila amplia dedicada para Direcciones (Envío y Facturación) */}
+                  <div className="mt-3 grid grid-cols-1 gap-3 border-t border-emerald-950/10 pt-3 md:grid-cols-2">
+                    <div className="space-y-1">
+                      <Label htmlFor="shipping_address_name" className="text-[11px] font-semibold text-foreground">
+                        {t('purchase_order.shipping_address')}
+                      </Label>
+                      <div className="relative">
+                        <IconMapPin className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-700" />
+                        <Input
+                          id="shipping_address_name"
+                          type="text"
+                          value={formData.shipping_address_name || ''}
+                          onChange={(e) => setFormData({ ...formData, shipping_address_name: e.target.value })}
+                          placeholder="Dirección completa de entrega / bodega de recepción, ciudad, barrio y referencias..."
+                          className="h-10 bg-white pl-9 text-xs dark:bg-white"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="space-y-1">
+                      <Label htmlFor="billing_address_name" className="text-[11px] font-semibold text-foreground">
+                        {t('purchase_order.billing_address')}
+                      </Label>
+                      <div className="relative">
+                        <IconReceipt className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-700" />
+                        <Input
+                          id="billing_address_name"
+                          type="text"
+                          value={formData.billing_address_name || ''}
+                          onChange={(e) => setFormData({ ...formData, billing_address_name: e.target.value })}
+                          placeholder="Dirección fiscal / facturación completa de Mani's Castle S.A.S. (calle, oficina, ciudad)..."
+                          className="h-10 bg-white pl-9 text-xs dark:bg-white"
+                        />
+                      </div>
                     </div>
                   </div>
                 </CardContent>
