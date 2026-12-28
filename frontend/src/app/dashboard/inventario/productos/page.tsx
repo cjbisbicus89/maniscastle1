@@ -51,8 +51,10 @@ import {
   IconRefresh,
   IconSearch,
   IconAlertTriangle,
+  IconBarcode,
   IconX,
 } from '@tabler/icons-react';
+import { QrProductLabel, QrScannerDialogButton } from '@/features/inventario/components/QrProductLabel';
 import { useQueryClient } from '@tanstack/react-query';
 import { exportCorporateWorkbook } from '@/lib/export-excel';
 import { toast } from 'sonner';
@@ -229,6 +231,7 @@ export default function CatalogoProductosPage() {
 
   // Modal Ingresar Stock
   const [stockModalItem, setStockModalItem] = useState<CatalogItem | null>(null);
+  const [barcodeModalItem, setBarcodeModalItem] = useState<CatalogItem | null>(null);
   const [stockQty, setStockQty] = useState('');
   const [stockWarehouse, setStockWarehouse] = useState('');
   const [stockRate, setStockRate] = useState('');
@@ -555,6 +558,7 @@ export default function CatalogoProductosPage() {
           </div>
 
           <div className='flex flex-wrap items-center gap-2'>
+            <QrScannerDialogButton onStockUpdated={loadAll} />
             <Button
               variant='outline'
               size='sm'
@@ -818,6 +822,16 @@ export default function CatalogoProductosPage() {
                       </TableCell>
                       <TableCell className='text-right'>
                         <div className='flex items-center justify-end gap-1.5'>
+                          <Button
+                            size='sm'
+                            variant='outline'
+                            className='h-7 gap-1 border-slate-300 bg-white px-2 text-xs text-slate-800 hover:bg-slate-50'
+                            onClick={() => setBarcodeModalItem(it)}
+                            title='Ver e imprimir Código de Barras (Code 128)'
+                          >
+                            <IconBarcode className='h-3.5 w-3.5 text-emerald-700' />
+                            Barras
+                          </Button>
                           {canCreate && it.is_stock_item && !it.disabled && (
                             <Button
                               size='sm'
@@ -1361,6 +1375,35 @@ export default function CatalogoProductosPage() {
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal Código de Barras (Code 128) por Producto */}
+      <Dialog
+        open={Boolean(barcodeModalItem)}
+        onOpenChange={(open) => {
+          if (!open) setBarcodeModalItem(null);
+        }}
+      >
+        <DialogContent className='max-h-[90vh] overflow-y-auto sm:max-w-[680px]'>
+          <DialogHeader>
+            <DialogTitle className='flex items-center gap-2'>
+              <IconBarcode className='h-5 w-5 text-emerald-700' />
+              Código de Barras — {barcodeModalItem?.item_name}
+            </DialogTitle>
+            <DialogDescription>
+              Etiqueta Code 128 lista para imprimir y escanear con pistola lectora láser/óptica.
+            </DialogDescription>
+          </DialogHeader>
+          {barcodeModalItem && (
+            <div className='pt-1'>
+              <QrProductLabel
+                itemCode={barcodeModalItem.item_code}
+                itemName={barcodeModalItem.item_name}
+                warehouse={barcodeModalItem.warehouses?.[0]?.warehouse}
+              />
+            </div>
+          )}
         </DialogContent>
       </Dialog>
     </PageContainer>
