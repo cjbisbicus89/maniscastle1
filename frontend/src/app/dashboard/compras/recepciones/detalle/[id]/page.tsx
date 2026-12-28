@@ -220,7 +220,7 @@ export default function DetalleRecepcionPage() {
       await loadReceipt();
     } catch (err: any) {
       setCancelModalError(
-        err?.message || 'Error al anular la recepción de mercancía en ERPNext.'
+        err?.message || 'Error al anular la recepción de mercancía en el sistema.'
       );
     } finally {
       setActionLoading(null);
@@ -391,7 +391,7 @@ export default function DetalleRecepcionPage() {
           <Alert variant='destructive' className='print:hidden'>
             <IconAlertTriangle className='h-4 w-4' />
             <AlertDescription>
-              Esta recepción de mercancía fue <strong>anulada (docstatus = 2)</strong> en ERPNext y
+              Esta recepción de mercancía fue <strong>anulada (docstatus = 2)</strong> en el sistema y
               se muestra únicamente en modo de consulta histórica.
             </AlertDescription>
           </Alert>
@@ -838,7 +838,7 @@ export default function DetalleRecepcionPage() {
             </DialogTitle>
             <DialogDescription>
               Esta acción cambiará la recepción <strong>{receipt.name}</strong> a estado{' '}
-              <strong>Anulada (docstatus = 2)</strong> en ERPNext y revertirá el movimiento de
+              <strong>Anulada (docstatus = 2)</strong> en el sistema y revertirá el movimiento de
               inventario bajo el rol <strong>{activeRole?.name}</strong>.
             </DialogDescription>
           </DialogHeader>

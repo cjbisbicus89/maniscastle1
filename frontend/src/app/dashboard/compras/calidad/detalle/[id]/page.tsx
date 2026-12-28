@@ -189,7 +189,7 @@ export default function DetalleCalidadPage({ params }: { params: Promise<{ id: s
       const response = await purchaseManagementService.submitQualityInspection(inspection.name);
       if (response.success) {
         toast.success(t('quality_inspection.submit_success'));
-        setSuccessMsg(`Inspección ${inspection.name} validada oficialmente en ERPNext.`);
+        setSuccessMsg(`Inspección ${inspection.name} validada oficialmente en el sistema.`);
         await loadInspection();
       } else {
         setError(response.message || t('quality_inspection.error_submit'));
@@ -231,7 +231,7 @@ export default function DetalleCalidadPage({ params }: { params: Promise<{ id: s
       await loadInspection();
     } catch (err: any) {
       setCancelModalError(
-        err?.message || 'No se pudo anular la inspección de calidad en ERPNext.'
+        err?.message || 'No se pudo anular la inspección de calidad en el sistema.'
       );
     } finally {
       setActionLoading(null);
@@ -407,7 +407,7 @@ export default function DetalleCalidadPage({ params }: { params: Promise<{ id: s
           <Alert variant='destructive'>
             <IconAlertTriangle className='h-4 w-4' />
             <AlertDescription>
-              Esta inspección de calidad fue <strong>anulada (docstatus = 2)</strong> en ERPNext y
+              Esta inspección de calidad fue <strong>anulada (docstatus = 2)</strong> en el sistema y
               se muestra únicamente en modo de consulta histórica.
             </AlertDescription>
           </Alert>
@@ -680,7 +680,7 @@ export default function DetalleCalidadPage({ params }: { params: Promise<{ id: s
             </DialogTitle>
             <DialogDescription>
               Esta acción marcará la inspección <strong>{inspection?.name}</strong> como{' '}
-              <strong>Anulada (docstatus = 2)</strong> en ERPNext y quedará registrada en auditoría
+              <strong>Anulada (docstatus = 2)</strong> en el sistema y quedará registrada en auditoría
               bajo el rol <strong>{activeRole?.name}</strong>.
             </DialogDescription>
           </DialogHeader>

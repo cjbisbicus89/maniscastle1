@@ -3,9 +3,9 @@ import { ErpNextClientService } from '../users/erpnext/erpnext-client.service';
 import { EmailService } from '../email/email.service';
 
 /**
- * ResourceService - Servicio genérico para operaciones CRUD en ERPNext
+ * ResourceService - Servicio genérico para operaciones CRUD en el sistema
  * 
- * Maneja operaciones estándar para cualquier doctype de ERPNext:
+ * Maneja operaciones estándar para cualquier doctype del sistema:
  * - Listar (GET)
  * - Obtener por ID (GET /{id})
  * - Crear (POST)
@@ -158,8 +158,8 @@ export class ResourceService {
     try {
       this.logger.log(`Creating ${doctype} with data: ${JSON.stringify(data)}`);
       
-      // Filtrar campos no estándar de ERPNext (usados para guided flow en frontend)
-      // Nota: para doctype 'Supplier', supplier_name SÍ es campo obligatorio en ERPNext
+      // Filtrar campos no estándar del sistema (usados para guided flow en frontend)
+      // Nota: para doctype 'Supplier', supplier_name SÍ es campo obligatorio en el sistema
       const excludeFields =
         doctype === 'Supplier'
           ? ['_source_id', '_source_type']
@@ -213,11 +213,11 @@ export class ResourceService {
       if (error instanceof BadRequestException) throw error;
       this.logger.error(`Error creating ${doctype}: ${(error as Error).message}`);
       
-      // Extraer mensaje de error específico de ERPNext si está disponible
+      // Extraer mensaje de error específico del sistema si está disponible
       const errorMessage = error?.response?.data?.message || 
                           error?.response?.data?.error || 
                           error?.message || 
-                          'Error al crear documento en ERPNext';
+                          'Error al crear documento en el sistema';
       
       throw new BadRequestException(errorMessage);
     }
@@ -247,7 +247,7 @@ export class ResourceService {
       String(raw.transaction_date || '').trim() ||
       new Date().toISOString().slice(0, 10);
 
-    // Resolver empresa válida en ERPNext si no se envió o no coincide
+    // Resolver empresa válida en el sistema si no se envió o no coincide
     let company = String(raw.company || '').trim();
     if (!company) {
       try {
@@ -319,7 +319,7 @@ export class ResourceService {
       return mapped;
     });
 
-    // Blindaje: asegurar que todos los ítems de la Orden de Compra tengan is_purchase_item = 1 en ERPNext
+    // Blindaje: asegurar que todos los ítems de la Orden de Compra tengan is_purchase_item = 1 en el sistema
     const uniqueItemCodes: string[] = Array.from(
       new Set(clean.items.map((it: any) => String(it.item_code))),
     );
@@ -342,7 +342,7 @@ export class ResourceService {
   /**
    * Al crear una Orden de Compra, la envía (docstatus=1) y genera automáticamente
    * su Recepción de Mercancía vinculada en estado Iniciada (docstatus=0) usando
-   * el flujo nativo de ERPNext para mantener trazabilidad completa PO -> PR.
+   * el flujo nativo del sistema para mantener trazabilidad completa PO -> PR.
    */
   private async autoStartReceiptForPurchaseOrder(
     poId: string,
@@ -357,7 +357,7 @@ export class ResourceService {
       const poRes = await this.erpNextClient.get('Purchase Order', poId);
       const poDoc = poRes?.data || poRes;
 
-      // Disparar correo automático al proveedor (usando contact_email o buscando el correo del Supplier en ERPNext)
+      // Disparar correo automático al proveedor (usando contact_email o buscando el correo del Supplier en el sistema)
       const supplierEmail = await this.handlePurchaseOrderEmail(poDoc, 'Enviada');
 
       // 2. Generar Purchase Receipt nativa vinculada a la PO
@@ -420,7 +420,7 @@ export class ResourceService {
       // Garantizar lote automático (MP- / INV-) para cada producto que ingresa
       prDraft.items = await this.ensureBatchesForPurchaseReceiptItems(prDraft.items);
 
-      // Guardar en ERPNext en estado Iniciada (Draft, docstatus = 0)
+      // Guardar en el sistema en estado Iniciada (Draft, docstatus = 0)
       prDraft.docstatus = 0;
       const savedPrRes = await this.erpNextClient.insert('Purchase Receipt', prDraft);
       const savedPr = savedPrRes?.data || savedPrRes;
@@ -490,7 +490,7 @@ export class ResourceService {
         item.warehouse = isDirecto ? 'Bodega PT Principal - MC' : 'Bodega MP Principal - MC';
       }
 
-      // Verificar si el ítem tiene has_batch_no habilitado en ERPNext (evita error en ítems históricos sin lote)
+      // Verificar si el ítem tiene has_batch_no habilitado en el sistema (evita error en ítems históricos sin lote)
       let itemHasBatch = true;
       try {
         const itemRes = await this.erpNextClient.get('Item', itemCode);
@@ -563,9 +563,9 @@ export class ResourceService {
         error?.response?.data?.message ||
         error?.response?.data?.error ||
         error?.message ||
-        'Error al actualizar documento en ERPNext';
+        'Error al actualizar documento en el sistema';
 
-      // En ERPNext, si un Batch fue enviado (docstatus = 1), cambiar disabled (Cuarentena),
+      // en el sistema, si un Batch fue enviado (docstatus = 1), cambiar disabled (Cuarentena),
       // expiry_date o description falla si el campo no tiene allow_on_submit = 1.
       // Aplicamos el Property Setter oficial de Frappe y reintentamos automáticamente.
       if (
@@ -602,7 +602,7 @@ export class ResourceService {
           throw new BadRequestException(
             retryErr?.response?.data?.message ||
               retryErr?.message ||
-              'No se pudo actualizar el estado del lote en ERPNext.',
+              'No se pudo actualizar el estado del lote en el sistema.',
           );
         }
       }
@@ -636,11 +636,11 @@ export class ResourceService {
     } catch (error: any) {
       this.logger.error(`Error submitting ${doctype}/${id}: ${(error as Error).message}`);
       
-      // Extraer mensaje de error específico de ERPNext si está disponible
+      // Extraer mensaje de error específico del sistema si está disponible
       const errorMessage = error?.response?.data?.message || 
                           error?.response?.data?.error || 
                           error?.message || 
-                          'Error al enviar documento en ERPNext';
+                          'Error al enviar documento en el sistema';
       
       throw new BadRequestException(errorMessage);
     }
@@ -654,7 +654,7 @@ export class ResourceService {
       const cleanReason = reason?.trim() || 'Anulación solicitada desde ERP';
       this.logger.log(`[AUDIT-CANCEL] Iniciando anulación ${doctype}/${id} | Motivo: "${cleanReason}"`);
 
-      // Verificar estado actual en ERPNext antes de intentar anular
+      // Verificar estado actual en el sistema antes de intentar anular
       const existingRes = await this.erpNextClient.get(doctype, id);
       const doc = existingRes?.data || existingRes;
       if (doc) {
@@ -683,7 +683,7 @@ export class ResourceService {
         error?.response?.data?.message ||
         error?.response?.data?.error ||
         error?.message ||
-        'Error al anular documento en ERPNext';
+        'Error al anular documento en el sistema';
 
       const lower = String(rawMessage).toLowerCase();
       if (
@@ -712,7 +712,7 @@ export class ResourceService {
                         ? 'Pagos (Payment Entry), consolidaciones POS o notas crédito vinculadas'
                         : 'Recepciones o Facturas vinculadas';
         throw new BadRequestException(
-          `No se puede anular ${id} porque tiene ${linkedLabel} en ERPNext. Primero debes anular los documentos asociados.`,
+          `No se puede anular ${id} porque tiene ${linkedLabel} en el sistema. Primero debes anular los documentos asociados.`,
         );
       }
 
@@ -733,7 +733,7 @@ export class ResourceService {
       const errorMessage = error?.response?.data?.message || 
                           error?.response?.data?.error || 
                           error?.message || 
-                          'Error al eliminar documento en ERPNext';
+                          'Error al eliminar documento en el sistema';
       
       throw new BadRequestException(errorMessage);
     }

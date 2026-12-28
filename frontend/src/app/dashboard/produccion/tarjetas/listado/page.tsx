@@ -199,7 +199,7 @@ export default function TarjetasListadoPage() {
     setSuccessMsg(null);
     try {
       await productionManagementService.submitJobCard(submitTarget.name);
-      setSuccessMsg(`Tarjeta de trabajo ${submitTarget.name} completada y enviada en ERPNext.`);
+      setSuccessMsg(`Tarjeta de trabajo ${submitTarget.name} completada y enviada en el sistema.`);
       setSubmitTarget(null);
       await loadJobCards(currentPage);
     } catch (err: any) {
@@ -588,7 +588,7 @@ export default function TarjetasListadoPage() {
             </DialogTitle>
             <DialogDescription>
               Al enviar la tarjeta <strong>{submitTarget?.name}</strong> ({submitTarget?.operation}),
-              quedará registrada oficialmente en ERPNext (<code>docstatus = 1</code>).
+              quedará registrada oficialmente en el sistema (<code>docstatus = 1</code>).
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className='gap-2 sm:gap-0'>

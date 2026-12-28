@@ -212,12 +212,12 @@ export default function RecetasListadoPage() {
     try {
       await productionManagementService.submitBOM(submitTarget.name);
       setSuccessMsg(
-        `Receta ${submitTarget.name} aprobada y activa en ERPNext. Ya puedes crear Órdenes de Fabricación con esta fórmula.`
+        `Receta ${submitTarget.name} aprobada y activa en el sistema. Ya puedes crear Órdenes de Fabricación con esta fórmula.`
       );
       setSubmitTarget(null);
       await loadBOMs(currentPage);
     } catch (err: any) {
-      setError(err?.message || 'No se pudo aprobar la receta en ERPNext.');
+      setError(err?.message || 'No se pudo aprobar la receta en el sistema.');
       setSubmitTarget(null);
     } finally {
       setSubmittingDraft(false);
@@ -243,7 +243,7 @@ export default function RecetasListadoPage() {
       setCancelTarget(null);
       await loadBOMs(currentPage);
     } catch (err: any) {
-      setCancelModalError(err?.message || 'No se pudo anular la receta en ERPNext.');
+      setCancelModalError(err?.message || 'No se pudo anular la receta en el sistema.');
     } finally {
       setCancelling(false);
     }
@@ -553,7 +553,7 @@ export default function RecetasListadoPage() {
                                   size='sm'
                                   className='h-7 bg-emerald-700 px-2.5 text-xs text-white hover:bg-emerald-800'
                                   onClick={() => setSubmitTarget(bom)}
-                                  title='Aprobar y activar receta en ERPNext'
+                                  title='Aprobar y activar receta en el sistema'
                                 >
                                   <IconCheck className='mr-1 h-3.5 w-3.5' />
                                   Aprobar
@@ -636,7 +636,7 @@ export default function RecetasListadoPage() {
             <DialogDescription>
               Al aprobar la receta <strong>{submitTarget?.name}</strong> (producto{' '}
               <strong>{submitTarget?.item_name || submitTarget?.item}</strong>), quedará activa en
-              ERPNext (<code>docstatus = 1</code>) para generar Órdenes de Fabricación.
+              el sistema (<code>docstatus = 1</code>) para generar Órdenes de Fabricación.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className='gap-2 sm:gap-0'>
@@ -664,7 +664,7 @@ export default function RecetasListadoPage() {
               Anular Receta (BOM)
             </DialogTitle>
             <DialogDescription>
-              Esta acción marcará la receta como <strong>Anulada (docstatus = 2)</strong> en ERPNext
+              Esta acción marcará la receta como <strong>Anulada (docstatus = 2)</strong> en el sistema
               y quedará auditada bajo el rol <strong>{activeRole?.name}</strong>.
             </DialogDescription>
           </DialogHeader>

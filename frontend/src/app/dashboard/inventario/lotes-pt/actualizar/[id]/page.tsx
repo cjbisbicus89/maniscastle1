@@ -92,7 +92,7 @@ export default function LotesPtActualizarPage() {
       toast.success(`Lote ${batchIdParam} actualizado correctamente`);
       router.push('/dashboard/inventario/lotes-pt/listado');
     } catch (err: any) {
-      setError(err?.message || 'Error al actualizar el lote en ERPNext');
+      setError(err?.message || 'Error al actualizar el lote en el sistema');
     } finally {
       setSaving(false);
     }
@@ -136,11 +136,11 @@ export default function LotesPtActualizarPage() {
 
             <div className='grid grid-cols-1 gap-5 md:grid-cols-2'>
               <div className='space-y-1.5'>
-                <Label>Producto (Inmutable en ERPNext)</Label>
+                <Label>Producto (Inmutable en el sistema)</Label>
                 <Input value={`${itemName} (${itemCode})`} disabled />
               </div>
               <div className='space-y-1.5'>
-                <Label>ID del Lote (Inmutable en ERPNext)</Label>
+                <Label>ID del Lote (Inmutable en el sistema)</Label>
                 <Input value={batchIdParam} disabled className='font-mono' />
               </div>
             </div>

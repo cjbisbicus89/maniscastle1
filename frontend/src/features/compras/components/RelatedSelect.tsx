@@ -211,7 +211,7 @@ export default function RelatedSelect({
       setShowCreateForm(false);
       setOpen(false);
     } catch (err: any) {
-      toast.error(err?.message || 'No se pudo crear el lote en ERPNext.');
+      toast.error(err?.message || 'No se pudo crear el lote en el sistema.');
     } finally {
       setCreatingBatch(false);
     }

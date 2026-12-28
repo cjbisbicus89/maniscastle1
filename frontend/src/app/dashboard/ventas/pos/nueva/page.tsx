@@ -629,7 +629,7 @@ export default function NuevaPOSPage() {
                 Confirmar venta y descontar inventario inmediatamente
               </p>
               <p className='text-xs text-muted-foreground'>
-                Al activar esta opción, la venta se emite en ERPNext y rebaja el stock de la bodega en tiempo real.
+                Al activar esta opción, la venta se emite en el sistema y rebaja el stock de la bodega en tiempo real.
               </p>
             </div>
             <Switch checked={autoSubmit} onCheckedChange={setAutoSubmit} />

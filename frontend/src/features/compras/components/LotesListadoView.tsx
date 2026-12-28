@@ -446,7 +446,7 @@ export function LotesListadoView({
     } catch (err: any) {
       setDeleteModalError(
         err?.message ||
-          'No se puede eliminar este lote porque tiene movimientos o existencias vinculadas en ERPNext. Usa la opción Cuarentena / Desactivar en su lugar.'
+          'No se puede eliminar este lote porque tiene movimientos o existencias vinculadas en el sistema. Usa la opción Cuarentena / Desactivar en su lugar.'
       );
     } finally {
       setDeleting(false);
@@ -1050,7 +1050,7 @@ export function LotesListadoView({
             </DialogTitle>
             <DialogDescription>
               Solo es posible eliminar lotes que no tengan movimientos de inventario ni inspecciones
-              vinculadas en ERPNext. Si el lote ya tiene historial, utiliza{' '}
+              vinculadas en el sistema. Si el lote ya tiene historial, utiliza{' '}
               <strong>Cuarentena</strong>.
             </DialogDescription>
           </DialogHeader>

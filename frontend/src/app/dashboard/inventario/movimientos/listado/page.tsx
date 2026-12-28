@@ -235,7 +235,7 @@ export default function MovimientosListadoPage() {
       setCancelTarget(null);
       await loadStockEntries(currentPage);
     } catch (err: any) {
-      setCancelModalError(err?.message || 'No se pudo anular el movimiento en ERPNext.');
+      setCancelModalError(err?.message || 'No se pudo anular el movimiento en el sistema.');
     } finally {
       setCancelling(false);
     }
@@ -826,7 +826,7 @@ export default function MovimientosListadoPage() {
               Anular Movimiento de Inventario
             </DialogTitle>
             <DialogDescription>
-              Esta acción revertirá el movimiento (<strong>docstatus = 2</strong>) en ERPNext bajo
+              Esta acción revertirá el movimiento (<strong>docstatus = 2</strong>) en el sistema bajo
               auditoría del rol <strong>{activeRole?.name}</strong>.
             </DialogDescription>
           </DialogHeader>

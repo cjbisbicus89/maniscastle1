@@ -480,7 +480,7 @@ export default function DetalleOrdenPage() {
             <DialogHeader>
               <DialogTitle className='text-red-700'>Anular Orden de Fabricación</DialogTitle>
               <DialogDescription>
-                ¿Deseas anular la orden <strong>{order.name}</strong> en ERPNext? Esta acción cambiará su estado a Anulada.
+                ¿Deseas anular la orden <strong>{order.name}</strong> en el sistema? Esta acción cambiará su estado a Anulada.
               </DialogDescription>
             </DialogHeader>
             <DialogFooter className='gap-2 sm:gap-0'>

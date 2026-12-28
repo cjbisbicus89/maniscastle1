@@ -213,7 +213,7 @@ export default function CalidadListadoPage() {
     setSuccessMsg(null);
     try {
       await productionManagementService.submitQualityInspectionPT(submitTarget.name);
-      setSuccessMsg(`Control de Calidad PT ${submitTarget.name} validado oficialmente en ERPNext.`);
+      setSuccessMsg(`Control de Calidad PT ${submitTarget.name} validado oficialmente en el sistema.`);
       setSubmitTarget(null);
       await loadInspections(currentPage);
     } catch (err: any) {
@@ -627,7 +627,7 @@ export default function CalidadListadoPage() {
             </DialogTitle>
             <DialogDescription>
               Al validar <strong>{submitTarget?.name}</strong>, el resultado quedará registrado en
-              ERPNext (<code>docstatus = 1</code>) para liberación del Lote PT.
+              el sistema (<code>docstatus = 1</code>) para liberación del Lote PT.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className='gap-2 sm:gap-0'>

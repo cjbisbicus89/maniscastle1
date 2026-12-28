@@ -1263,7 +1263,7 @@ export const UserForm: React.FC<UserFormProps> = ({
               </div>
 
               <p className='text-xs text-muted-foreground'>
-                Selecciona los roles del ERP para este usuario. Los permisos de menú y módulos se aplican automáticamente desde el árbol dinámico RBAC; los permisos técnicos de ERPNext se gestionan internamente.
+                Selecciona los roles del ERP para este usuario. Los permisos de menú y módulos se aplican automáticamente desde el árbol dinámico RBAC; los permisos técnicos del sistema se gestionan internamente.
               </p>
 
               {loadingRbacRoles ? (

@@ -525,7 +525,7 @@ export default function NuevaFacturaPage() {
               <div>
                 <p className='text-sm font-semibold'>Descontar inventario al facturar</p>
                 <p className='text-xs text-muted-foreground'>
-                  Activa `update_stock` en ERPNext para rebajar existencias.
+                  Activa `update_stock` en el sistema para rebajar existencias.
                 </p>
               </div>
               <Switch checked={updateStock} onCheckedChange={setUpdateStock} />

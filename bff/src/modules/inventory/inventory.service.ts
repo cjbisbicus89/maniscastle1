@@ -114,14 +114,14 @@ export class InventoryService {
       }
     }
 
-    // En ERPNext Material Transfer, s_warehouse y t_warehouse van en cada item
+    // en el sistema Material Transfer, s_warehouse y t_warehouse van en cada item
     const itemsWithWarehouses = (data.items || []).map((item: any) => ({
       item_code: item.item_code,
       qty: item.qty,
       uom: item.uom || item.stock_uom,
       s_warehouse: item.s_warehouse || data.s_warehouse,
       t_warehouse: item.t_warehouse || data.t_warehouse,
-      valuation_rate: item.valuation_rate || 0, // Evitar errores de ERPNext si no tiene costo
+      valuation_rate: item.valuation_rate || 0, // Evitar errores del sistema si no tiene costo
     }));
 
     const stockEntryData = {
@@ -180,7 +180,7 @@ export class InventoryService {
       ...data,
       workflow_state: 'Revisado'
     };
-    this.logger.log(`Datos a actualizar en ERPNext: ${JSON.stringify(updateData)}`);
+    this.logger.log(`Datos a actualizar en el sistema: ${JSON.stringify(updateData)}`);
     
     const result = await this.erpNextClient.updateResource('Stock Entry', name, updateData, erpSid);
     this.logger.log(`Resultado de actualización: ${JSON.stringify(result)}`);
@@ -215,7 +215,7 @@ export class InventoryService {
 
   /**
    * Paso 4: Recepción en Módulo
-   * Firma del vendedor tras recibir físicamente. Requiere "Allow on Submit" en ERPNext.
+   * Firma del vendedor tras recibir físicamente. Requiere "Allow on Submit" en el sistema.
    */
   async confirmRecepcion(name: string, data: { vendedor_name: string }, sid?: string) {
     this.logger.log(`Paso 4: Confirmando Recepción en Módulo para ${name}`);
@@ -610,7 +610,7 @@ export class InventoryService {
         throw new BadRequestException('Módulo no encontrado en el sistema');
       }
       if (customer.disabled) {
-        throw new BadRequestException('Este módulo se encuentra deshabilitado en ERPNext');
+        throw new BadRequestException('Este módulo se encuentra deshabilitado en el sistema');
       }
 
       const expectedPin = String(customer.custom_pin || '1234').trim();
@@ -643,7 +643,7 @@ export class InventoryService {
         throw new BadRequestException('Módulo no encontrado en el sistema');
       }
       if (customer.disabled) {
-        throw new BadRequestException('Este módulo se encuentra deshabilitado en ERPNext');
+        throw new BadRequestException('Este módulo se encuentra deshabilitado en el sistema');
       }
 
       const expectedPin = String(customer.custom_pin || '1234').trim();
@@ -683,7 +683,7 @@ export class InventoryService {
     }
   }
 
-  // --- Items Management (Catálogo Maestro en ERPNext) ---
+  // --- Items Management (Catálogo Maestro en el sistema) ---
 
   async getItemsMeta(sid?: string) {
     const erpSid = sid || await this.getERPNextSid();
@@ -879,9 +879,9 @@ export class InventoryService {
     } catch (err: any) {
       const msg = String(err?.message || err);
       if (msg.toLowerCase().includes('duplicate') || msg.toLowerCase().includes('already exists')) {
-        throw new BadRequestException(`Ya existe un producto con el código "${cleanCode}" en ERPNext.`);
+        throw new BadRequestException(`Ya existe un producto con el código "${cleanCode}" en el sistema.`);
       }
-      throw new BadRequestException(`No se pudo crear el producto en ERPNext: ${msg}`);
+      throw new BadRequestException(`No se pudo crear el producto en el sistema: ${msg}`);
     }
 
     // Si se definió stock inicial > 0, registrar Material Receipt confirmado para actualizar Bin y SLE
@@ -973,7 +973,7 @@ export class InventoryService {
 
     const createdSe = await this.erpNextClient.createResource('Stock Entry', stockEntryPayload, erpSid);
     if (!createdSe?.name) {
-      throw new BadRequestException('No se pudo crear el ingreso de stock en ERPNext');
+      throw new BadRequestException('No se pudo crear el ingreso de stock en el sistema');
     }
 
     try {
@@ -1572,7 +1572,7 @@ export class InventoryService {
 
   /**
    * Ejecuta un movimiento real confirmado (Material Receipt / Material Issue) al escanear un QR
-   * para SUMAR o RESTAR unidades directamente en el lote y bodega del producto en ERPNext.
+   * para SUMAR o RESTAR unidades directamente en el lote y bodega del producto en el sistema.
    */
   async executeQrStockMovement(
     dto: {
@@ -1634,7 +1634,7 @@ export class InventoryService {
       }
     }
 
-    // Si es suma con lote nuevo que aún no existe, crearlo automáticamente en ERPNext
+    // Si es suma con lote nuevo que aún no existe, crearlo automáticamente en el sistema
     if (operation === 'add' && batchNo) {
       try {
         await this.erpNextClient.getResource('Batch', batchNo, undefined, erpSid);
@@ -1681,7 +1681,7 @@ export class InventoryService {
 
     const seName = created?.name;
     if (!seName) {
-      throw new BadRequestException('No se pudo crear el movimiento de inventario en ERPNext.');
+      throw new BadRequestException('No se pudo crear el movimiento de inventario en el sistema.');
     }
 
     try {

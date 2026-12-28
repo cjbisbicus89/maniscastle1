@@ -232,7 +232,7 @@ export class ERPNextClient {
     } catch (error: any) {
       this.logger.error(`Create resource failed for ${doctype}: ${error.message}`);
 
-      // Extraer mensaje real de ERPNext (incluyendo _server_messages de Frappe)
+      // Extraer mensaje real del sistema (incluyendo _server_messages de Frappe)
       let errorMessage = error.message;
       if (error.response?.data) {
         if (error.response.data._server_messages) {
@@ -257,7 +257,7 @@ export class ERPNextClient {
         }
       }
 
-      throw new Error(`ERPNext error (${doctype}): ${errorMessage}`);
+      throw new Error(`Error del sistema (${doctype}): ${errorMessage}`);
     }
   }
 
@@ -297,7 +297,7 @@ export class ERPNextClient {
         }
       }
       
-      throw new Error(`ERPNext error (${doctype}/${name}): ${errorMessage}`);
+      throw new Error(`Error del sistema (${doctype}/${name}): ${errorMessage}`);
     }
   }
 

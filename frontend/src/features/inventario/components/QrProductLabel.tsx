@@ -343,7 +343,7 @@ export function QrProductLabel({
           reason: moveReason.trim() || undefined,
         }),
       });
-      toast.success(res?.message || 'Stock actualizado en ERPNext correctamente');
+      toast.success(res?.message || 'Stock actualizado en el sistema correctamente');
       if (res?.data?.stock) {
         setScanData(res.data.stock);
         if (res.data.stock.itemCode === itemCode) {
@@ -511,7 +511,7 @@ export function QrProductLabel({
             </DialogTitle>
             <DialogDescription>
               Escanea la etiqueta con tu pistola láser (o presiona Enter) para consultar existencias
-              en vivo y sumar o restar unidades al lote en ERPNext.
+              en vivo y sumar o restar unidades al lote en el sistema.
             </DialogDescription>
           </DialogHeader>
 
@@ -780,7 +780,7 @@ export function QrScannerDialogButton({
           reason: moveReason.trim() || undefined,
         }),
       });
-      toast.success(res?.message || 'Movimiento aplicado en ERPNext');
+      toast.success(res?.message || 'Movimiento aplicado en el sistema');
       if (res?.data?.stock) {
         setScanData(res.data.stock);
       }
@@ -815,7 +815,7 @@ export function QrScannerDialogButton({
             </DialogTitle>
             <DialogDescription>
               Pasa la pistola láser sobre la etiqueta QR (o escribe el código de producto/lote y pulsa
-              Enter) para consultar existencias y sumar o restar en ERPNext.
+              Enter) para consultar existencias y sumar o restar en el sistema.
             </DialogDescription>
           </DialogHeader>
 

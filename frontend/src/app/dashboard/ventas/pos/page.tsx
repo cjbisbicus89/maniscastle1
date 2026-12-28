@@ -293,7 +293,7 @@ export default function POSPage() {
       setCancelTarget(null);
       await loadInvoices(currentPage);
     } catch (err: any) {
-      setCancelModalError(err?.message || 'No se pudo anular la venta POS en ERPNext.');
+      setCancelModalError(err?.message || 'No se pudo anular la venta POS en el sistema.');
     } finally {
       setCancelling(false);
     }
@@ -676,7 +676,7 @@ export default function POSPage() {
               Anular Venta POS
             </DialogTitle>
             <DialogDescription>
-              Esta acción anulará el ticket POS (<strong>docstatus = 2</strong>) en ERPNext bajo
+              Esta acción anulará el ticket POS (<strong>docstatus = 2</strong>) en el sistema bajo
               auditoría de jefatura ({activeRole?.name}).
             </DialogDescription>
           </DialogHeader>

@@ -15,7 +15,7 @@ export default function TeamPage() {
         </CardHeader>
         <CardContent>
           <p className='text-muted-foreground'>
-            La gestión de equipos se integra con ERPNext. Próximamente disponible.
+            La gestión de equipos se integra con el sistema. Próximamente disponible.
           </p>
         </CardContent>
       </Card>

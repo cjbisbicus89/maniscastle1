@@ -215,7 +215,7 @@ export default function ListadoVentasPage() {
     try {
       await ventasManagementService.updateSalesInvoice(submitTarget.name, { docstatus: 1 });
       qc.invalidateQueries({ queryKey: ['inventory', 'current-stock'] });
-      setSuccessMsg(`Factura de venta ${submitTarget.name} confirmada y stock descontado en ERPNext.`);
+      setSuccessMsg(`Factura de venta ${submitTarget.name} confirmada y stock descontado en el sistema.`);
       setSubmitTarget(null);
       await loadInvoices(currentPage);
     } catch (err: any) {
@@ -249,7 +249,7 @@ export default function ListadoVentasPage() {
       setCancelTarget(null);
       await loadInvoices(currentPage);
     } catch (err: any) {
-      setCancelModalError(err?.message || 'No se pudo anular la factura de venta en ERPNext.');
+      setCancelModalError(err?.message || 'No se pudo anular la factura de venta en el sistema.');
     } finally {
       setCancelling(false);
     }
@@ -714,7 +714,7 @@ export default function ListadoVentasPage() {
             <DialogDescription>
               Al confirmar la factura <strong>{submitTarget?.name}</strong> por{' '}
               <strong>${Number(submitTarget?.grand_total || 0).toLocaleString('es-CO')}</strong>,
-              quedará registrada oficialmente en ERPNext (<code>docstatus = 1</code>).
+              quedará registrada oficialmente en el sistema (<code>docstatus = 1</code>).
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className='gap-2 sm:gap-0'>
@@ -742,7 +742,7 @@ export default function ListadoVentasPage() {
               Anular Factura de Venta
             </DialogTitle>
             <DialogDescription>
-              Esta acción anulará la factura (<strong>docstatus = 2</strong>) en ERPNext bajo
+              Esta acción anulará la factura (<strong>docstatus = 2</strong>) en el sistema bajo
               auditoría de jefatura ({activeRole?.name}).
             </DialogDescription>
           </DialogHeader>

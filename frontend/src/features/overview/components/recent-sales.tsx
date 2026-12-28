@@ -79,7 +79,7 @@ export function RecentSales() {
           <CardDescription className='text-xs'>
             {sales.length > 0
               ? `${sales.length} operaciones recientes · ${formatCop(totalRecent)}`
-              : 'Facturas y ventas POS confirmadas en ERPNext'}
+              : 'Facturas y ventas POS confirmadas en el sistema'}
           </CardDescription>
         </div>
         <Link

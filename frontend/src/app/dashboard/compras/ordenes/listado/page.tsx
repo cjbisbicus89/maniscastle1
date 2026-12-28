@@ -357,7 +357,7 @@ export default function ListadoOrdenesPage() {
       await loadOrders(currentPage);
     } catch (err: any) {
       setCancelModalError(
-        err?.message || 'No se pudo anular la orden de compra en ERPNext.'
+        err?.message || 'No se pudo anular la orden de compra en el sistema.'
       );
     } finally {
       setCancelling(false);
@@ -702,7 +702,7 @@ export default function ListadoOrdenesPage() {
               Anular Orden de Compra
             </DialogTitle>
             <DialogDescription>
-              Esta acción cambiará la orden a estado <strong>Anulada (docstatus = 2)</strong> en ERPNext y quedará registrada en la auditoría bajo el rol <strong>{activeRole?.name}</strong>.
+              Esta acción cambiará la orden a estado <strong>Anulada (docstatus = 2)</strong> en el sistema y quedará registrada en la auditoría bajo el rol <strong>{activeRole?.name}</strong>.
             </DialogDescription>
           </DialogHeader>
 

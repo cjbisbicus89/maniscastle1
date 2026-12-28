@@ -76,7 +76,7 @@ export default function ModulosPinsPage() {
         setModules(res.data);
       }
     } catch (err: any) {
-      toast.error(err?.message || 'Error al cargar módulos desde ERPNext');
+      toast.error(err?.message || 'Error al cargar módulos desde el sistema');
     } finally {
       setLoading(false);
     }
@@ -132,8 +132,8 @@ export default function ModulosPinsPage() {
         });
         toast.success(
           pin
-            ? `Módulo "${name}" y su PIN actualizados en ERPNext.`
-            : `Módulo "${name}" actualizado en ERPNext.`
+            ? `Módulo "${name}" y su PIN actualizados en el sistema.`
+            : `Módulo "${name}" actualizado en el sistema.`
         );
       } else {
         await inventoryManagementService.createModuleAdmin({
@@ -141,7 +141,7 @@ export default function ModulosPinsPage() {
           customer_group: form.customer_group,
           custom_pin: pin,
         });
-        toast.success(`Módulo "${name}" creado con PIN en ERPNext.`);
+        toast.success(`Módulo "${name}" creado con PIN en el sistema.`);
       }
       setShowForm(false);
       setEditingId(null);
@@ -427,7 +427,7 @@ export default function ModulosPinsPage() {
                 {loading ? (
                   <TableRow>
                     <TableCell colSpan={5} className='py-10 text-center text-sm text-muted-foreground'>
-                      Cargando módulos desde ERPNext...
+                      Cargando módulos desde el sistema...
                     </TableCell>
                   </TableRow>
                 ) : filteredModules.length === 0 ? (

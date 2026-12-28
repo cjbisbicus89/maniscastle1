@@ -31,7 +31,7 @@ const process3Modules = [
   {
     step: 'Catálogo Maestro',
     title: 'Catálogo de Productos',
-    description: 'Crea y administra productos en ERPNext (SKU, categoría, precio, lotes FEFO e ingreso de stock inicial).',
+    description: 'Crea y administra productos en el sistema (SKU, categoría, precio, lotes FEFO e ingreso de stock inicial).',
     href: '/dashboard/inventario/productos',
     icon: IconBox,
     color: 'text-teal-600',
@@ -127,7 +127,7 @@ export default async function InventarioHubPage() {
               Máquina de Estados — Alistamiento y Distribución
             </h2>
             <Badge variant='outline' className='border-emerald-950/10 bg-white text-xs text-slate-600'>
-              ERPNext Stock Entry
+              el sistema Stock Entry
             </Badge>
           </div>
           <div className='grid grid-cols-2 gap-3 lg:grid-cols-4'>

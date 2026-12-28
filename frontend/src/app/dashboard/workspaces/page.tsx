@@ -15,7 +15,7 @@ export default function WorkspacesPage() {
         </CardHeader>
         <CardContent>
           <p className='text-muted-foreground'>
-            Espacio de trabajo principal. La gestión de equipos se integra con ERPNext.
+            Espacio de trabajo principal. La gestión de equipos se integra con el sistema.
           </p>
         </CardContent>
       </Card>

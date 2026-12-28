@@ -483,7 +483,7 @@ export function StockCurrentTable({ filters = {} }: { filters?: StockCurrentFilt
       if (selectedBatchObj && wasDisabled) {
         await purchaseManagementService.updateBatch(selectedBatchObj.name, { disabled: 1 }).catch(() => null);
       }
-      toast.error(err?.message || 'No se pudo procesar el movimiento en ERPNext.');
+      toast.error(err?.message || 'No se pudo procesar el movimiento en el sistema.');
     } finally {
       setSubmittingAction(false);
     }
@@ -976,7 +976,7 @@ export function StockCurrentTable({ filters = {} }: { filters?: StockCurrentFilt
           {actionTab === 'ISSUE' && (
             <div className='space-y-3 pt-1'>
               <div className='rounded-lg border border-rose-200 bg-rose-50/70 p-2.5 text-xs text-rose-900'>
-                Registra una <strong>Salida de Inventario (Material Issue)</strong> oficial en ERPNext
+                Registra una <strong>Salida de Inventario (Material Issue)</strong> oficial en el sistema
                 para retirar producto vencido, dañado o merma. Queda trazado en el Kardex.
               </div>
 

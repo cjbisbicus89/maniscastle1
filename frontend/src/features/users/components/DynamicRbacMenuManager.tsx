@@ -754,7 +754,7 @@ export function DynamicRbacMenuManager() {
   const handleAssignNewUserEmail = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newUserEmail.trim() || !newUserRoleId) {
-      showMessage('error', 'Ingresa el correo/usuario de ERPNext y selecciona un rol');
+      showMessage('error', 'Ingresa el correo/usuario del sistema y selecciona un rol');
       return;
     }
     setSavingUserEmail(newUserEmail.trim());
@@ -1915,7 +1915,7 @@ export function DynamicRbacMenuManager() {
             <CardContent>
               <form onSubmit={handleAssignNewUserEmail} className='flex flex-col gap-3 sm:flex-row'>
                 <Input
-                  placeholder='Email o usuario ERPNext (ej: operario@frutossecos.local)'
+                  placeholder='Email o usuario el sistema (ej: operario@frutossecos.local)'
                   value={newUserEmail}
                   onChange={(e) => setNewUserEmail(e.target.value)}
                   className='flex-1'
@@ -2093,7 +2093,7 @@ export function DynamicRbacMenuManager() {
             </DialogTitle>
             <DialogDescription>
               {userFormMode === 'create'
-                ? 'Crea un nuevo usuario en ERPNext y luego asígnale sus roles RBAC.'
+                ? 'Crea un nuevo usuario en el sistema y luego asígnale sus roles RBAC.'
                 : `Modifica la información de ${editingUserRecord?.email || ''}.`}
             </DialogDescription>
           </DialogHeader>
@@ -2120,7 +2120,7 @@ export function DynamicRbacMenuManager() {
             <DialogTitle className='text-red-700'>Eliminar Usuario</DialogTitle>
             <DialogDescription>
               Esta acción eliminará el usuario <strong>{deleteUserTarget?.email}</strong> en
-              ERPNext. Escribe el correo exacto para confirmar:
+              el sistema. Escribe el correo exacto para confirmar:
             </DialogDescription>
           </DialogHeader>
           {deleteUserTarget && (

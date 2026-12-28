@@ -264,7 +264,7 @@ export default function ListadoRecepcionesPage() {
       setSubmitTarget(null);
       await loadReceipts(currentPage);
     } catch (err: any) {
-      const rawMsg = err?.message || 'No se pudo confirmar la recepción en ERPNext.';
+      const rawMsg = err?.message || 'No se pudo confirmar la recepción en el sistema.';
       const qiCheck = parseQualityRequiredError(rawMsg);
       if (qiCheck.isQualityRequired) {
         setSubmitModalError({
@@ -305,7 +305,7 @@ export default function ListadoRecepcionesPage() {
       await loadReceipts(currentPage);
     } catch (err: any) {
       setCancelModalError(
-        err?.message || 'No se pudo anular la recepción de mercancía en ERPNext.'
+        err?.message || 'No se pudo anular la recepción de mercancía en el sistema.'
       );
     } finally {
       setCancelling(false);
@@ -649,7 +649,7 @@ export default function ListadoRecepcionesPage() {
             </DialogTitle>
             <DialogDescription>
               Al confirmar la recepción <strong>{submitTarget?.name}</strong> (proveedor{' '}
-              <strong>{submitTarget?.supplier_name || submitTarget?.supplier}</strong>), ERPNext
+              <strong>{submitTarget?.supplier_name || submitTarget?.supplier}</strong>), el sistema
               registrará el ingreso físico de la materia prima en bodega (<code>docstatus = 1</code>).
             </DialogDescription>
           </DialogHeader>
@@ -723,7 +723,7 @@ export default function ListadoRecepcionesPage() {
             </DialogTitle>
             <DialogDescription>
               Esta acción cambiará la recepción a estado <strong>Anulada (docstatus = 2)</strong> en
-              ERPNext, revertirá el movimiento de inventario y quedará auditada bajo el rol{' '}
+              el sistema, revertirá el movimiento de inventario y quedará auditada bajo el rol{' '}
               <strong>{activeRole?.name}</strong>.
             </DialogDescription>
           </DialogHeader>

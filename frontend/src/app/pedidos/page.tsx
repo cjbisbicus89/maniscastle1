@@ -517,7 +517,7 @@ export default function PedidosModuloPortal() {
                 onClick={handleSubmitPedido}
                 disabled={loading}
               >
-                {loading ? 'Enviando pedido a ERPNext...' : 'CONFIRMAR Y ENVIAR A BODEGA'}
+                {loading ? 'Enviando pedido al sistema...' : 'CONFIRMAR Y ENVIAR A BODEGA'}
               </Button>
             </CardFooter>
           </Card>
@@ -534,7 +534,7 @@ export default function PedidosModuloPortal() {
         </div>
         <h1 className='text-2xl font-bold text-foreground'>¡Pedido Recibido!</h1>
         <p className='mt-1.5 text-sm text-muted-foreground'>
-          Tu pedido fue enviado a la bodega principal y registrado en ERPNext.
+          Tu pedido fue enviado a la bodega principal y registrado en el sistema.
         </p>
 
         <div className='my-5 rounded-xl border border-emerald-200 bg-emerald-50/60 p-4'>

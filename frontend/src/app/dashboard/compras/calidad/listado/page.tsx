@@ -231,7 +231,7 @@ export default function ListadoCalidadPage() {
     try {
       await purchaseManagementService.submitQualityInspection(submitTarget.name);
       setSuccessMsg(
-        `Inspección de calidad ${submitTarget.name} aprobada y registrada oficialmente en ERPNext.`
+        `Inspección de calidad ${submitTarget.name} aprobada y registrada oficialmente en el sistema.`
       );
       setSubmitTarget(null);
       await loadInspections(currentPage);
@@ -266,7 +266,7 @@ export default function ListadoCalidadPage() {
       await loadInspections(currentPage);
     } catch (err: any) {
       setCancelModalError(
-        err?.message || 'No se pudo anular la inspección de calidad en ERPNext.'
+        err?.message || 'No se pudo anular la inspección de calidad en el sistema.'
       );
     } finally {
       setCancelling(false);
@@ -738,7 +738,7 @@ export default function ListadoCalidadPage() {
             <DialogDescription>
               Al enviar la inspección <strong>{submitTarget?.name}</strong> (producto{' '}
               <strong>{submitTarget?.item_name || submitTarget?.item_code}</strong>), quedará
-              registrada oficialmente en ERPNext (<code>docstatus = 1</code>) y habilitará la
+              registrada oficialmente en el sistema (<code>docstatus = 1</code>) y habilitará la
               creación de Lote MP (Paso 5) si resulta aprobada.
             </DialogDescription>
           </DialogHeader>
@@ -768,7 +768,7 @@ export default function ListadoCalidadPage() {
             </DialogTitle>
             <DialogDescription>
               Esta acción marcará el registro de calidad como <strong>Anulada (docstatus = 2)</strong>{' '}
-              en ERPNext y quedará registrada en la auditoría bajo el rol{' '}
+              en el sistema y quedará registrada en la auditoría bajo el rol{' '}
               <strong>{activeRole?.name}</strong>.
             </DialogDescription>
           </DialogHeader>

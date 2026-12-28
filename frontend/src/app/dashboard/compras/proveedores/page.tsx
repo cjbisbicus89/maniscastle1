@@ -156,7 +156,7 @@ export default function ProveedoresPage() {
         .filter(Boolean);
       setSupplierGroups(groupNames.length > 0 ? groupNames : ['Frutos Secos y Semillas']);
     } catch (err: any) {
-      setFeedback({ type: 'error', text: err?.message || 'Error al cargar proveedores desde ERPNext' });
+      setFeedback({ type: 'error', text: err?.message || 'Error al cargar proveedores desde el sistema' });
     } finally {
       if (!silent) setLoading(false);
     }
@@ -291,7 +291,7 @@ export default function ProveedoresPage() {
         });
         setFeedback({
           type: 'success',
-          text: `Proveedor "${payload.supplier_name}" registrado en ERPNext correctamente.`,
+          text: `Proveedor "${payload.supplier_name}" registrado en el sistema correctamente.`,
         });
       }
 
@@ -348,7 +348,7 @@ export default function ProveedoresPage() {
       });
       setFeedback({
         type: 'success',
-        text: `Proveedor "${deleteTarget.supplier_name || deleteTarget.name}" eliminado permanentemente de ERPNext.`,
+        text: `Proveedor "${deleteTarget.supplier_name || deleteTarget.name}" eliminado permanentemente del sistema.`,
       });
       setDeleteTarget(null);
       setDeleteConfirmText('');
@@ -364,7 +364,7 @@ export default function ProveedoresPage() {
         msg.toLowerCase().includes('500')
       ) {
         setDeleteBlockedReason(
-          'Este proveedor ya tiene Órdenes de Compra o Recepciones registradas en ERPNext. Por integridad contable no se puede borrar físicamente, pero puedes desactivarlo de forma segura.'
+          'Este proveedor ya tiene Órdenes de Compra o Recepciones registradas en el sistema. Por integridad contable no se puede borrar físicamente, pero puedes desactivarlo de forma segura.'
         );
       } else {
         setDeleteBlockedReason(msg);
@@ -723,7 +723,7 @@ export default function ProveedoresPage() {
         <CardContent className='pt-4'>
           {loading ? (
             <div className='py-10 text-center text-sm text-muted-foreground'>
-              Cargando proveedores desde ERPNext...
+              Cargando proveedores desde el sistema...
             </div>
           ) : filteredSuppliers.length === 0 ? (
             <div className='flex flex-col items-center justify-center gap-2 py-10 text-center text-sm text-muted-foreground'>

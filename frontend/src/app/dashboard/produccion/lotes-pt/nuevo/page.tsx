@@ -38,10 +38,10 @@ interface ExistingBatchOption {
 function formatBatchError(raw: string): string {
   const lower = raw.toLowerCase();
   if (lower.includes('cannot unpack') || lower.includes('nonetype')) {
-    return 'Debes seleccionar un producto válido registrado en ERPNext antes de crear el lote.';
+    return 'Debes seleccionar un producto válido registrado en el sistema antes de crear el lote.';
   }
   if (lower.includes('has batch no') || lower.includes('batch no is not') || lower.includes('no está habilitado')) {
-    return 'El producto seleccionado no tiene activado el manejo por Lotes (Has Batch No) en el catálogo de ERPNext.';
+    return 'El producto seleccionado no tiene activado el manejo por Lotes (Has Batch No) en el catálogo del sistema.';
   }
   if (lower.includes('duplicate') || lower.includes('already exists') || lower.includes('ya existe')) {
     return 'Ya existe un lote con ese mismo ID. Usa el botón "Generar ID" o elige un código nuevo.';
@@ -379,7 +379,7 @@ export default function LotesPtNuevoPage() {
 
                           <div className='border-t pt-1.5'>
                             <div className='px-1.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground'>
-                              Lotes registrados en ERPNext ({existingBatches.length})
+                              Lotes registrados en el sistema ({existingBatches.length})
                             </div>
                             <div className='max-h-44 space-y-0.5 overflow-y-auto'>
                               {loadingBatches ? (

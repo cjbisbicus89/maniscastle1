@@ -235,7 +235,7 @@ export default function OrdenesListadoPage() {
       setSubmitTarget(null);
       await loadOrders(currentPage);
     } catch (err: any) {
-      setError(err?.message || 'No se pudo liberar la orden de fabricación en ERPNext.');
+      setError(err?.message || 'No se pudo liberar la orden de fabricación en el sistema.');
       setSubmitTarget(null);
     } finally {
       setSubmittingDraft(false);
@@ -265,7 +265,7 @@ export default function OrdenesListadoPage() {
       await loadOrders(currentPage);
     } catch (err: any) {
       setCancelModalError(
-        err?.message || 'No se pudo anular la orden de fabricación en ERPNext.'
+        err?.message || 'No se pudo anular la orden de fabricación en el sistema.'
       );
     } finally {
       setCancelling(false);
@@ -634,7 +634,7 @@ export default function OrdenesListadoPage() {
               Liberar Orden de Fabricación
             </DialogTitle>
             <DialogDescription>
-              Al liberar <strong>{submitTarget?.name}</strong> ({submitTarget?.item_name}), ERPNext
+              Al liberar <strong>{submitTarget?.name}</strong> ({submitTarget?.item_name}), el sistema
               la pondrá disponible en planta (<code>docstatus = 1</code>) para ejecutar Salidas de
               Material MP (Paso 4) y Tarjetas de Trabajo (Paso 5).
             </DialogDescription>
@@ -665,7 +665,7 @@ export default function OrdenesListadoPage() {
             </DialogTitle>
             <DialogDescription>
               Esta acción cambiará la orden a estado <strong>Anulada (docstatus = 2)</strong> en
-              ERPNext bajo auditoría del rol <strong>{activeRole?.name}</strong>.
+              el sistema bajo auditoría del rol <strong>{activeRole?.name}</strong>.
             </DialogDescription>
           </DialogHeader>
 

@@ -379,7 +379,7 @@ export default function NuevoLotePage() {
                   </Button>
                 </div>
 
-                {/* Campo desplegable de ancho completo (editable + lista directa de lotes sugeridos y ERPNext) */}
+                {/* Campo desplegable de ancho completo (editable + lista directa de lotes sugeridos y el sistema) */}
                 <Popover open={batchMenuOpen} onOpenChange={setBatchMenuOpen}>
                   <PopoverTrigger asChild>
                     <div className="relative flex w-full items-center">
@@ -451,7 +451,7 @@ export default function NuevoLotePage() {
 
                       <div className="border-t pt-1.5">
                         <div className="px-1.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                          Lotes registrados en ERPNext ({existingBatches.length})
+                          Lotes registrados en el sistema ({existingBatches.length})
                         </div>
                         <div className="max-h-48 space-y-0.5 overflow-y-auto">
                           {loadingBatches ? (

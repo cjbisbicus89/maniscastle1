@@ -232,7 +232,7 @@ export default function SalidasListadoPage() {
       setCancelTarget(null);
       await loadStockEntries(currentPage);
     } catch (err: any) {
-      setCancelModalError(err?.message || 'No se pudo anular el movimiento en ERPNext.');
+      setCancelModalError(err?.message || 'No se pudo anular el movimiento en el sistema.');
     } finally {
       setCancelling(false);
     }
@@ -597,7 +597,7 @@ export default function SalidasListadoPage() {
               Confirmar Salida de Material
             </DialogTitle>
             <DialogDescription>
-              Al confirmar <strong>{submitTarget?.name}</strong>, ERPNext descontará los lotes MP de
+              Al confirmar <strong>{submitTarget?.name}</strong>, el sistema descontará los lotes MP de
               bodega y los registrará en planta (<code>docstatus = 1</code>).
             </DialogDescription>
           </DialogHeader>
@@ -627,7 +627,7 @@ export default function SalidasListadoPage() {
             </DialogTitle>
             <DialogDescription>
               Esta acción revertirá el movimiento de inventario (<strong>docstatus = 2</strong>) en
-              ERPNext bajo auditoría del rol <strong>{activeRole?.name}</strong>.
+              el sistema bajo auditoría del rol <strong>{activeRole?.name}</strong>.
             </DialogDescription>
           </DialogHeader>
 

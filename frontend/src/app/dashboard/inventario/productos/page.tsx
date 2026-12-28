@@ -260,7 +260,7 @@ export default function CatalogoProductosPage() {
         });
       }
     } catch (err: any) {
-      setError(err?.message || 'Error al cargar el catálogo de productos desde ERPNext');
+      setError(err?.message || 'Error al cargar el catálogo de productos desde el sistema');
     } finally {
       setLoading(false);
     }
@@ -434,7 +434,7 @@ export default function CatalogoProductosPage() {
           valuation_rate: Number(form.valuation_rate || 0),
           description: form.description.trim(),
         });
-        toast.success(`Producto "${form.item_name}" actualizado en ERPNext`);
+        toast.success(`Producto "${form.item_name}" actualizado en el sistema`);
       } else {
         const openingQty = Number(form.opening_stock || 0);
         if (openingQty > 0 && !form.opening_warehouse) {
@@ -460,7 +460,7 @@ export default function CatalogoProductosPage() {
         toast.success(
           openingQty > 0
             ? `Producto "${form.item_name}" creado con ${openingQty} ${form.stock_uom} en ${form.opening_warehouse}`
-            : `Producto "${form.item_name}" creado en ERPNext`
+            : `Producto "${form.item_name}" creado en el sistema`
         );
       }
 
@@ -603,7 +603,7 @@ export default function CatalogoProductosPage() {
             <p className='mt-1 truncate text-2xl font-bold leading-none tabular-nums text-amber-700'>{stats.outOfStock}</p>
           </div>
           <div className='flex min-h-[76px] flex-col justify-center rounded-xl border border-emerald-950/10 bg-white px-4 py-3 shadow-xs dark:bg-card'>
-            <p className='truncate text-[11px] font-semibold uppercase tracking-wide text-muted-foreground'>Categorías ERPNext</p>
+            <p className='truncate text-[11px] font-semibold uppercase tracking-wide text-muted-foreground'>Categorías</p>
             <p className='mt-1 truncate text-2xl font-bold leading-none tabular-nums text-foreground'>{meta.item_groups.length}</p>
           </div>
         </div>
@@ -731,7 +731,7 @@ export default function CatalogoProductosPage() {
               {loading ? (
                 <TableRow>
                   <TableCell colSpan={8} className='h-24 text-center text-sm text-muted-foreground'>
-                    Cargando catálogo de productos desde ERPNext...
+                    Cargando catálogo de productos desde el sistema...
                   </TableCell>
                 </TableRow>
               ) : filteredItems.length === 0 ? (
@@ -879,7 +879,7 @@ export default function CatalogoProductosPage() {
         <DialogContent className='max-h-[90vh] max-w-2xl overflow-y-auto'>
           <DialogHeader>
             <DialogTitle>
-              {editingItem ? `Editar Producto: ${editingItem.item_code}` : 'Crear Nuevo Producto en ERPNext'}
+              {editingItem ? `Editar Producto: ${editingItem.item_code}` : 'Crear Nuevo Producto en el sistema'}
             </DialogTitle>
             <DialogDescription>
               {editingItem
@@ -945,7 +945,7 @@ export default function CatalogoProductosPage() {
                           </div>
                           <div className='border-t pt-1.5'>
                             <div className='px-1.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground'>
-                              SKUs registrados en ERPNext ({items.length})
+                              SKUs registrados en el sistema ({items.length})
                             </div>
                             <div className='max-h-40 space-y-0.5 overflow-y-auto'>
                               {filteredSkuItems.map((it) => (
@@ -1035,7 +1035,7 @@ export default function CatalogoProductosPage() {
                         </div>
                         <div className='border-t pt-1.5'>
                           <div className='px-1.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground'>
-                            Catálogo actual ERPNext ({items.length})
+                            Catálogo actual el sistema ({items.length})
                           </div>
                           <div className='max-h-36 space-y-0.5 overflow-y-auto'>
                             {filteredNameItems.map((it) => (

@@ -197,7 +197,7 @@ export default function DetalleLotePage() {
     } catch (err: any) {
       setDeleteModalError(
         err?.message ||
-          'No se puede eliminar este lote porque tiene transacciones vinculadas en ERPNext. Ponlo en Cuarentena para bloquear su uso.'
+          'No se puede eliminar este lote porque tiene transacciones vinculadas en el sistema. Ponlo en Cuarentena para bloquear su uso.'
       );
     } finally {
       setActionLoading(null);
@@ -606,7 +606,7 @@ export default function DetalleLotePage() {
               Eliminar Lote de Materia Prima
             </DialogTitle>
             <DialogDescription>
-              Esta acción eliminará el lote <strong>{batch.name}</strong> en ERPNext solo si no
+              Esta acción eliminará el lote <strong>{batch.name}</strong> en el sistema solo si no
               tiene movimientos de inventario vinculados. Si ya tuvo movimientos, utiliza{' '}
               <strong>Poner en Cuarentena</strong>.
             </DialogDescription>

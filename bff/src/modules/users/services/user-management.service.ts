@@ -97,7 +97,7 @@ export class UserManagementService {
         };
       }
 
-      // Sin búsqueda de texto: paginación nativa en ERPNext usando limit_start (no start)
+      // Sin búsqueda de texto: paginación nativa en el sistema usando limit_start (no start)
       const [response, totalCount] = await Promise.all([
         this.erpNextClient.get('User', {
           filters: erpFilters,
@@ -127,7 +127,7 @@ export class UserManagementService {
   }
 
   /**
-   * Resolver el nombre de documento real en ERPNext (ej. "Administrator" para "admin@example.com")
+   * Resolver el nombre de documento real en el sistema (ej. "Administrator" para "admin@example.com")
    */
   private async resolveErpUserIdentifier(identifier: string): Promise<{ docName: string; raw: any }> {
     try {
@@ -137,7 +137,7 @@ export class UserManagementService {
         return { docName: raw.name, raw };
       }
     } catch {
-      // Fallback: buscar por campo email en caso de que el name en ERPNext sea diferente (ej. Administrator)
+      // Fallback: buscar por campo email en caso de que el name en el sistema sea diferente (ej. Administrator)
     }
 
     const search = await this.erpNextClient.get('User', {
@@ -195,7 +195,7 @@ export class UserManagementService {
       return { found: false, url: null, source: 'none' };
     }
 
-    // 1. Verificar si ya existe un usuario en ERPNext con foto guardada
+    // 1. Verificar si ya existe un usuario en el sistema con foto guardada
     if (!skipErpCheck) {
       try {
         const res = await this.erpNextClient.get('User', {
@@ -382,7 +382,7 @@ export class UserManagementService {
       const erpNextData = this.transformToErpNextUser(dataWithPassword);
       this.logger.debug(`Sending to ERPNext: ${JSON.stringify(erpNextData)}`);
 
-      // Crear en ERPNext
+      // Crear en el sistema
       const response = await this.erpNextClient.insert('User', erpNextData);
       // ERPNext insert returns the data object directly or nested in data
       const userDataResponse = response.data || response;
@@ -453,7 +453,7 @@ export class UserManagementService {
       const erpNextData = this.transformToErpNextUser(updatableData);
       this.logger.debug(`Updating in ERPNext (${docName}): ${JSON.stringify(erpNextData)}`);
 
-      // Actualizar en ERPNext
+      // Actualizar en el sistema
       const response = await this.erpNextClient.update('User', docName, erpNextData);
       const userDataResponse = response.data || response;
       const user = this.transformErpNextUser(userDataResponse);
@@ -504,7 +504,7 @@ export class UserManagementService {
         }
       }
 
-      // Eliminar en ERPNext
+      // Eliminar en el sistema
       await this.erpNextClient.delete('User', email);
 
       // Publicar evento a NATS
@@ -586,7 +586,7 @@ export class UserManagementService {
     this.logger.log(`Resetting password for user: ${email}`);
 
     try {
-      // Llamar a método de ERPNext para reset password
+      // Llamar a método del sistema para reset password
       await this.erpNextClient.call('frappe.core.doctype.user.user.reset_password', {
         user: email
       });
@@ -760,7 +760,7 @@ export class UserManagementService {
   }
 
   /**
-   * Transformar usuario de ERPNext a nuestra interfaz
+   * Transformar usuario del sistema a nuestra interfaz
    */
   private transformErpNextUser(erpUser: any): User {
     return {
@@ -878,7 +878,7 @@ export class UserManagementService {
     // Verificar que el email no exista (VR-001)
     try {
       await this.getUser(userData.email);
-      throw new ConflictException('VR-001: Email ya existe en ERPNext');
+      throw new ConflictException('VR-001: Email ya existe en el sistema');
     } catch (error) {
       if (error instanceof NotFoundException) {
         // OK, no existe, podemos crear

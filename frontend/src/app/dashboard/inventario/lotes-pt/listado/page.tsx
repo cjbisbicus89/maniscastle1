@@ -348,7 +348,7 @@ export default function LotesPTListadoPage() {
     } catch (err: any) {
       setDeleteModalError(
         err?.message ||
-          'No se puede eliminar este lote porque tiene movimientos vinculados en ERPNext. Usa Cuarentena para bloquearlo.'
+          'No se puede eliminar este lote porque tiene movimientos vinculados en el sistema. Usa Cuarentena para bloquearlo.'
       );
     } finally {
       setDeleting(false);
@@ -595,7 +595,7 @@ export default function LotesPTListadoPage() {
 
       {loading ? (
         <div className='rounded-lg border py-12 text-center text-sm text-muted-foreground'>
-          Cargando lotes desde ERPNext...
+          Cargando lotes desde el sistema...
         </div>
       ) : (
         <>
@@ -621,7 +621,7 @@ export default function LotesPTListadoPage() {
                         <IconBox className='h-8 w-8 opacity-40' />
                         <p>
                           {batches.length === 0
-                            ? 'Aún no hay lotes registrados en ERPNext.'
+                            ? 'Aún no hay lotes registrados en el sistema.'
                             : 'No hay lotes que coincidan con los filtros seleccionados.'}
                         </p>
                         {batches.length === 0 && canCreate && (
@@ -856,7 +856,7 @@ export default function LotesPTListadoPage() {
               Eliminar Lote de Inventario
             </DialogTitle>
             <DialogDescription>
-              Solo es posible eliminar lotes sin movimientos vinculados en ERPNext. Si ya tiene
+              Solo es posible eliminar lotes sin movimientos vinculados en el sistema. Si ya tiene
               historial, utiliza <strong>Cuarentena</strong>.
             </DialogDescription>
           </DialogHeader>

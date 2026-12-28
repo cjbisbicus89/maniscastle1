@@ -125,7 +125,7 @@ export default function DetalleRecetaPage() {
       setError(null);
       setSuccessMsg(null);
       await productionManagementService.submitBOM(bom.name);
-      setSuccessMsg(`Receta ${bom.name} aprobada y activa en ERPNext.`);
+      setSuccessMsg(`Receta ${bom.name} aprobada y activa en el sistema.`);
       await loadBOM();
     } catch (err: any) {
       setError(err?.message || 'Error al aprobar receta');
@@ -152,7 +152,7 @@ export default function DetalleRecetaPage() {
       );
       await loadBOM();
     } catch (err: any) {
-      setCancelModalError(err?.message || 'No se pudo anular la receta en ERPNext.');
+      setCancelModalError(err?.message || 'No se pudo anular la receta en el sistema.');
     } finally {
       setActionLoading(null);
     }
@@ -300,7 +300,7 @@ export default function DetalleRecetaPage() {
         <Alert variant='destructive'>
           <IconAlertTriangle className='h-4 w-4' />
           <AlertDescription>
-            Esta receta (BOM) fue <strong>anulada (docstatus = 2)</strong> en ERPNext y se muestra
+            Esta receta (BOM) fue <strong>anulada (docstatus = 2)</strong> en el sistema y se muestra
             únicamente en modo de consulta histórica.
           </AlertDescription>
         </Alert>
@@ -404,7 +404,7 @@ export default function DetalleRecetaPage() {
             </DialogTitle>
             <DialogDescription>
               Esta acción marcará <strong>{bom.name}</strong> como{' '}
-              <strong>Anulada (docstatus = 2)</strong> en ERPNext bajo auditoría del rol{' '}
+              <strong>Anulada (docstatus = 2)</strong> en el sistema bajo auditoría del rol{' '}
               <strong>{activeRole?.name}</strong>.
             </DialogDescription>
           </DialogHeader>

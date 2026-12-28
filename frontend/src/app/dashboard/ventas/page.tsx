@@ -89,7 +89,7 @@ export default async function VentasHubPage() {
               Canales de Venta y Facturación
             </h2>
             <Badge variant='outline' className='border-emerald-950/10 bg-white text-xs text-slate-600'>
-              ERPNext Selling
+              el sistema Selling
             </Badge>
           </div>
           <div className='grid grid-cols-1 gap-4 md:grid-cols-3'>

@@ -849,7 +849,7 @@ export const UserList: React.FC<UserListProps> = ({
           <DialogHeader>
             <DialogTitle className='text-red-700'>Eliminar Usuario</DialogTitle>
             <DialogDescription>
-              Esta acción eliminará al usuario <strong>{deleteTarget?.email}</strong> en ERPNext.
+              Esta acción eliminará al usuario <strong>{deleteTarget?.email}</strong> en el sistema.
               Escribe su correo exacto para confirmar:
             </DialogDescription>
           </DialogHeader>

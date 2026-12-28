@@ -305,7 +305,7 @@ export default function DetalleOrdenPage() {
           <Alert className="border-red-300 bg-red-50/70 text-red-900 print:hidden">
             <IconAlertTriangle className="h-4 w-4 text-red-700" />
             <AlertDescription>
-              Esta Orden de Compra se encuentra <strong>Anulada</strong> en ERPNext y es de solo lectura.
+              Esta Orden de Compra se encuentra <strong>Anulada</strong> en el sistema y es de solo lectura.
             </AlertDescription>
           </Alert>
         )}
@@ -1011,7 +1011,7 @@ export default function DetalleOrdenPage() {
               Anular Orden de Compra
             </DialogTitle>
             <DialogDescription>
-              Esta acción anulará la orden <strong>{order.name}</strong> en ERPNext. Indica el
+              Esta acción anulará la orden <strong>{order.name}</strong> en el sistema. Indica el
               motivo y escribe el código exacto para confirmar.
             </DialogDescription>
           </DialogHeader>
@@ -1089,7 +1089,7 @@ export default function DetalleOrdenPage() {
             <DialogTitle className="text-red-700">Eliminar Borrador</DialogTitle>
             <DialogDescription>
               ¿Deseas eliminar permanentemente el borrador <strong>{order.name}</strong> en
-              ERPNext? Esta acción no se puede deshacer.
+              el sistema? Esta acción no se puede deshacer.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="gap-2 sm:gap-0">

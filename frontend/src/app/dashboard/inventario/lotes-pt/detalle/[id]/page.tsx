@@ -286,7 +286,7 @@ export default function LotesPtDetallePage() {
               <p className='font-medium'>{batch.supplier_name || batch.supplier || 'Producción Interna'}</p>
             </div>
             <div>
-              <p className='text-xs text-muted-foreground'>Referencia ERPNext</p>
+              <p className='text-xs text-muted-foreground'>Referencial sistema</p>
               <p className='font-mono text-sm'>
                 {batch.reference_name ? `${batch.reference_doctype}: ${batch.reference_name}` : '-'}
               </p>

@@ -104,7 +104,7 @@ export default function LotesPtNuevoPage() {
       setOpeningWarehouse(preferredWh);
     } catch (err) {
       console.error('Error loading options:', err);
-      setError('No se pudieron cargar los productos desde ERPNext.');
+      setError('No se pudieron cargar los productos desde el sistema.');
     } finally {
       setLoadingOptions(false);
     }
@@ -147,7 +147,7 @@ export default function LotesPtNuevoPage() {
     } catch (err: any) {
       const msg =
         err?.message ||
-        'ERPNext no permite activar lotes en productos que ya tienen transacciones confirmadas. Crea un producto nuevo con "Manejar Lotes" activado desde Catálogo de Productos.';
+        'el sistema no permite activar lotes en productos que ya tienen transacciones confirmadas. Crea un producto nuevo con "Manejar Lotes" activado desde Catálogo de Productos.';
       setError(msg);
       toast.error(msg);
     } finally {
@@ -214,7 +214,7 @@ export default function LotesPtNuevoPage() {
       );
       router.push('/dashboard/inventario/lotes-pt/listado');
     } catch (err: any) {
-      setError(err?.message || 'Error al crear el lote en ERPNext');
+      setError(err?.message || 'Error al crear el lote en el sistema');
     } finally {
       setLoading(false);
     }
@@ -340,7 +340,7 @@ export default function LotesPtNuevoPage() {
               <div className='flex flex-col justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50/70 p-4 sm:flex-row sm:items-center'>
                 <div className='text-xs text-amber-950'>
                   <p className='font-semibold'>
-                    Este producto aún no tiene activado el manejo de lotes en ERPNext.
+                    Este producto aún no tiene activado el manejo de lotes en el sistema.
                   </p>
                   <p className='mt-0.5 opacity-90'>
                     Puedes habilitarlo con un clic (si no tiene transacciones previas) o crear un nuevo producto con lotes activos.

@@ -463,7 +463,7 @@ export default function EstacionesListadoPage() {
               Eliminar Estación de Trabajo
             </DialogTitle>
             <DialogDescription>
-              Esta acción eliminará la estación <strong>{deleteTarget?.name}</strong> en ERPNext si
+              Esta acción eliminará la estación <strong>{deleteTarget?.name}</strong> en el sistema si
               no tiene operaciones ni tarjetas de trabajo vinculadas.
             </DialogDescription>
           </DialogHeader>
