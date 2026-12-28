@@ -1,5 +1,6 @@
-import { Controller, Get, Post, Put, Delete, Param, Query, Body, NotFoundException, BadRequestException } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { Controller, Get, Post, Put, Delete, Param, Query, Body, NotFoundException, BadRequestException, UseGuards } from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { MenuManagementService } from '../users/services/menu-management.service';
 import { 
   ModuleDef, 
@@ -9,6 +10,8 @@ import {
   ApiResponse as UserApiResponse
 } from '../users/interfaces/user-interfaces';
 
+@ApiBearerAuth()
+@UseGuards(JwtAuthGuard)
 @ApiTags('menu-management')
 @Controller('api/v1/menu')
 export class MenuController {

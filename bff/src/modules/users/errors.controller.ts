@@ -1,5 +1,6 @@
-import { Controller, Post, Body, HttpCode, HttpStatus } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { Controller, Post, Body, HttpCode, HttpStatus, UseGuards } from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 
 interface ErrorLogRequest {
   error: {
@@ -16,6 +17,8 @@ interface ErrorLogRequest {
   source?: string;
 }
 
+@ApiBearerAuth()
+@UseGuards(JwtAuthGuard)
 @ApiTags('errors')
 @Controller('api/v1/errors')
 export class ErrorsController {
