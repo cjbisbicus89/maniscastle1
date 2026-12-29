@@ -11,6 +11,8 @@ import {
 import { Label } from '@/components/ui/label';
 import { Loader2 } from 'lucide-react';
 import relatedDataService from '@/features/produccion/services/related-data.service';
+import { useAppLanguage } from '@/components/ui/i18n-provider';
+import { filterAndSortUomCodes, formatUomLabel } from '@/lib/uoms';
 
 export interface UOM {
   name: string;
@@ -26,46 +28,14 @@ interface UOMSelectProps {
   required?: boolean;
 }
 
-const UOM_LABELS_ES: Record<string, string> = {
-  Kg: 'Kg — Kilogramo',
-  'Nos.': 'Nos. — Unidad',
-  Nos: 'Nos — Unidad',
-  Unit: 'Unit — Unidad',
-  Gram: 'Gram — Gramo',
-  Pound: 'Pound — Libra',
-  Ounce: 'Ounce — Onza',
-  Box: 'Box — Caja',
-  Litre: 'Litre — Litro',
-  Millilitre: 'Millilitre — Mililitro',
-  Milligram: 'Milligram — Miligramo',
-  Quintal: 'Quintal — Quintal',
-  Set: 'Set — Paquete / Set',
-  Pair: 'Pair — Par',
-};
-
-const UOM_PRIORITY: string[] = [
-  'Kg',
-  'Nos.',
-  'Nos',
-  'Gram',
-  'Pound',
-  'Box',
-  'Ounce',
-  'Litre',
-  'Millilitre',
-  'Quintal',
-  'Milligram',
-  'Set',
-  'Pair',
-];
-
 export default function UOMSelect({
   value,
   onChange,
   label,
-  placeholder = 'Seleccionar unidad...',
+  placeholder,
   required = false,
 }: UOMSelectProps) {
+  const { language } = useAppLanguage();
   const [uoms, setUoms] = useState<UOM[]>([]);
   const [loading, setLoading] = useState(false);
 
@@ -92,17 +62,16 @@ export default function UOMSelect({
   }, []);
 
   const orderedUoms = useMemo(() => {
-    // Ocultar unidades científicas accidentales salvo que sea el valor actualmente guardado
-    const visible = uoms.filter((u) => u.name !== 'Nanohertz' || u.name === value);
-    return [...visible].sort((a, b) => {
-      const ia = UOM_PRIORITY.indexOf(a.name);
-      const ib = UOM_PRIORITY.indexOf(b.name);
-      if (ia !== -1 && ib !== -1) return ia - ib;
-      if (ia !== -1) return -1;
-      if (ib !== -1) return 1;
-      return (a.uom_name || a.name).localeCompare(b.uom_name || b.name);
-    });
+    const codes = filterAndSortUomCodes(
+      uoms.map((u) => u.name),
+      value,
+    );
+    const byName = new Map(uoms.map((u) => [u.name, u]));
+    return codes.map((code) => byName.get(code) || { name: code, uom_name: code });
   }, [uoms, value]);
+
+  const resolvedPlaceholder =
+    placeholder || (language === 'en' ? 'Select unit...' : 'Seleccionar unidad...');
 
   return (
     <div className="space-y-1.5">
@@ -115,32 +84,27 @@ export default function UOMSelect({
       <Select
         value={value}
         onValueChange={(val) => {
-          const selectedUom = uoms.find((u) => u.name === val);
+          const selectedUom = orderedUoms.find((u) => u.name === val);
           onChange(val, selectedUom);
         }}
         disabled={loading}
       >
-        <SelectTrigger className="h-9 w-full bg-white">
+        <SelectTrigger className="h-9 bg-white text-xs">
           {loading ? (
-            <div className="flex items-center">
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              Cargando...
-            </div>
+            <span className="flex items-center gap-1.5 text-muted-foreground">
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              {language === 'en' ? 'Loading...' : 'Cargando...'}
+            </span>
           ) : (
-            <SelectValue placeholder={placeholder} />
+            <SelectValue placeholder={resolvedPlaceholder} />
           )}
         </SelectTrigger>
-        <SelectContent className="max-h-[280px] overflow-y-auto">
+        <SelectContent>
           {orderedUoms.map((uom) => (
-            <SelectItem key={uom.name} value={uom.name}>
-              {UOM_LABELS_ES[uom.name] || uom.uom_name || uom.name}
+            <SelectItem key={uom.name} value={uom.name} className="text-xs">
+              {formatUomLabel(uom.name, language)}
             </SelectItem>
           ))}
-          {orderedUoms.length === 0 && !loading && (
-            <div className="px-2 py-4 text-center text-sm text-muted-foreground">
-              No se encontraron unidades
-            </div>
-          )}
         </SelectContent>
       </Select>
     </div>

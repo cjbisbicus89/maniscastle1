@@ -60,6 +60,8 @@ import { exportCorporateWorkbook } from '@/lib/export-excel';
 import { toast } from 'sonner';
 import inventoryManagementService from '@/features/inventario/services/inventory-management.service';
 import { useDynamicMenu } from '@/hooks/use-dynamic-menu';
+import { useAppLanguage } from '@/components/ui/i18n-provider';
+import { filterAndSortUomCodes, formatUomLabel } from '@/lib/uoms';
 
 const UOM_LABELS_ES: Record<string, string> = {
   Kg: 'Kg — Kilogramo',
@@ -133,7 +135,7 @@ const EMPTY_FORM = {
   item_code: '',
   item_name: '',
   item_group: '',
-  stock_uom: 'Nos',
+  stock_uom: 'Nos.',
   standard_rate: '',
   valuation_rate: '',
   is_stock_item: true,
@@ -147,6 +149,7 @@ const EMPTY_FORM = {
 
 export default function CatalogoProductosPage() {
   const qc = useQueryClient();
+  const { language } = useAppLanguage();
   const { getPermissionForPath } = useDynamicMenu();
   const perm = getPermissionForPath('/dashboard/inventario/productos');
   const canCreate = Boolean(perm?.canCreate);
@@ -174,17 +177,10 @@ export default function CatalogoProductosPage() {
   const [nameMenuOpen, setNameMenuOpen] = useState(false);
   const [nameSearch, setNameSearch] = useState('');
 
-  const orderedUoms = useMemo(() => {
-    const visible = meta.uoms.filter((u) => u !== 'Nanohertz' || u === form.stock_uom);
-    return [...visible].sort((a, b) => {
-      const ia = UOM_PRIORITY.indexOf(a);
-      const ib = UOM_PRIORITY.indexOf(b);
-      if (ia !== -1 && ib !== -1) return ia - ib;
-      if (ia !== -1) return -1;
-      if (ib !== -1) return 1;
-      return a.localeCompare(b);
-    });
-  }, [meta.uoms, form.stock_uom]);
+  const orderedUoms = useMemo(
+    () => filterAndSortUomCodes(meta.uoms, form.stock_uom),
+    [meta.uoms, form.stock_uom],
+  );
 
   const suggestedSkus = useMemo(() => {
     const existingSet = new Set(items.map((it) => (it.item_code || '').toUpperCase()));
@@ -1118,7 +1114,7 @@ export default function CatalogoProductosPage() {
                   <SelectContent className='max-h-[260px] overflow-y-auto'>
                     {orderedUoms.map((u) => (
                       <SelectItem key={u} value={u}>
-                        {UOM_LABELS_ES[u] || u}
+                        {formatUomLabel(u, language)}
                       </SelectItem>
                     ))}
                   </SelectContent>
