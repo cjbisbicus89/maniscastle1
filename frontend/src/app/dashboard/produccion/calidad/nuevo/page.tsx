@@ -135,7 +135,7 @@ export default function CalidadNuevoPage() {
 
   return (
     <PageContainer scrollable>
-      <div className='w-full min-w-0 space-y-4'>
+      <div className='mx-auto w-full max-w-4xl min-w-0 space-y-4'>
         <div className='flex flex-col justify-between gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3.5 shadow-xs dark:bg-card sm:flex-row sm:items-center'>
           <div className='flex items-center gap-3'>
             <Link href='/dashboard/produccion/calidad/listado'>
@@ -196,8 +196,8 @@ export default function CalidadNuevoPage() {
                       }))
                     }
                   >
-                    <option value='In Process'>En Proceso (In Process)</option>
-                    <option value='Outgoing'>Producto Terminado (Outgoing)</option>
+                    <option value='In Process'>En Proceso de Planta</option>
+                    <option value='Outgoing'>Producto Terminado (Salida)</option>
                   </select>
                 </div>
 
@@ -220,9 +220,9 @@ export default function CalidadNuevoPage() {
                       }))
                     }
                   >
-                    <option value='Stock Entry'>Movimiento de Inventario (Stock Entry)</option>
-                    <option value='Job Card'>Tarjeta de Trabajo (Job Card)</option>
-                    <option value='Delivery Note'>Nota de Entrega (Delivery Note)</option>
+                    <option value='Stock Entry'>Movimiento de Inventario</option>
+                    <option value='Job Card'>Tarjeta de Operación</option>
+                    <option value='Delivery Note'>Nota de Entrega / Despacho</option>
                   </select>
                 </div>
 

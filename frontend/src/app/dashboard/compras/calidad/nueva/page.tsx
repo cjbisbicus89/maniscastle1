@@ -198,7 +198,7 @@ export default function NuevaCalidadPage() {
 
   return (
     <PageContainer scrollable>
-      <div className="w-full space-y-5">
+      <div className="mx-auto w-full max-w-4xl space-y-4">
 
         {/* Barra superior ejecutiva */}
         <div className="flex flex-col gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3 shadow-xs dark:bg-card sm:flex-row sm:items-center sm:justify-between">
@@ -258,14 +258,19 @@ export default function NuevaCalidadPage() {
           </Card>
         )}
 
-        {/* Card única — formulario compacto (Patrón 6.1) */}
+        {/* Card única — formulario ejecutivo centrado */}
         <Card className="relative z-10 rounded-xl border border-emerald-950/10 bg-white shadow-xs">
-          <CardHeader>
-            <CardTitle className="text-base font-bold">{t('quality_inspection.new_title')}</CardTitle>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-sm font-bold text-foreground">
+              Datos de la Inspección de Materia Prima
+            </CardTitle>
+            <p className="text-xs text-muted-foreground">
+              Selecciona el producto y la recepción de compra para registrar la verificación de calidad.
+            </p>
           </CardHeader>
           <Separator />
-          <CardContent className="p-4 sm:p-5 lg:p-6 overflow-visible">
-            <form onSubmit={handleSubmit} className="space-y-8">
+          <CardContent className="p-4 sm:p-5 overflow-visible">
+            <form onSubmit={handleSubmit} className="space-y-5">
 
               {error && (
                 <Alert variant="destructive">
@@ -273,22 +278,22 @@ export default function NuevaCalidadPage() {
                 </Alert>
               )}
 
-              {/* Sección de Ítems (Checklist Masivo o Selección Única) */}
+              {/* Fila 1: Producto y Recepción de Compra (2 columnas balanceadas) */}
               {fromPR ? (
                 <div className="space-y-4">
                   <div className="flex items-center justify-between">
-                    <Label className="text-base font-semibold">{t('quality_inspection.items_to_inspect')}</Label>
-                    <Button 
-                      type="button" 
-                      variant="ghost" 
-                      size="sm" 
+                    <Label className="text-sm font-semibold">{t('quality_inspection.items_to_inspect')}</Label>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
                       onClick={toggleAll}
                       className="h-8 text-xs"
                     >
                       {selectedItems.length === prItems.length ? t('common:unselect_all') : t('common:select_all')}
                     </Button>
                   </div>
-                  
+
                   <div className="overflow-hidden rounded-xl border border-slate-200/80 bg-white">
                     <Table>
                       <TableHeader>
@@ -300,14 +305,14 @@ export default function NuevaCalidadPage() {
                       </TableHeader>
                       <TableBody>
                         {prItems.map((item) => (
-                          <TableRow 
-                            key={item.item_code} 
+                          <TableRow
+                            key={item.item_code}
                             className="cursor-pointer"
                             onClick={() => toggleItem(item.item_code)}
                           >
                             <TableCell className="py-3">
-                              <Checkbox 
-                                checked={selectedItems.includes(item.item_code)} 
+                              <Checkbox
+                                checked={selectedItems.includes(item.item_code)}
                                 onCheckedChange={() => toggleItem(item.item_code)}
                                 onClick={(e) => e.stopPropagation()}
                               />
@@ -319,7 +324,7 @@ export default function NuevaCalidadPage() {
                       </TableBody>
                     </Table>
                   </div>
-                  
+
                   {selectedItems.length > 1 && (
                     <Alert className="bg-amber-50 border-amber-200 text-amber-800">
                       <AlertDescription className="text-xs">
@@ -327,82 +332,114 @@ export default function NuevaCalidadPage() {
                       </AlertDescription>
                     </Alert>
                   )}
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="reference_name" className="text-xs font-semibold">
+                      {t('quality_inspection.reference_name')}
+                    </Label>
+                    <Input
+                      id="reference_name"
+                      value={formData.reference_name}
+                      disabled
+                      readOnly
+                      className="h-10 bg-muted cursor-not-allowed text-xs"
+                    />
+                  </div>
                 </div>
               ) : (
-                <div className="space-y-2">
-                  <RelatedSelect
-                    label={t('quality_inspection.item_code')}
-                    value={formData.item_code}
-                    onChange={(value) => handleInputChange('item_code', value)}
-                    entityType="item"
-                    placeholder={t('quality_inspection.select_item')}
-                    required
-                    className="w-full min-h-[44px]"
-                  />
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                  <div>
+                    <RelatedSelect
+                      label={t('quality_inspection.item_code')}
+                      value={formData.item_code}
+                      onChange={(value) => handleInputChange('item_code', value)}
+                      entityType="item"
+                      placeholder={t('quality_inspection.select_item')}
+                      required
+                      className="h-10 w-full bg-white text-xs"
+                    />
+                  </div>
+                  <div>
+                    <RelatedSelect
+                      label={t('quality_inspection.reference_name')}
+                      value={formData.reference_name}
+                      onChange={(value) => handleInputChange('reference_name', value)}
+                      entityType="purchase-receipt"
+                      placeholder={t('quality_inspection.select_purchase_receipt')}
+                      required
+                      useCombobox
+                      className="h-10 w-full bg-white text-xs"
+                    />
+                  </div>
                 </div>
               )}
 
-              {/* Fila 1: campos readonly (50% c/u) */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-4 border-t">
-                <div className="sm:col-span-2 lg:col-span-2 space-y-2">
-                  <Label htmlFor="inspection_type">{t('quality_inspection.inspection_type')}</Label>
+              {/* Fila 2: Tipo de Inspección y Tipo de Referencia (en español limpio) */}
+              <div className="grid grid-cols-1 gap-4 border-t border-emerald-950/10 pt-4 md:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="inspection_type" className="text-xs font-semibold">
+                    {t('quality_inspection.inspection_type')}
+                  </Label>
                   <Input
                     id="inspection_type"
-                    value={formData.inspection_type}
+                    value="Ingreso de Mercancía (MP)"
                     disabled
                     readOnly
-                    className="bg-muted cursor-not-allowed min-h-[44px]"
+                    className="h-10 bg-slate-50 cursor-not-allowed text-xs text-slate-700"
                   />
                 </div>
-                <div className="sm:col-span-2 lg:col-span-2 space-y-2">
-                  <Label htmlFor="reference_type">{t('quality_inspection.reference_type')}</Label>
+                <div className="space-y-1.5">
+                  <Label htmlFor="reference_type" className="text-xs font-semibold">
+                    {t('quality_inspection.reference_type')}
+                  </Label>
                   <Input
                     id="reference_type"
-                    value={formData.reference_type}
+                    value="Recepción de Compra"
                     disabled
                     readOnly
-                    className="bg-muted cursor-not-allowed min-h-[44px]"
+                    className="h-10 bg-slate-50 cursor-not-allowed text-xs text-slate-700"
                   />
                 </div>
               </div>
 
-              {/* Fila 2: campo principal (100%) */}
-              <div className="space-y-2">
-                <Label htmlFor="reference_name">{t('quality_inspection.reference_name')}</Label>
-                <Input
-                  id="reference_name"
-                  value={formData.reference_name}
-                  disabled={!!fromPR}
-                  readOnly={!!fromPR}
-                  onChange={(e) => handleInputChange('reference_name', e.target.value)}
-                  className={fromPR ? "bg-muted cursor-not-allowed min-h-[44px]" : "min-h-[44px]"}
-                  placeholder={t('quality_inspection.select_purchase_receipt')}
-                  required
-                />
-              </div>
-
-              {/* Fila 5: 2 campos iguales (50% c/u) */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="sm:col-span-2 lg:col-span-2 space-y-2">
-                  <Label htmlFor="report_date">{t('quality_inspection.report_date')} <span className="text-destructive">*</span></Label>
+              {/* Fila 3: Fecha, Tamaño de Muestra e Inspeccionado Por (3 columnas ordenadas) */}
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="report_date" className="text-xs font-semibold">
+                    {t('quality_inspection.report_date')} <span className="text-destructive">*</span>
+                  </Label>
                   <Input
                     id="report_date"
                     type="date"
                     value={formData.report_date}
                     onChange={(e) => handleInputChange('report_date', e.target.value)}
                     required
-                    className="min-h-[44px]"
+                    className="h-10 bg-white text-xs"
                   />
                 </div>
-                <div className="sm:col-span-2 lg:col-span-2 space-y-2">
-                  <Label htmlFor="sample_size">{t('quality_inspection.sample_size')} <span className="text-destructive">*</span></Label>
+                <div className="space-y-1.5">
+                  <Label htmlFor="sample_size" className="text-xs font-semibold">
+                    {t('quality_inspection.sample_size')} <span className="text-destructive">*</span>
+                  </Label>
                   <NumberInput
                     id="sample_size"
                     value={formData.sample_size || 0}
                     onChange={(value) => handleInputChange('sample_size', value)}
                     decimals={0}
                     required
-                    className="min-h-[44px]"
+                    className="h-10 bg-white text-left text-xs"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="inspected_by" className="text-xs font-semibold">
+                    {t('quality_inspection.inspected_by')}
+                  </Label>
+                  <Input
+                    id="inspected_by"
+                    value={formData.inspected_by}
+                    disabled
+                    readOnly
+                    className="h-10 bg-slate-50 cursor-not-allowed text-xs text-slate-700"
                   />
                 </div>
               </div>
@@ -487,17 +524,6 @@ export default function NuevaCalidadPage() {
                 </div>
               )}
 
-              {/* Fila 5: campo readonly (100%) */}
-              <div className="space-y-2">
-                <Label htmlFor="inspected_by">{t('quality_inspection.inspected_by')}</Label>
-                <Input
-                  id="inspected_by"
-                  value={formData.inspected_by}
-                  disabled
-                  readOnly
-                  className="bg-muted cursor-not-allowed min-h-[44px]"
-                />
-              </div>
 
               {/* Botones */}
               <div className="flex justify-end gap-4 pt-2">
