@@ -26,7 +26,7 @@ export function KPICards() {
   }
 
   return (
-    <div className='grid grid-cols-2 gap-3 lg:grid-cols-4'>
+    <div className='grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4'>
       {cards.map((kpi, index) => (
         <div
           key={index}
@@ -68,7 +68,7 @@ export function KPICards() {
 
 function KPICardsSkeleton() {
   return (
-    <div className='grid grid-cols-2 gap-3 lg:grid-cols-4'>
+    <div className='grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4'>
       {[1, 2, 3, 4].map((i) => (
         <div key={i} className='h-[74px] animate-pulse rounded-xl border border-emerald-950/10 bg-white px-4 py-3 shadow-xs'>
           <div className='h-3 w-24 rounded bg-muted' />

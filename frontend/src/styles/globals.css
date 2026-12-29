@@ -256,3 +256,16 @@ textarea,
     padding-bottom: env(safe-area-inset-bottom);
   }
 }
+
+/* Global mobile/tablet responsive containment */
+html,
+body {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+@media (max-width: 639px) {
+  .grid > * {
+    min-width: 0;
+  }
+}

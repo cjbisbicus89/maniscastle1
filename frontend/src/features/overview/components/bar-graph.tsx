@@ -102,7 +102,7 @@ export function BarGraph() {
 
   return (
     <Card className='rounded-xl border-emerald-950/10 bg-white shadow-xs dark:bg-card'>
-      <CardHeader className='flex flex-row items-start justify-between gap-2 pb-2'>
+      <CardHeader className='flex flex-row flex-wrap items-start justify-between gap-2 pb-2'>
         <div>
           <CardTitle className='flex items-center gap-2 text-base font-semibold'>
             Ventas vs. Compras (Últimos 6 meses)

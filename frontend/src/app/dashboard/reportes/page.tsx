@@ -935,7 +935,7 @@ export default function CentroReportesPage() {
 
         {/* Bloque 1: Indicadores Comerciales, Producción e Inventario */}
         {(canVentas || canProduccion || canInventario) && (
-          <div className='grid grid-cols-2 gap-3 lg:grid-cols-4'>
+          <div className='grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4'>
             {canVentas && (
               <>
                 <div className='flex min-h-[76px] flex-col justify-center rounded-xl border border-emerald-200/80 bg-white px-4 py-3 shadow-xs dark:bg-card'>
@@ -996,7 +996,7 @@ export default function CentroReportesPage() {
 
         {/* Bloque 2: Indicadores de Abastecimiento y Calidad */}
         {canCompras && (
-          <div className='grid grid-cols-2 gap-3 lg:grid-cols-4'>
+          <div className='grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4'>
             <div className='flex min-h-[76px] flex-col justify-center rounded-xl border border-emerald-950/10 bg-white px-4 py-3 shadow-xs dark:bg-card'>
               <p className='truncate text-[11px] font-semibold uppercase tracking-wide text-muted-foreground'>
                 Proveedores Activos

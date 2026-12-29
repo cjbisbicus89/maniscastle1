@@ -73,7 +73,7 @@ export function RecentSales() {
 
   return (
     <Card className='h-full rounded-xl border-emerald-950/10 bg-white shadow-xs dark:bg-card'>
-      <CardHeader className='flex flex-row items-start justify-between gap-2 pb-3'>
+      <CardHeader className='flex flex-row flex-wrap items-start justify-between gap-2 pb-3'>
         <div>
           <CardTitle className='text-base font-semibold'>Últimas Ventas</CardTitle>
           <CardDescription className='text-xs'>

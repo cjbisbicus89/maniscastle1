@@ -354,7 +354,7 @@ export default function OrdenesListadoPage() {
         </div>
 
         {/* 4 KPIs ejecutivos */}
-        <div className='grid grid-cols-2 gap-3 lg:grid-cols-4'>
+        <div className='grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4'>
           <div className='flex min-h-[76px] flex-col justify-center rounded-xl border border-emerald-950/10 bg-white px-4 py-3 shadow-xs dark:bg-card'>
             <p className='truncate text-[11px] font-semibold uppercase tracking-wide text-muted-foreground'>Total Órdenes</p>
             <p className='mt-1 truncate text-2xl font-bold leading-none tabular-nums text-foreground'>{total}</p>

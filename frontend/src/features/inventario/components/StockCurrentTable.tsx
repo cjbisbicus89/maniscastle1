@@ -511,7 +511,7 @@ export function StockCurrentTable({ filters = {} }: { filters?: StockCurrentFilt
   return (
     <div className='space-y-4'>
       {/* 4 KPIs ejecutivos de Stock, Rotación FEFO y Cuarentena */}
-      <div className='grid grid-cols-2 gap-3 lg:grid-cols-4'>
+      <div className='grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4'>
         <button
           type='button'
           onClick={() => setRotationFilter('ALL')}
