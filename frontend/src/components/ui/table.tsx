@@ -47,7 +47,7 @@ function Table({ className, ...props }: React.ComponentProps<'table'>) {
   };
 
   return (
-    <div className='relative w-full'>
+    <div className='relative w-full min-w-0 max-w-full overflow-hidden'>
       {scrollState.overflow && (
         <div className='flex items-center justify-between gap-2 border-b border-emerald-950/5 bg-slate-50/90 px-3 py-1.5 text-[11px] font-medium text-slate-600 sm:hidden dark:bg-muted/40'>
           <span className='truncate'>

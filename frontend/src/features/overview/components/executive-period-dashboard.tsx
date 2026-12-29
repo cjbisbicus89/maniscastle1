@@ -317,8 +317,8 @@ export function ExecutivePeriodDashboard() {
               }}
               className={
                 period === opt.key
-                  ? 'h-8 bg-emerald-700 px-3 text-xs font-semibold text-white hover:bg-emerald-800'
-                  : 'h-8 px-2.5 text-xs text-slate-700 hover:bg-emerald-50'
+                  ? 'h-7 bg-emerald-700 px-2 text-[11px] font-semibold text-white hover:bg-emerald-800 sm:h-8 sm:px-3 sm:text-xs'
+                  : 'h-7 px-2 text-[11px] text-slate-700 hover:bg-emerald-50 sm:h-8 sm:px-2.5 sm:text-xs'
               }
             >
               {opt.label}
