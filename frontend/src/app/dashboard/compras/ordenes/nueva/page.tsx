@@ -57,6 +57,7 @@ export default function NuevaOrdenPage() {
   const [orderType, setOrderType] = useState<'PROCESO' | 'DIRECTO'>('PROCESO');
 
   const handleOrderTypeChange = (nextType: 'PROCESO' | 'DIRECTO') => {
+    if (nextType === orderType) return;
     setOrderType(nextType);
     const targetWh = nextType === 'DIRECTO' ? 'Bodega PT Principal - MC' : 'Bodega MP Principal - MC';
     setFormData((prev) => ({
@@ -66,6 +67,11 @@ export default function NuevaOrdenPage() {
         warehouse: !it.warehouse || it.warehouse.includes('Principal') ? targetWh : it.warehouse,
       })),
     }));
+    toast.info(
+      nextType === 'DIRECTO'
+        ? 'Modo Directo activo: bodega cambiada a Bodega PT Principal (Lote INV-*).'
+        : 'Modo Proceso / Empaque activo: bodega cambiada a Bodega MP Principal (Lote MP-*).',
+    );
   };
 
   const handleSupplierChange = async (supplierValue: string) => {
@@ -107,7 +113,7 @@ export default function NuevaOrdenPage() {
         qty: 1,
         rate: 0,
         amount: 0,
-        warehouse: '',
+        warehouse: 'Bodega MP Principal - MC',
         description: '',
         uom: 'Kg',
         stock_uom: 'Kg',
@@ -137,7 +143,7 @@ export default function NuevaOrdenPage() {
           qty: 1,
           rate: 0,
           amount: 0,
-          warehouse: '',
+          warehouse: orderType === 'DIRECTO' ? 'Bodega PT Principal - MC' : 'Bodega MP Principal - MC',
           description: '',
           uom: 'Kg',
           stock_uom: 'Kg',
@@ -395,37 +401,55 @@ export default function NuevaOrdenPage() {
                 <Separator />
                 <CardContent className="overflow-visible space-y-3 p-3.5 sm:p-4">
                   {/* Selector de Tipo de Orden de Compra + Aviso de Correo Automático */}
-                  <div className="grid grid-cols-1 gap-2 rounded-lg border border-emerald-950/10 bg-emerald-50/40 p-2.5 sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-2.5 rounded-xl border border-emerald-950/10 bg-slate-50/80 p-2.5 sm:grid-cols-2">
                     <button
                       type="button"
                       onClick={() => handleOrderTypeChange('PROCESO')}
-                      className={`flex flex-col items-start rounded-lg border px-3 py-2 text-left transition ${
+                      className={`flex cursor-pointer flex-col items-start rounded-lg border-2 px-3.5 py-2.5 text-left transition ${
                         orderType === 'PROCESO'
-                          ? 'border-emerald-700 bg-white shadow-xs ring-1 ring-emerald-700/30'
-                          : 'border-transparent bg-white/60 hover:bg-white'
+                          ? 'border-emerald-700 bg-emerald-50/90 shadow-xs ring-2 ring-emerald-600/20'
+                          : 'border-slate-200 bg-white/80 opacity-80 hover:border-emerald-300 hover:bg-white hover:opacity-100'
                       }`}
                     >
-                      <span className="text-xs font-bold text-emerald-900">
-                        Compra para Proceso / Empaque (MP)
-                      </span>
-                      <span className="text-[11px] text-slate-600">
-                        Materia prima que pasa por máquina, receta y sellos → Bodega MP · Lote MP-*
+                      <div className="flex w-full items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-emerald-950">
+                          Compra para Proceso / Empaque (MP)
+                        </span>
+                        {orderType === 'PROCESO' ? (
+                          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-700 px-2 py-0.5 text-[10px] font-bold text-white">
+                            <IconCheck className="h-3 w-3" /> Seleccionado
+                          </span>
+                        ) : (
+                          <span className="text-[10px] font-medium text-slate-400">Elegir</span>
+                        )}
+                      </div>
+                      <span className="mt-1 text-[11px] text-slate-600">
+                        Materia prima que pasa por máquina, receta y sellos → <strong>Bodega MP · Lote MP-*</strong>
                       </span>
                     </button>
                     <button
                       type="button"
                       onClick={() => handleOrderTypeChange('DIRECTO')}
-                      className={`flex flex-col items-start rounded-lg border px-3 py-2 text-left transition ${
+                      className={`flex cursor-pointer flex-col items-start rounded-lg border-2 px-3.5 py-2.5 text-left transition ${
                         orderType === 'DIRECTO'
-                          ? 'border-emerald-700 bg-white shadow-xs ring-1 ring-emerald-700/30'
-                          : 'border-transparent bg-white/60 hover:bg-white'
+                          ? 'border-sky-700 bg-sky-50/90 shadow-xs ring-2 ring-sky-600/20'
+                          : 'border-slate-200 bg-white/80 opacity-80 hover:border-sky-300 hover:bg-white hover:opacity-100'
                       }`}
                     >
-                      <span className="text-xs font-bold text-emerald-900">
-                        Compra Producto Ya Procesado (Directo a Inventario)
-                      </span>
-                      <span className="text-[11px] text-slate-600">
-                        Producto comprado listo para venta sin transformación → Bodega PT · Lote INV-*
+                      <div className="flex w-full items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-sky-950">
+                          Compra Producto Ya Procesado (Directo a Inventario)
+                        </span>
+                        {orderType === 'DIRECTO' ? (
+                          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-sky-700 px-2 py-0.5 text-[10px] font-bold text-white">
+                            <IconCheck className="h-3 w-3" /> Seleccionado
+                          </span>
+                        ) : (
+                          <span className="text-[10px] font-medium text-slate-400">Elegir</span>
+                        )}
+                      </div>
+                      <span className="mt-1 text-[11px] text-slate-600">
+                        Producto comprado listo para venta sin transformación → <strong>Bodega PT · Lote INV-*</strong>
                       </span>
                     </button>
                   </div>
@@ -645,7 +669,21 @@ export default function NuevaOrdenPage() {
             <CardHeader className="px-4 py-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <CardTitle className="text-base font-bold">Ítems de la Orden</CardTitle>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <CardTitle className="text-base font-bold">Ítems de la Orden</CardTitle>
+                    <Badge
+                      variant="outline"
+                      className={
+                        orderType === 'DIRECTO'
+                          ? 'border-sky-300 bg-sky-50 text-[11px] font-semibold text-sky-800'
+                          : 'border-emerald-300 bg-emerald-50 text-[11px] font-semibold text-emerald-800'
+                      }
+                    >
+                      {orderType === 'DIRECTO'
+                        ? 'Destino: Bodega PT · Lote INV-* (Ya Procesado)'
+                        : 'Destino: Bodega MP · Lote MP-* (Para Proceso)'}
+                    </Badge>
+                  </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <Link href="/dashboard/inventario/productos" target="_blank">
