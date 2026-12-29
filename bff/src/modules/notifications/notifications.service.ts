@@ -119,11 +119,12 @@ export class NotificationsService {
   async getNotifications(
     userEmail: string,
     activeRoleId?: string,
+    forceRefresh = false,
   ): Promise<NotificationsFeedResponse> {
     const cleanUser = (userEmail || '').trim().toLowerCase();
     const cacheKey = `${cleanUser}::${activeRoleId || ''}`;
     const cached = this.feedCache.get(cacheKey);
-    if (cached && cached.expiresAt > Date.now()) {
+    if (!forceRefresh && cached && cached.expiresAt > Date.now()) {
       return cached.data;
     }
 
@@ -368,55 +369,99 @@ export class NotificationsService {
 
   private async fetchLowStockAlerts(): Promise<ErpNotificationItem[]> {
     try {
-      const res = await this.erpNextClient.get('Bin', {
-        filters: [['actual_qty', '<=', 5]],
-        fields: ['name', 'item_code', 'warehouse', 'actual_qty', 'stock_uom', 'modified'],
-        limit_page_length: 25,
-        order_by: 'actual_qty asc',
-      });
-      const bins = Array.isArray(res?.data) ? res.data : [];
-      const alerts: ErpNotificationItem[] = [];
+      const [binsRes, itemsRes] = await Promise.all([
+        this.erpNextClient.get('Bin', {
+          fields: ['name', 'item_code', 'warehouse', 'actual_qty', 'stock_uom', 'modified'],
+          limit_page_length: 500,
+        }),
+        this.erpNextClient.get('Item', {
+          filters: [['disabled', '=', 0], ['is_stock_item', '=', 1]],
+          fields: ['item_code', 'item_name', 'stock_uom'],
+          limit_page_length: 500,
+        }),
+      ]);
 
+      const bins = Array.isArray(binsRes?.data) ? binsRes.data : [];
+      const activeItems = Array.isArray(itemsRes?.data) ? itemsRes.data : [];
+      const itemMeta = new Map<string, { name: string; uom: string }>();
+      for (const it of activeItems) {
+        if (it?.item_code) {
+          itemMeta.set(it.item_code, {
+            name: it.item_name || it.item_code,
+            uom: it.stock_uom || 'Und',
+          });
+        }
+      }
+
+      // Consolidar existencias TOTALES por producto sumando todas las bodegas
+      const totals = new Map<
+        string,
+        { totalQty: number; uom: string; lastModified: string; breakdown: string[] }
+      >();
       for (const bin of bins) {
+        const code = bin?.item_code;
+        if (!code || !itemMeta.has(code)) continue;
         const qty = Number(bin?.actual_qty ?? 0);
-        const uom = bin?.stock_uom || 'Und';
-        const warehouse = bin?.warehouse || 'Bodega';
+        const wh = String(bin?.warehouse || 'Bodega').replace(/\s*-\s*MC$/i, '');
+        const entry = totals.get(code) || {
+          totalQty: 0,
+          uom: bin?.stock_uom || itemMeta.get(code)?.uom || 'Und',
+          lastModified: bin?.modified || new Date().toISOString(),
+          breakdown: [],
+        };
+        entry.totalQty += qty;
+        if (qty > 0) entry.breakdown.push(`${wh}: ${qty}`);
+        if (bin?.modified && String(bin.modified) > String(entry.lastModified)) {
+          entry.lastModified = bin.modified;
+        }
+        totals.set(code, entry);
+      }
 
-        if (qty <= 0) {
+      const alerts: ErpNotificationItem[] = [];
+      const sorted = Array.from(totals.entries())
+        .filter(([, info]) => info.totalQty <= 5)
+        .sort((a, b) => a[1].totalQty - b[1].totalQty);
+
+      for (const [code, info] of sorted) {
+        const meta = itemMeta.get(code);
+        const displayName = meta?.name && meta.name !== code ? `${meta.name} (${code})` : code;
+
+        if (info.totalQty <= 0) {
           alerts.push({
-            id: `stock:out:${bin.item_code}:${warehouse}`,
-            title: `Producto sin existencias: ${bin.item_code}`,
-            body: `Stock actual en ${qty} ${uom} en ${warehouse}. Requiere reposición o ingreso de inventario.`,
+            id: `stock:total-out:${code}`,
+            title: `Sin existencias: ${displayName}`,
+            body: `Stock total agotado (0 ${info.uom}) en todas las bodegas. Requiere reposición o compra.`,
             severity: 'critical',
             category: 'inventario',
-            categoryLabel: 'Stock Crítico',
+            categoryLabel: 'Stock Agotado',
             status: 'unread',
-            createdAt: safeIsoDate(bin.modified),
-            reference: bin.item_code,
+            createdAt: safeIsoDate(info.lastModified),
+            reference: code,
             actions: [
               {
-                id: `stock-item-${bin.name}`,
-                label: 'Ver Catálogo / Stock',
-                route: '/dashboard/inventario/productos',
+                id: `stock-item-${code}`,
+                label: 'Ver Stock Actual',
+                route: '/dashboard/inventario/stock',
                 type: 'redirect',
                 style: 'danger',
               },
             ],
           });
         } else {
+          const whText = info.breakdown.length > 0 ? ` (${info.breakdown.join(' · ')})` : '';
           alerts.push({
-            id: `stock:low:${bin.item_code}:${warehouse}`,
-            title: `Stock bajo (${qty} ${uom}): ${bin.item_code}`,
-            body: `Quedan solo ${qty} ${uom} disponibles en ${warehouse}.`,
+            id: `stock:total-low:${code}`,
+            title: `Stock bajo (${info.totalQty} ${info.uom}): ${displayName}`,
+            body: `Quedan ${info.totalQty} ${info.uom} en total${whText}. Considera programar reposición.`,
             severity: 'warning',
             category: 'inventario',
             categoryLabel: 'Stock Bajo',
             status: 'unread',
-            createdAt: safeIsoDate(bin.modified),
-            reference: bin.item_code,
+            createdAt: safeIsoDate(info.lastModified),
+            reference: code,
             actions: [
               {
-                id: `stock-check-${bin.name}`,
+                id: `stock-check-${code}`,
                 label: 'Ver Stock Actual',
                 route: '/dashboard/inventario/stock',
                 type: 'redirect',

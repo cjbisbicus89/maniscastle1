@@ -79,7 +79,7 @@ export function NotificationCenter() {
 
       <PopoverContent
         align='end'
-        className='w-[calc(100vw-2rem)] p-0 sm:w-[400px]'
+        className='w-[min(calc(100vw-1rem),400px)] max-w-[calc(100vw-1rem)] p-0'
         sideOffset={8}
       >
         <div className='flex items-center justify-between px-4 py-3'>
@@ -105,7 +105,7 @@ export function NotificationCenter() {
               variant='ghost'
               size='icon'
               className='h-7 w-7 text-muted-foreground'
-              onClick={() => fetchNotifications(false)}
+              onClick={() => fetchNotifications(false, true)}
               disabled={loading}
               title='Actualizar alertas'
             >

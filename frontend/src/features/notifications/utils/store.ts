@@ -48,7 +48,7 @@ type NotificationState = {
   hasLoaded: boolean;
   error: string | null;
   syncedAt: string | null;
-  fetchNotifications: (silent?: boolean) => Promise<void>;
+  fetchNotifications: (silent?: boolean, forceRefresh?: boolean) => Promise<void>;
   markAsRead: (id: string) => Promise<void>;
   markAllAsRead: () => Promise<void>;
   removeNotification: (id: string) => void;
@@ -87,12 +87,12 @@ export const useNotificationStore = create<NotificationState>()((set, get) => ({
   error: null,
   syncedAt: null,
 
-  fetchNotifications: async (silent = false) => {
+  fetchNotifications: async (silent = false, forceRefresh = false) => {
     if (typeof window === 'undefined') return;
     const token = localStorage.getItem('auth_access_token');
     if (!token) return;
 
-    if (inFlightPromise) {
+    if (inFlightPromise && !forceRefresh) {
       return inFlightPromise;
     }
 
@@ -103,7 +103,7 @@ export const useNotificationStore = create<NotificationState>()((set, get) => ({
     inFlightPromise = (async () => {
       try {
         const response = await fetchClient<NotificationsApiPayload>(
-          '/api/v1/notifications'
+          forceRefresh ? '/api/v1/notifications?refresh=1' : '/api/v1/notifications'
         );
         const payload = response?.data;
         const list = Array.isArray(payload?.notifications)

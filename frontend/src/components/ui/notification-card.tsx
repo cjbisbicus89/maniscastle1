@@ -174,12 +174,17 @@ export const NotificationCard: FC<NotificationCardProps> = ({
             {/* Título */}
             <h3
               className={cn(
-                'text-[14px] leading-snug font-semibold',
+                'text-[13.5px] leading-snug font-semibold break-words',
                 isUnread ? 'text-foreground' : 'text-muted-foreground'
               )}
             >
               {title}
             </h3>
+            {body && (
+              <p className='text-[12px] leading-relaxed text-muted-foreground break-words'>
+                {body}
+              </p>
+            )}
           </div>
 
           {/* Botón marcar como leída */}

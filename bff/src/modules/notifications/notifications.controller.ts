@@ -43,10 +43,11 @@ export class NotificationsController {
 
   @Get()
   @ApiOperation({ summary: 'Obtener alertas y notificaciones reales del ERP filtradas por RBAC' })
-  async getNotifications(@Request() req: any, @Query('roleId') roleId?: string) {
+  async getNotifications(@Request() req: any, @Query('roleId') roleId?: string, @Query('refresh') refresh?: string) {
     const userEmail = this.extractUserEmail(req);
     const activeRoleId = this.extractActiveRoleId(req, roleId);
-    const data = await this.notificationsService.getNotifications(userEmail, activeRoleId);
+    const forceRefresh = refresh === '1' || refresh === 'true';
+    const data = await this.notificationsService.getNotifications(userEmail, activeRoleId, forceRefresh);
     return { success: true, data };
   }
 
