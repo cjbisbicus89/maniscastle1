@@ -15,7 +15,7 @@ export default function OverViewLayout({
 }) {
   return (
     <PageContainer pageTitle="Mani's Castle · Panel Ejecutivo">
-      <div className='flex min-w-0 flex-1 flex-col space-y-5'>
+      <div className='flex w-full min-w-0 max-w-full flex-1 flex-col space-y-5 overflow-x-hidden'>
         <ExecutivePeriodDashboard />
         <div className='grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-7 print:hidden'>
           <div className='col-span-1 min-w-0 md:col-span-2 lg:col-span-4'>{bar_stats}</div>

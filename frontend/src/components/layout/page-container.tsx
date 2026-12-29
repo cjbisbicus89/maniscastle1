@@ -74,7 +74,7 @@ export default function PageContainer({
   const hasHeader = pageTitle || pageHeaderAction;
 
   const inner = (
-    <div className='flex w-full min-w-0 flex-1 flex-col p-3 sm:p-4 md:px-6'>
+    <div className='flex w-full min-w-0 max-w-full flex-1 flex-col overflow-x-hidden p-3 sm:p-4 md:px-6'>
       {hasHeader && (
         <div className='mb-4 flex flex-col justify-between gap-3 rounded-xl border border-emerald-950/10 bg-white px-3.5 py-3 shadow-xs dark:bg-card lg:flex-row lg:items-center sm:px-4 sm:py-3.5'>
           <div className='flex min-w-0 items-center gap-2.5'>

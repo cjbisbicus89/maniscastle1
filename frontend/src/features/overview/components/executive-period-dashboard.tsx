@@ -275,7 +275,7 @@ export function ExecutivePeriodDashboard() {
   );
 
   return (
-    <div className='space-y-4'>
+    <div className='w-full min-w-0 max-w-full space-y-4'>
       {/* Membrete corporativo solo para impresión / PDF Ejecutivo */}
       <div className='hidden items-center justify-between border-b-2 border-emerald-800 pb-3 print:flex'>
         <div className='flex items-center gap-3'>
@@ -351,28 +351,28 @@ export function ExecutivePeriodDashboard() {
         </div>
       </div>
 
-      {/* 4 KPIs Contables y de Stock Real (uniformes min-h-[76px]) */}
-      <div className='grid grid-cols-2 gap-3 lg:grid-cols-4'>
-        <div className='flex min-h-[76px] flex-col justify-center rounded-xl border border-emerald-200/80 bg-white px-4 py-3 shadow-xs dark:bg-card'>
+      {/* 4 KPIs Contables y de Stock Real (1 col móvil, 2 tablet, 4 PC) */}
+      <div className='grid w-full min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4'>
+        <div className='flex min-h-[76px] min-w-0 flex-col justify-center overflow-hidden rounded-xl border border-emerald-200/80 bg-white px-4 py-3 shadow-xs dark:bg-card'>
           <p className='truncate text-[11px] font-semibold uppercase tracking-wide text-emerald-700'>
             Ingresos / Ventas ({periodLabel})
           </p>
-          <p className='mt-1 truncate text-2xl font-bold leading-none tabular-nums text-emerald-700'>
+          <p className='mt-1 truncate text-xl font-bold leading-none tabular-nums text-emerald-700 sm:text-2xl'>
             {isLoading ? '...' : fmtCop(accountingTotals.totalIncome)}
           </p>
         </div>
 
-        <div className='flex min-h-[76px] flex-col justify-center rounded-xl border border-amber-200/80 bg-white px-4 py-3 shadow-xs dark:bg-card'>
+        <div className='flex min-h-[76px] min-w-0 flex-col justify-center overflow-hidden rounded-xl border border-amber-200/80 bg-white px-4 py-3 shadow-xs dark:bg-card'>
           <p className='truncate text-[11px] font-semibold uppercase tracking-wide text-amber-800'>
             Egresos / Compras ({periodLabel})
           </p>
-          <p className='mt-1 truncate text-2xl font-bold leading-none tabular-nums text-amber-800'>
+          <p className='mt-1 truncate text-xl font-bold leading-none tabular-nums text-amber-800 sm:text-2xl'>
             {isLoading ? '...' : fmtCop(accountingTotals.totalExpense)}
           </p>
         </div>
 
         <div
-          className={`flex min-h-[76px] flex-col justify-center rounded-xl border bg-white px-4 py-3 shadow-xs dark:bg-card ${
+          className={`flex min-h-[76px] min-w-0 flex-col justify-center overflow-hidden rounded-xl border bg-white px-4 py-3 shadow-xs dark:bg-card ${
             accountingTotals.netBalance >= 0 ? 'border-emerald-200/80' : 'border-rose-200/80'
           }`}
         >
@@ -380,7 +380,7 @@ export function ExecutivePeriodDashboard() {
             Balance Neto ({periodLabel})
           </p>
           <p
-            className={`mt-1 truncate text-2xl font-bold leading-none tabular-nums ${
+            className={`mt-1 truncate text-xl font-bold leading-none tabular-nums sm:text-2xl ${
               accountingTotals.netBalance >= 0 ? 'text-emerald-700' : 'text-rose-700'
             }`}
           >
@@ -390,20 +390,20 @@ export function ExecutivePeriodDashboard() {
           </p>
         </div>
 
-        <div className='flex min-h-[76px] flex-col justify-center rounded-xl border border-blue-200/80 bg-white px-4 py-3 shadow-xs dark:bg-card'>
+        <div className='flex min-h-[76px] min-w-0 flex-col justify-center overflow-hidden rounded-xl border border-blue-200/80 bg-white px-4 py-3 shadow-xs dark:bg-card'>
           <p className='truncate text-[11px] font-semibold uppercase tracking-wide text-blue-800'>
             Stock Real ({fmtQty(stockTotals.totalUnits)} u.)
           </p>
-          <p className='mt-1 truncate text-2xl font-bold leading-none tabular-nums text-blue-800'>
+          <p className='mt-1 truncate text-xl font-bold leading-none tabular-nums text-blue-800 sm:text-2xl'>
             {isLoading ? '...' : fmtCop(stockTotals.totalValue)}
           </p>
         </div>
       </div>
 
       {/* Dos tablas contables y de descuentos de stock */}
-      <div className='grid grid-cols-1 gap-4 xl:grid-cols-12'>
+      <div className='grid w-full min-w-0 grid-cols-1 gap-4 xl:grid-cols-12'>
         {/* Tabla 1: Libro Contable del Período (Ingresos vs Egresos) */}
-        <Card className='rounded-xl border border-emerald-950/10 bg-white shadow-xs dark:bg-card xl:col-span-6'>
+        <Card className='min-w-0 max-w-full overflow-hidden rounded-xl border border-emerald-950/10 bg-white shadow-xs dark:bg-card xl:col-span-6'>
           <CardHeader className='flex flex-row flex-wrap items-center justify-between gap-2 border-b border-emerald-950/10 pb-3'>
             <div>
               <CardTitle className='text-sm font-bold text-foreground'>
@@ -522,7 +522,7 @@ export function ExecutivePeriodDashboard() {
         </Card>
 
         {/* Tabla 2: Descuentos y Movimientos del Stock del Período */}
-        <Card className='rounded-xl border border-emerald-950/10 bg-white shadow-xs dark:bg-card xl:col-span-6'>
+        <Card className='min-w-0 max-w-full overflow-hidden rounded-xl border border-emerald-950/10 bg-white shadow-xs dark:bg-card xl:col-span-6'>
           <CardHeader className='flex flex-row flex-wrap items-center justify-between gap-2 border-b border-emerald-950/10 pb-3'>
             <div>
               <CardTitle className='text-sm font-bold text-foreground'>
