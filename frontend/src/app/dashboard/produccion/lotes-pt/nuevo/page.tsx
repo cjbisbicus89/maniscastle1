@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import PageContainer from '@/components/layout/page-container';
+import ExecutiveFormSummaryCard from '@/components/layout/ExecutiveFormSummaryCard';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { NumberInput } from '@/components/ui/number-input';
@@ -255,7 +256,8 @@ export default function LotesPtNuevoPage() {
         </div>
 
         {/* Tarjeta del formulario */}
-        <Card className='rounded-xl border border-emerald-950/10 bg-white shadow-xs dark:bg-card'>
+        <div className='grid grid-cols-1 items-start gap-4 lg:grid-cols-12'>
+        <Card className='lg:col-span-8 rounded-xl border border-emerald-950/10 bg-white shadow-xs dark:bg-card'>
           <CardHeader className='border-b border-emerald-950/10 pb-4'>
             <CardTitle className='text-base font-semibold'>Datos del Lote PT</CardTitle>
           </CardHeader>
@@ -513,6 +515,22 @@ export default function LotesPtNuevoPage() {
             </form>
           </CardContent>
         </Card>
+        <ExecutiveFormSummaryCard
+          title='Resumen Lote Fabricado'
+          badgeText='Planta PT'
+          badgeTone='emerald'
+          rows={[
+            { label: 'Lotes Registrados', value: `${existingBatches.length} existente(s)` },
+            { label: 'Estándar Etiqueta', value: 'Código de Barras Code 128', highlight: true },
+          ]}
+          checklistTitle='Trazabilidad de Planta'
+          checklistItems={[
+            'Asocia el lote al producto terminado fabricado',
+            'Registra fecha de fabricación y vencimiento FEFO',
+            'Habilita impresión térmica y lectura láser en bodega',
+          ]}
+        />
+        </div>
       </div>
     </PageContainer>
   );

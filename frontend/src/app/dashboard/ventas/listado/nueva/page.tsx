@@ -19,6 +19,7 @@ import {
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { useQueryClient } from '@tanstack/react-query';
 import ventasManagementService from '@/features/ventas/services/ventas-management.service';
+import ExecutiveFormSummaryCard from '@/components/layout/ExecutiveFormSummaryCard';
 
 interface ItemOption {
   name: string;
@@ -327,7 +328,8 @@ export default function NuevaFacturaPage() {
         </div>
       </div>
 
-      <div className='rounded-xl border border-emerald-950/10 bg-white p-5 shadow-xs dark:bg-card sm:p-6'>
+      <div className='grid grid-cols-1 items-start gap-4 lg:grid-cols-12'>
+      <div className='rounded-xl border border-emerald-950/10 bg-white p-5 shadow-xs dark:bg-card sm:p-6 lg:col-span-8'>
         {error && (
           <Alert variant='destructive' className='mb-4'>
             <AlertDescription>{error}</AlertDescription>
@@ -563,6 +565,25 @@ export default function NuevaFacturaPage() {
             </Link>
           </div>
         </form>
+      </div>
+      <ExecutiveFormSummaryCard
+        title='Resumen de Venta'
+        badgeText={autoSubmit ? 'Confirmar ahora' : 'Borrador'}
+        badgeTone={autoSubmit ? 'emerald' : 'amber'}
+        rows={[
+          { label: 'Cliente', value: customer || 'Sin seleccionar' },
+          { label: 'Fecha', value: postingDate },
+          { label: 'Bodega Salida', value: warehouse ? warehouse.replace(' - MC', '') : 'Sin asignar' },
+          { label: 'Descuenta Stock', value: updateStock ? 'Sí (Tiempo Real)' : 'No' },
+          { label: 'Total Estimado', value: `$${Math.round(items.reduce((s, i) => s + (Number(i.qty) || 0) * (Number(i.rate) || 0), 0)).toLocaleString('es-CO')}`, highlight: true },
+        ]}
+        checklistTitle='Control Comercial'
+        checklistItems={[
+          'Verifica disponibilidad de stock en la bodega seleccionada',
+          'Registra correctamente cliente y cantidades vendidas',
+          'Queda trazable en Kardex y Panel Ejecutivo',
+        ]}
+      />
       </div>
     </div>
   );

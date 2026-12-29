@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import PageContainer from '@/components/layout/page-container';
+import ExecutiveFormSummaryCard from '@/components/layout/ExecutiveFormSummaryCard';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { NumberInput } from '@/components/ui/number-input';
@@ -71,7 +72,8 @@ export default function EstacionesNuevaPage() {
           </div>
         </div>
 
-        <Card className='rounded-xl border border-emerald-950/10 bg-white shadow-xs dark:bg-card'>
+        <div className='grid grid-cols-1 items-start gap-4 lg:grid-cols-12'>
+        <Card className='lg:col-span-8 rounded-xl border border-emerald-950/10 bg-white shadow-xs dark:bg-card'>
           <CardHeader className='border-b border-emerald-950/10 pb-4'>
             <CardTitle className='text-base font-semibold'>Datos de la Estación</CardTitle>
           </CardHeader>
@@ -175,6 +177,24 @@ export default function EstacionesNuevaPage() {
             </form>
           </CardContent>
         </Card>
+        <ExecutiveFormSummaryCard
+          title='Resumen Estación / Máquina'
+          badgeText='Maestro Planta'
+          badgeTone='sky'
+          rows={[
+            { label: 'Nombre Estación', value: formData.workstation_name || 'Sin definir', highlight: true },
+            { label: 'Tipo / Línea', value: formData.workstation_type || 'General' },
+            { label: 'Capacidad', value: `${formData.production_capacity || 1} op.` },
+            { label: 'Empresa', value: "Mani's Castle" },
+          ]}
+          checklistTitle='Uso en Producción'
+          checklistItems={[
+            'Se asigna a las operaciones de Recetas (BOM)',
+            'Controla tiempos y validación en Tarjetas de Operación',
+            'Disponible también en Maestros y Catálogos',
+          ]}
+        />
+        </div>
       </div>
     </PageContainer>
   );

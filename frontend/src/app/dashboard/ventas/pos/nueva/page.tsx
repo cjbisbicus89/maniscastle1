@@ -19,6 +19,7 @@ import {
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { useQueryClient } from '@tanstack/react-query';
 import ventasManagementService from '@/features/ventas/services/ventas-management.service';
+import ExecutiveFormSummaryCard from '@/components/layout/ExecutiveFormSummaryCard';
 
 interface ItemOption {
   name: string;
@@ -383,7 +384,8 @@ export default function NuevaPOSPage() {
         </div>
       </div>
 
-      <div className='rounded-xl border border-emerald-950/10 bg-white p-5 shadow-xs dark:bg-card sm:p-6'>
+      <div className='grid grid-cols-1 items-start gap-4 lg:grid-cols-12'>
+      <div className='rounded-xl border border-emerald-950/10 bg-white p-5 shadow-xs dark:bg-card sm:p-6 lg:col-span-8'>
         {error && (
           <Alert variant='destructive' className='mb-4'>
             <AlertDescription>{error}</AlertDescription>
@@ -654,6 +656,25 @@ export default function NuevaPOSPage() {
             </Link>
           </div>
         </form>
+      </div>
+      <ExecutiveFormSummaryCard
+        title='Resumen Venta POS'
+        badgeText={autoSubmit ? 'Confirmación inmediata' : 'Borrador'}
+        badgeTone={autoSubmit ? 'emerald' : 'amber'}
+        rows={[
+          { label: 'Cliente', value: customer || 'Sin seleccionar' },
+          { label: 'Perfil POS', value: posProfile || 'Estándar' },
+          { label: 'Bodega Salida', value: warehouse ? warehouse.replace(' - MC', '') : 'Sin asignar' },
+          { label: 'Ítems', value: `${items.filter((i) => i.item_code).length} producto(s)` },
+          { label: 'Total Estimado', value: `$${Math.round(items.reduce((s, i) => s + (Number(i.qty) || 0) * (Number(i.rate) || 0), 0)).toLocaleString('es-CO')}`, highlight: true },
+        ]}
+        checklistTitle='Control de Caja y Stock'
+        checklistItems={[
+          'El inventario se descuenta en vivo al confirmar',
+          'Registra medio de pago (Efectivo / Transferencia / Tarjeta)',
+          'Se suma automáticamente al Cierre de Caja Diario',
+        ]}
+      />
       </div>
     </div>
   );

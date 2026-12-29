@@ -13,6 +13,7 @@ import Link from 'next/link';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import productionManagementService from '@/features/produccion/services/production-management.service';
 import RelatedSelect from '@/features/produccion/components/RelatedSelect';
+import ExecutiveFormSummaryCard from '@/components/layout/ExecutiveFormSummaryCard';
 
 export default function SalidasNuevaPage() {
   const router = useRouter();
@@ -133,7 +134,7 @@ export default function SalidasNuevaPage() {
         )}
       </div>
 
-      <Card className="rounded-xl border-emerald-950/10 bg-white shadow-xs dark:bg-card">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">`n      <Card className="rounded-xl border-emerald-950/10 bg-white shadow-xs dark:bg-card lg:col-span-8">
         <CardContent className="pt-6">
           <form onSubmit={handleSubmit} className="space-y-6">
             {error && (
@@ -286,6 +287,25 @@ export default function SalidasNuevaPage() {
           </form>
         </CardContent>
       </Card>
+      <ExecutiveFormSummaryCard
+        title="Resumen Salida MP → WIP"
+        badgeText={formData.work_order ? 'Vinculada a OF' : 'Manual'}
+        badgeTone="amber"
+        rows={[
+          { label: 'Fecha', value: formData.posting_date },
+          { label: 'Orden de Fabricación', value: formData.work_order || 'Sin vincular', mono: true },
+          { label: 'Bodega Origen (MP)', value: formData.from_warehouse ? String(formData.from_warehouse).replace(' - MC', '') : 'Sin asignar' },
+          { label: 'Bodega Destino (WIP)', value: formData.to_warehouse ? String(formData.to_warehouse).replace(' - MC', '') : 'Sin asignar' },
+          { label: 'Insumos', value: `${formData.items.filter((i: any) => i.item_code).length} ítem(s)`, highlight: true },
+        ]}
+        checklistTitle="Control de Materia Prima"
+        checklistItems={[
+          'Prioriza lotes con vencimiento más próximo (FEFO)',
+          'Verifica que la cantidad despachada coincida con la receta',
+          'Queda registrada automáticamente en Kardex',
+        ]}
+      />
+      </div>
     </div>
   );
 }
