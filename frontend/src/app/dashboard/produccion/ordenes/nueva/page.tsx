@@ -6,7 +6,6 @@ import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 import Link from 'next/link';
 import PageContainer from '@/components/layout/page-container';
-import ExecutiveFormSummaryCard from '@/components/layout/ExecutiveFormSummaryCard';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -93,7 +92,7 @@ export default function OrdenesNuevaPage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">`n        <Card className="rounded-xl border border-emerald-950/10 bg-white shadow-xs dark:bg-card lg:col-span-8">
+        <Card className="rounded-xl border border-emerald-950/10 bg-white shadow-xs dark:bg-card">
           <CardContent className="p-5 sm:p-6">
             <form onSubmit={handleSubmit} className="space-y-6">
               {error && (
@@ -355,26 +354,6 @@ export default function OrdenesNuevaPage() {
             </form>
           </CardContent>
         </Card>
-        <ExecutiveFormSummaryCard
-          title="Resumen Orden de Fabricación"
-          badgeText={formData.status || 'Borrador'}
-          badgeTone="emerald"
-          rows={[
-            { label: 'Producto a Fabricar', value: formData.production_item || 'Sin seleccionar' },
-            { label: 'Receta (BOM)', value: formData.bom_no || 'Opcional', mono: true },
-            { label: 'Cantidad', value: `${formData.qty || 0} und`, highlight: true },
-            { label: 'Fecha Planificada', value: formData.planned_start_date },
-            { label: 'Bodega PT', value: formData.fg_warehouse ? formData.fg_warehouse.replace(' - MC', '') : 'Sin asignar' },
-            { label: 'Operaciones', value: `${formData.operations.length} estación(es)` },
-          ]}
-          checklistTitle="Flujo Guiado de Planta"
-          checklistItems={[
-            'Paso 1: Registrar Salida de Materia Prima (MP → WIP)',
-            'Paso 2: Validar cantidades en Estación de Trabajo',
-            'Paso 3: Registrar Fabricación, Merma y Lote PT (FEFO)',
-          ]}
-        />
-        </div>
       </div>
     </PageContainer>
   );

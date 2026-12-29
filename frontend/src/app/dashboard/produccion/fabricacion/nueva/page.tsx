@@ -19,7 +19,6 @@ import {
 } from '@/components/ui/form';
 import productionManagementService from '@/features/produccion/services/production-management.service';
 import RelatedSelect from '@/features/produccion/components/RelatedSelect';
-import ExecutiveFormSummaryCard from '@/components/layout/ExecutiveFormSummaryCard';
 
 export default function FabricacionNuevaPage() {
   const router = useRouter();
@@ -141,8 +140,7 @@ export default function FabricacionNuevaPage() {
         )}
       </div>
 
-      <div className='grid grid-cols-1 items-start gap-4 lg:grid-cols-12'>
-        <Card className="lg:col-span-8 rounded-xl border-emerald-950/10 bg-white shadow-xs dark:bg-card">
+      <Card className="rounded-xl border-emerald-950/10 bg-white shadow-xs dark:bg-card">
         <CardContent className="pt-6">
           <form onSubmit={handleSubmit} className="space-y-6">
             {error && (
@@ -356,25 +354,6 @@ export default function FabricacionNuevaPage() {
           </form>
         </CardContent>
       </Card>
-      <ExecutiveFormSummaryCard
-        title="Resumen de Fabricación"
-        badgeText="Manufactura y Merma"
-        badgeTone="emerald"
-        rows={[
-          { label: 'Fecha Registro', value: formData.posting_date },
-          { label: 'Orden de Fabricación', value: formData.work_order || 'Sin vincular', mono: true },
-          { label: 'Cantidad Planificada', value: plannedQty > 0 ? `${plannedQty} und` : 'Según OF' },
-          { label: 'Bodega Origen (WIP)', value: formData.from_warehouse ? String(formData.from_warehouse).replace(' - MC', '') : 'Sin asignar' },
-          { label: 'Bodega Destino (PT)', value: formData.to_warehouse ? String(formData.to_warehouse).replace(' - MC', '') : 'Sin asignar', highlight: true },
-        ]}
-        checklistTitle="Cierre de Producción"
-        checklistItems={[
-          'Descuenta insumos WIP e ingresa Producto Terminado a PT',
-          'Calcula merma real del lote automáticamente',
-          'Actualiza Stock Actual y Kardex en tiempo real',
-        ]}
-      />
-      </div>
     </div>
   );
 }

@@ -27,7 +27,6 @@ import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import inventoryManagementService from '@/features/inventario/services/inventory-management.service';
-import ExecutiveFormSummaryCard from '@/components/layout/ExecutiveFormSummaryCard';
 
 interface CatalogItemOption {
   name: string;
@@ -245,8 +244,7 @@ export default function LotesPtNuevoPage() {
         </Link>
       </div>
 
-      <div className='grid grid-cols-1 items-start gap-4 lg:grid-cols-12'>
-        <Card className='lg:col-span-8 rounded-xl border border-emerald-950/10 bg-white shadow-xs dark:bg-card'>
+      <Card className='rounded-xl border border-emerald-950/10 bg-white shadow-xs dark:bg-card'>
         <CardHeader className='border-b border-emerald-950/10 pb-3.5'>
           <CardTitle className='text-base font-semibold'>Datos del Lote</CardTitle>
         </CardHeader>
@@ -491,23 +489,6 @@ export default function LotesPtNuevoPage() {
           </form>
         </CardContent>
       </Card>
-      <ExecutiveFormSummaryCard
-        title='Resumen Lote PT (FEFO)'
-        badgeText='Producto Terminado'
-        badgeTone='emerald'
-        rows={[
-          { label: 'Producto', value: itemCode || 'Sin seleccionar' },
-          { label: 'Código de Lote', value: batchId || 'Automático', mono: true, highlight: true },
-          { label: 'Fecha Registro', value: today },
-        ]}
-        checklistTitle='Control de Lote Terminado'
-        checklistItems={[
-          'Se habilita automáticamente para alertas FEFO',
-          'Genera código de barras Code 128 imprimible',
-          'Listo para despacho en Rutas 1, 2 y 3 o POS',
-        ]}
-      />
-      </div>
     </div>
   );
 }

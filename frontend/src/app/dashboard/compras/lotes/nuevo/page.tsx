@@ -21,7 +21,6 @@ import purchaseManagementService from '@/features/compras/services/purchase-mana
 import inventoryManagementService from '@/features/inventario/services/inventory-management.service';
 import type { BatchFormData } from '@/features/compras/types/purchase.types';
 import RelatedSelect from '@/features/compras/components/RelatedSelect';
-import ExecutiveFormSummaryCard from '@/components/layout/ExecutiveFormSummaryCard';
 import UOMSelect from '@/components/produccion/uom-select';
 import relatedDataService from '@/features/produccion/services/related-data.service';
 import {
@@ -292,8 +291,7 @@ export default function NuevoLotePage() {
         </div>
       </div>
 
-      <div className='grid grid-cols-1 items-start gap-4 lg:grid-cols-12'>
-        <Card className="lg:col-span-8 rounded-xl border-emerald-950/10 bg-white shadow-xs dark:bg-card">
+      <Card className="rounded-xl border-emerald-950/10 bg-white shadow-xs dark:bg-card">
         <CardHeader>
           <CardTitle>{t('batch.new_title')}</CardTitle>
         </CardHeader>
@@ -623,23 +621,6 @@ export default function NuevoLotePage() {
           </form>
         </CardContent>
       </Card>
-      <ExecutiveFormSummaryCard
-        title="Resumen de Lote"
-        badgeText={destino === 'DIRECTO' ? 'Comercial (INV-*)' : 'Proceso (MP-*)'}
-        badgeTone={destino === 'DIRECTO' ? 'sky' : 'emerald'}
-        rows={[
-          { label: 'Destino', value: destino === 'DIRECTO' ? 'Directo a Inventario' : 'Proceso / Empaque MP' },
-          { label: 'Ingreso Automático', value: autoEnterStock ? 'Sí (Crea Stock)' : 'Solo registro de lote' },
-          { label: 'Costo Unitario', value: directUnitCost > 0 ? `$${directUnitCost.toLocaleString('es-CO')}` : 'Opcional', highlight: true },
-        ]}
-        checklistTitle="Trazabilidad FEFO"
-        checklistItems={[
-          'Genera etiqueta oficial Código de Barras (Code 128)',
-          'Control automático de vencimientos y cuarentena',
-          'Disponible en vivo para Producción o Ventas',
-        ]}
-      />
-      </div>
     </div>
   );
 }

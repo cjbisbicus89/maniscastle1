@@ -4,7 +4,6 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import PageContainer from '@/components/layout/page-container';
-import ExecutiveFormSummaryCard from '@/components/layout/ExecutiveFormSummaryCard';
 import { Button } from '@/components/ui/button';
 import { NumberInput } from '@/components/ui/number-input';
 import { Label } from '@/components/ui/label';
@@ -80,8 +79,7 @@ export default function TarjetasNuevaPage() {
           </div>
         </div>
 
-        <div className='grid grid-cols-1 items-start gap-4 lg:grid-cols-12'>
-        <Card className='lg:col-span-8 rounded-xl border border-emerald-950/10 bg-white shadow-xs dark:bg-card'>
+        <Card className='rounded-xl border border-emerald-950/10 bg-white shadow-xs dark:bg-card'>
           <CardHeader className='border-b border-emerald-950/10 pb-4'>
             <CardTitle className='text-base font-semibold'>Datos de la Tarjeta (Job Card)</CardTitle>
           </CardHeader>
@@ -192,24 +190,6 @@ export default function TarjetasNuevaPage() {
             </form>
           </CardContent>
         </Card>
-        <ExecutiveFormSummaryCard
-          title='Resumen Tarjeta de Operación'
-          badgeText={formData.status === 'Open' ? 'Abierta' : formData.status}
-          badgeTone='amber'
-          rows={[
-            { label: 'Orden de Fabricación', value: formData.work_order || 'Sin seleccionar', mono: true },
-            { label: 'Operación', value: formData.operation || 'Sin seleccionar' },
-            { label: 'Estación / Máquina', value: formData.workstation || 'Sin seleccionar' },
-            { label: 'Cantidad Objetivo', value: `${formData.for_quantity || 1} und`, highlight: true },
-          ]}
-          checklistTitle='Validación en Estación'
-          checklistItems={[
-            'Permite verificar cantidad real al finalizar la estación',
-            'Registra conformidad de empaque y sellado',
-            'Trazable directamente desde la Orden de Fabricación',
-          ]}
-        />
-        </div>
       </div>
     </PageContainer>
   );

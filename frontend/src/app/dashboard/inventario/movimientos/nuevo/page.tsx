@@ -18,7 +18,6 @@ import { IconArrowLeft, IconPlus, IconTrash } from '@tabler/icons-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import inventoryManagementService from '@/features/inventario/services/inventory-management.service';
-import ExecutiveFormSummaryCard from '@/components/layout/ExecutiveFormSummaryCard';
 import { StockEntryFormData, StockEntryItem } from '@/features/inventario/types/inventory.types';
 
 export default function MovimientosNuevoPage() {
@@ -93,7 +92,7 @@ export default function MovimientosNuevoPage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">`n      <Card className="rounded-xl border border-emerald-950/10 bg-white shadow-xs dark:bg-card lg:col-span-8">
+      <Card className="rounded-xl border border-emerald-950/10 bg-white shadow-xs dark:bg-card">
         <CardContent className="p-5 sm:p-6">
           <form onSubmit={handleSubmit} className="space-y-6">
             {error && (
@@ -206,25 +205,6 @@ export default function MovimientosNuevoPage() {
           </form>
         </CardContent>
       </Card>
-      <ExecutiveFormSummaryCard
-        title="Resumen de Despacho"
-        badgeText="Alistamiento"
-        badgeTone="sky"
-        rows={[
-          { label: 'Empresa', value: formData.company },
-          { label: 'Fecha', value: formData.posting_date },
-          { label: 'Módulo / Destino', value: formData.module_name || 'General' },
-          { label: 'Ítems en Despacho', value: `${formData.items.filter((i) => i.item_code).length} producto(s)` },
-          { label: 'Unidades Totales', value: formData.items.reduce((s, i) => s + (Number(i.qty) || 0), 0), highlight: true },
-        ]}
-        checklistTitle="Flujo de Despacho (4 Estados)"
-        checklistItems={[
-          '1. Alistado → 2. Revisado → 3. Despachado → 4. Recibido',
-          'En el detalle podrás asignar Ruta (1, 2 o 3), vehículo y conductor',
-          'Incluye Tarjeta de Impresión para entrega física',
-        ]}
-      />
-      </div>
     </div>
   );
 }
