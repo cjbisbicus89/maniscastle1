@@ -10,7 +10,8 @@ import { NumberInput } from '@/components/ui/number-input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { IconArrowLeft, IconCheck, IconClipboardCheck, IconLoader2 } from '@tabler/icons-react';
+import { Badge } from '@/components/ui/badge';
+import { IconArrowLeft, IconCheck, IconClipboardCheck, IconLoader2, IconShieldCheck } from '@tabler/icons-react';
 import productionManagementService from '@/features/produccion/services/production-management.service';
 import relatedDataService from '@/features/produccion/services/related-data.service';
 import RelatedSelect from '@/features/produccion/components/RelatedSelect';
@@ -135,7 +136,7 @@ export default function CalidadNuevoPage() {
 
   return (
     <PageContainer scrollable>
-      <div className='mx-auto w-full max-w-4xl min-w-0 space-y-4'>
+      <div className='w-full min-w-0 space-y-4'>
         <div className='flex flex-col justify-between gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3.5 shadow-xs dark:bg-card sm:flex-row sm:items-center'>
           <div className='flex items-center gap-3'>
             <Link href='/dashboard/produccion/calidad/listado'>
@@ -154,12 +155,13 @@ export default function CalidadNuevoPage() {
           </div>
         </div>
 
-        <Card className='rounded-xl border border-emerald-950/10 bg-white shadow-xs dark:bg-card'>
+        <div className='grid grid-cols-1 items-start gap-4 lg:grid-cols-12'>
+        <Card className='rounded-xl border border-emerald-950/10 bg-white shadow-xs dark:bg-card lg:col-span-8'>
           <CardHeader className='border-b border-emerald-950/10 pb-4'>
             <CardTitle className='text-base font-semibold'>Datos de la Inspección</CardTitle>
           </CardHeader>
           <CardContent className='pt-5'>
-            <form onSubmit={handleSubmit} className='space-y-6'>
+            <form id='new-pt-quality-form' onSubmit={handleSubmit} className='space-y-6'>
               {error && (
                 <Alert variant='destructive'>
                   <AlertDescription>{error}</AlertDescription>
@@ -284,6 +286,7 @@ export default function CalidadNuevoPage() {
                     value={formData.sample_size}
                     onChange={(value) => setFormData((prev) => ({ ...prev, sample_size: value }))}
                     decimals={0}
+                    className='h-9 bg-white text-left'
                   />
                 </div>
 
@@ -302,8 +305,8 @@ export default function CalidadNuevoPage() {
                       }))
                     }
                   >
-                    <option value='Accepted'>Aprobada (Accepted)</option>
-                    <option value='Rejected'>Rechazada (Rejected)</option>
+                    <option value='Accepted'>Aprobada</option>
+                    <option value='Rejected'>Rechazada</option>
                   </select>
                 </div>
 
@@ -353,6 +356,99 @@ export default function CalidadNuevoPage() {
             </form>
           </CardContent>
         </Card>
+
+        {/* Panel derecho: Resumen en Vivo + Checklist de Inocuidad (4 cols) */}
+        <div className='space-y-4 lg:col-span-4'>
+          <Card className='rounded-xl border border-emerald-950/10 bg-white shadow-xs dark:bg-card'>
+            <CardHeader className='flex flex-row items-center justify-between gap-2 border-b border-emerald-950/10 pb-3'>
+              <div className='flex items-center gap-2'>
+                <IconShieldCheck className='h-4 w-4 text-emerald-700' />
+                <CardTitle className='text-sm font-bold'>Resumen en Vivo</CardTitle>
+              </div>
+              <Badge
+                variant='outline'
+                className={
+                  formData.status === 'Accepted'
+                    ? 'border-emerald-300 bg-emerald-50 text-[11px] font-semibold text-emerald-800'
+                    : 'border-rose-300 bg-rose-50 text-[11px] font-semibold text-rose-800'
+                }
+              >
+                {formData.status === 'Accepted' ? 'Aprobada' : 'Rechazada'}
+              </Badge>
+            </CardHeader>
+            <CardContent className='space-y-3 pt-4 text-xs'>
+              <div className='flex items-center justify-between gap-2 border-b border-slate-100 pb-2'>
+                <span className='text-muted-foreground'>Producto PT</span>
+                <span className='max-w-[60%] truncate font-semibold text-foreground'>
+                  {formData.item_code || 'Sin seleccionar'}
+                </span>
+              </div>
+              <div className='flex items-center justify-between gap-2 border-b border-slate-100 pb-2'>
+                <span className='text-muted-foreground'>Tipo</span>
+                <span className='font-medium text-foreground'>
+                  {formData.inspection_type === 'In Process' ? 'En Proceso de Planta' : 'Producto Terminado'}
+                </span>
+              </div>
+              <div className='flex items-center justify-between gap-2 border-b border-slate-100 pb-2'>
+                <span className='text-muted-foreground'>Documento</span>
+                <span className='max-w-[60%] truncate font-mono text-[11px] text-foreground'>
+                  {formData.reference_name || 'Sin asignar'}
+                </span>
+              </div>
+              <div className='flex items-center justify-between gap-2 border-b border-slate-100 pb-2'>
+                <span className='text-muted-foreground'>Lote PT</span>
+                <span className='font-mono text-[11px] font-semibold text-emerald-800'>
+                  {formData.batch_no || 'Opcional'}
+                </span>
+              </div>
+              <div className='flex items-center justify-between gap-2 border-b border-slate-100 pb-2'>
+                <span className='text-muted-foreground'>Muestra / Fecha</span>
+                <span className='font-medium text-foreground'>
+                  {formData.sample_size || 1} und · {formData.report_date}
+                </span>
+              </div>
+
+              <div className='rounded-lg border border-emerald-200/70 bg-emerald-50/40 p-3'>
+                <p className='mb-2 text-[11px] font-bold uppercase tracking-wide text-emerald-900'>
+                  Criterios de Inocuidad PT
+                </p>
+                <ul className='space-y-1.5 text-[11px] text-slate-700'>
+                  <li className='flex items-center gap-1.5'>
+                    <IconCheck className='h-3.5 w-3.5 shrink-0 text-emerald-700' />
+                    Sellado hermético y empaque íntegro
+                  </li>
+                  <li className='flex items-center gap-1.5'>
+                    <IconCheck className='h-3.5 w-3.5 shrink-0 text-emerald-700' />
+                    Peso neto y lote FEFO legibles en etiqueta
+                  </li>
+                  <li className='flex items-center gap-1.5'>
+                    <IconCheck className='h-3.5 w-3.5 shrink-0 text-emerald-700' />
+                    Humedad, textura y crocancia conformes
+                  </li>
+                </ul>
+              </div>
+
+              <Button
+                type='submit'
+                form='new-pt-quality-form'
+                size='sm'
+                disabled={loading}
+                className='h-9 w-full gap-1.5 bg-emerald-700 text-xs font-semibold text-white hover:bg-emerald-800'
+              >
+                {loading ? (
+                  <>
+                    <IconLoader2 className='h-4 w-4 animate-spin' /> Guardando...
+                  </>
+                ) : (
+                  <>
+                    <IconCheck className='h-4 w-4' /> Guardar Control de Calidad PT
+                  </>
+                )}
+              </Button>
+            </CardContent>
+          </Card>
+        </div>
+        </div>
       </div>
     </PageContainer>
   );

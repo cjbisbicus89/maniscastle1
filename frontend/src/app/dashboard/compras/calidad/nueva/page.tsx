@@ -23,7 +23,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { IconArrowLeft, IconLink, IconLoader, IconCheck, IconX } from '@tabler/icons-react';
+import { IconArrowLeft, IconLink, IconLoader, IconCheck, IconX, IconShieldCheck } from '@tabler/icons-react';
 import { useSearchParams } from 'next/navigation';
 import PageContainer from '@/components/layout/page-container';
 import purchaseManagementService from '@/features/compras/services/purchase-management.service';
@@ -198,7 +198,7 @@ export default function NuevaCalidadPage() {
 
   return (
     <PageContainer scrollable>
-      <div className="mx-auto w-full max-w-4xl space-y-4">
+      <div className="w-full min-w-0 space-y-4">
 
         {/* Barra superior ejecutiva */}
         <div className="flex flex-col gap-3 rounded-xl border border-emerald-950/10 bg-white px-4 py-3 shadow-xs dark:bg-card sm:flex-row sm:items-center sm:justify-between">
@@ -259,7 +259,7 @@ export default function NuevaCalidadPage() {
         )}
 
         {/* Card única — formulario ejecutivo centrado */}
-        <Card className="relative z-10 rounded-xl border border-emerald-950/10 bg-white shadow-xs">
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">`n        <Card className="relative z-10 rounded-xl border border-emerald-950/10 bg-white shadow-xs lg:col-span-8">
           <CardHeader className="pb-3">
             <CardTitle className="text-sm font-bold text-foreground">
               Datos de la Inspección de Materia Prima
@@ -270,7 +270,7 @@ export default function NuevaCalidadPage() {
           </CardHeader>
           <Separator />
           <CardContent className="p-4 sm:p-5 overflow-visible">
-            <form onSubmit={handleSubmit} className="space-y-5">
+            <form id="new-mp-quality-form" onSubmit={handleSubmit} className="space-y-5">
 
               {error && (
                 <Alert variant="destructive">
@@ -544,6 +544,89 @@ export default function NuevaCalidadPage() {
             </form>
           </CardContent>
         </Card>
+
+        {/* Panel derecho: Resumen en Vivo de Inspección MP (4 cols) */}
+        <div className="space-y-4 lg:col-span-4">
+          <Card className="rounded-xl border border-emerald-950/10 bg-white shadow-xs dark:bg-card">
+            <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-emerald-950/10 pb-3">
+              <div className="flex items-center gap-2">
+                <IconShieldCheck className="h-4 w-4 text-emerald-700" />
+                <CardTitle className="text-sm font-bold">Resumen de Inspección MP</CardTitle>
+              </div>
+              <Badge variant="outline" className="border-emerald-300 bg-emerald-50 text-[11px] font-semibold text-emerald-800">
+                Ingreso MP
+              </Badge>
+            </CardHeader>
+            <CardContent className="space-y-3 pt-4 text-xs">
+              <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2">
+                <span className="text-muted-foreground">Ítem / Materia Prima</span>
+                <span className="max-w-[58%] truncate font-semibold text-foreground">
+                  {fromPR && selectedItems.length > 1
+                    ? `${selectedItems.length} ítems seleccionados`
+                    : formData.item_code || 'Sin seleccionar'}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2">
+                <span className="text-muted-foreground">Recepción de Compra</span>
+                <span className="max-w-[58%] truncate font-mono text-[11px] text-foreground">
+                  {formData.reference_name || 'Sin asignar'}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2">
+                <span className="text-muted-foreground">Fecha / Muestra</span>
+                <span className="font-medium text-foreground">
+                  {formData.report_date} · {formData.sample_size || 1} und
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2">
+                <span className="text-muted-foreground">Inspector</span>
+                <span className="font-medium text-foreground">{formData.inspected_by}</span>
+              </div>
+
+              <div className="rounded-lg border border-emerald-200/70 bg-emerald-50/40 p-3">
+                <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-emerald-900">
+                  Verificación de Ingreso MP
+                </p>
+                <ul className="space-y-1.5 text-[11px] text-slate-700">
+                  <li className="flex items-center gap-1.5">
+                    <IconCheck className="h-3.5 w-3.5 shrink-0 text-emerald-700" />
+                    Bultos y sacos sellados sin humedad ni plagas
+                  </li>
+                  <li className="flex items-center gap-1.5">
+                    <IconCheck className="h-3.5 w-3.5 shrink-0 text-emerald-700" />
+                    Peso recibido coincide con la Orden de Compra
+                  </li>
+                  <li className="flex items-center gap-1.5">
+                    <IconCheck className="h-3.5 w-3.5 shrink-0 text-emerald-700" />
+                    Fecha de vencimiento / lote verificada (FEFO)
+                  </li>
+                </ul>
+              </div>
+
+              <Button
+                type="submit"
+                form="new-mp-quality-form"
+                size="sm"
+                disabled={loading || (!!fromPR && selectedItems.length === 0)}
+                className="h-9 w-full gap-1.5 bg-emerald-700 text-xs font-semibold text-white hover:bg-emerald-800"
+              >
+                {loading ? (
+                  <>
+                    <IconLoader className="h-4 w-4 animate-spin" /> {t('common:loading')}
+                  </>
+                ) : (
+                  <>
+                    <IconCheck className="h-4 w-4" />{' '}
+                    {selectedItems.length > 1
+                      ? t('quality_inspection.bulk_process_action')
+                      : t('quality_inspection.create')}
+                  </>
+                )}
+              </Button>
+            </CardContent>
+          </Card>
+        </div>
+        </div>
 
       </div>
     </PageContainer>
