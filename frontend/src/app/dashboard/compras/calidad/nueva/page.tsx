@@ -548,7 +548,7 @@ export default function NuevaCalidadPage() {
         {/* Panel derecho: Resumen en Vivo de Inspección MP (4 cols) */}
         <div className="space-y-4 lg:col-span-4">
           <Card className="rounded-xl border border-emerald-950/10 bg-white shadow-xs dark:bg-card">
-            <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-emerald-950/10 pb-3">
+            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 border-b border-emerald-950/10 pb-3">
               <div className="flex items-center gap-2">
                 <IconShieldCheck className="h-4 w-4 text-emerald-700" />
                 <CardTitle className="text-sm font-bold">Resumen de Inspección MP</CardTitle>

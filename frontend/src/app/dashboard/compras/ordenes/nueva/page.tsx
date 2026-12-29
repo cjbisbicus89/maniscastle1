@@ -371,7 +371,7 @@ export default function NuevaOrdenPage() {
 
           {/* Bloque único compacto y colapsable: Información General de la Orden */}
           <Card className="relative z-20 rounded-xl border-emerald-950/10 bg-white shadow-xs dark:bg-card">
-            <CardHeader className="flex flex-row items-center justify-between px-4 py-2.5">
+            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 px-4 py-2.5">
               <CardTitle className="flex items-center gap-2 text-sm font-semibold text-foreground">
                 <IconFileText className="h-4 w-4 text-emerald-700" />
                 Información General de la Orden

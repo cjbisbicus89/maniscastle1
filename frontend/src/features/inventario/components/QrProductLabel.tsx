@@ -608,7 +608,7 @@ export function QrProductLabel({
                   </Badge>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2 text-xs">
+                <div className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
                   <div className="rounded-lg border bg-white p-2">
                     <span className="text-[10px] uppercase text-muted-foreground">
                       Stock en Bodega
@@ -910,7 +910,7 @@ export function QrScannerDialogButton({
                   </Badge>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2 text-xs">
+                <div className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
                   <div className="rounded-lg border bg-white p-2">
                     <span className="text-[10px] uppercase text-muted-foreground">Stock en Bodega</span>
                     <p className="text-base font-bold text-emerald-950">
