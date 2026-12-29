@@ -94,7 +94,11 @@ export default function PageContainer({
 
   // En modo de impresión, NO usar ScrollArea
   if (scrollable && !isPrinting) {
-    return <ScrollArea className='h-[calc(100dvh-56px)] w-full'>{inner}</ScrollArea>;
+    return (
+      <div className='h-[calc(100dvh-56px)] w-full max-w-full overflow-y-auto overflow-x-hidden [-webkit-overflow-scrolling:touch]'>
+        {inner}
+      </div>
+    );
   }
 
   return inner;
