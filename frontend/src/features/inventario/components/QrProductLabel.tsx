@@ -281,7 +281,7 @@ export function QrProductLabel({
 </head>
 <body>
   <div class="label">
-    <img src="${window.location.origin}/manis-castle-logo.png" alt="" class="wm" />
+    <img src="${window.location.origin}/logo-real.png" alt="" class="wm" />
     <div class="header-row">
       <div class="brand">MANI'S CASTLE S.A.S. · CONTROL DE LOTES</div>
       <div class="std">CODE 128</div>
@@ -386,47 +386,44 @@ export function QrProductLabel({
   };
 
   return (
-    <div className="mt-4 rounded-xl border border-emerald-200/80 bg-white p-4 shadow-xs dark:bg-card">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-center">
-        {/* Etiqueta Código de Barras (Code 128) de formato amplio con marca de agua corporativa y tipografía de alta legibilidad */}
-        <div className="relative flex w-full shrink-0 flex-col items-center overflow-hidden rounded-xl border-2 border-slate-900 bg-white px-4 py-3 shadow-xs lg:w-[360px] xl:w-[400px]">
+    <div className="mt-2 rounded-xl border border-emerald-200/80 bg-white p-4 shadow-xs dark:bg-card">
+      <div className="flex flex-col gap-4">
+        {/* Etiqueta Código de Barras (Code 128) centrada con logo real y marca de agua corporativa */}
+        <div className="relative mx-auto flex w-full max-w-[440px] shrink-0 flex-col items-center overflow-hidden rounded-xl border-2 border-slate-900 bg-white px-4 py-3 shadow-xs">
           <img
-            src="/manis-castle-logo.png"
+            src="/logo-real.png"
             alt=""
             aria-hidden="true"
-            className="pointer-events-none absolute -right-3 -bottom-3 w-36 select-none opacity-[0.10] grayscale"
+            className="pointer-events-none absolute -right-2 -bottom-2 w-32 select-none opacity-[0.12] grayscale"
           />
           <div className="relative z-10 mb-2 flex w-full items-center justify-between border-b border-slate-200 pb-1.5">
-            <div className="flex items-center gap-1.5">
-              <img src="/manis-castle-logo.png" alt="Mani's Castle" className="h-5 w-auto object-contain" />
-              <span className="text-[10px] font-extrabold tracking-widest text-slate-800 uppercase">
+            <div className="flex items-center gap-2">
+              <img src="/logo-real.png" alt="Mani's Castle" className="h-6 w-auto object-contain" />
+              <span className="text-[11px] font-extrabold tracking-widest text-slate-800 uppercase">
                 Mani&apos;s Castle
               </span>
             </div>
-            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold tracking-wider text-slate-700">
+            <span className="rounded bg-emerald-50 px-2 py-0.5 text-[10px] font-bold tracking-wider text-emerald-800 ring-1 ring-emerald-200">
               CODE 128
             </span>
           </div>
           {qrSvg ? (
             <div
-              className="relative z-10 flex min-h-[112px] w-full items-center justify-center rounded-md border border-slate-100 bg-white px-2 py-1 [&>svg]:h-auto [&>svg]:max-h-[120px] [&>svg]:w-full"
+              className="relative z-10 flex min-h-[116px] w-full items-center justify-center rounded-md border border-slate-100 bg-white px-2 py-1 [&>svg]:h-auto [&>svg]:max-h-[124px] [&>svg]:w-full"
               dangerouslySetInnerHTML={{ __html: qrSvg }}
             />
           ) : (
-            <div className="relative z-10 flex h-[112px] w-full items-center justify-center bg-muted/30">
+            <div className="relative z-10 flex h-[116px] w-full items-center justify-center bg-muted/30">
               <IconBarcode className="h-10 w-10 text-muted-foreground" />
             </div>
           )}
-          <div className="relative z-10 mt-2 flex w-full flex-col items-center border-t border-slate-100 pt-1.5 text-center">
-            <span className="text-sm font-extrabold tracking-[0.18em] text-slate-950">
-              {itemCode}
-            </span>
-            {batchNo && (
-              <span className="mt-0.5 text-[11px] font-semibold tracking-[0.12em] text-emerald-800">
+          {batchNo && (
+            <div className="relative z-10 mt-1.5 flex w-full items-center justify-center border-t border-slate-100 pt-1.5 text-center">
+              <span className="text-xs font-bold tracking-[0.14em] text-emerald-800">
                 LOTE: {batchNo}
               </span>
-            )}
-          </div>
+            </div>
+          )}
         </div>
 
         {/* Información personalizada del cliente + stock en vivo + acciones */}
@@ -445,7 +442,7 @@ export function QrProductLabel({
                 </Badge>
               </div>
               <p className="text-xs text-muted-foreground">
-                Legible por pistolas láser 2D, impresoras térmicas y cámaras. Permite consultar stock
+                Legible por pistolas láser 1D/2D e impresoras térmicas. Permite consultar stock
                 y sumar o restar unidades al lote.
               </p>
             </div>
@@ -491,7 +488,7 @@ export function QrProductLabel({
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-1">
               <Label className="text-[11px] font-medium text-muted-foreground">
-                Cliente individual (se codifica dentro del QR)
+                Cliente individual (etiqueta / destino)
               </Label>
               <div className="relative">
                 <IconUser className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
