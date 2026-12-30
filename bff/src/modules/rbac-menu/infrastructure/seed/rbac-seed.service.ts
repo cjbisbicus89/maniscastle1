@@ -569,8 +569,25 @@ export class RbacSeedService implements OnApplicationBootstrap {
       });
     }
 
-    // 3. Desactivar duplicados en Compras (Proveedores y Reportes de Compras) y Facturación temporalmente
-    for (const inactiveCode of ['compras.proveedores', 'compras.reportes', 'facturacion']) {
+    // 3. Módulo unificado de Control de Calidad (reemplaza duplicados en Compras y Producción)
+    await upsertMenu({
+      code: 'calidad',
+      title: 'Control de Calidad',
+      url: '/dashboard/calidad',
+      icon: 'shield',
+      parentId: null,
+      sortOrder: 35,
+      shortcut: 'c,q',
+    });
+
+    // 4. Desactivar duplicados en Compras (Proveedores, Reportes de Compras, Calidad MP), Producción (Calidad PT) y Facturación
+    for (const inactiveCode of [
+      'compras.proveedores',
+      'compras.reportes',
+      'compras.calidad',
+      'produccion.calidad',
+      'facturacion',
+    ]) {
       const node = await this.menuRepo.findOne({ where: { code: inactiveCode } });
       if (node && node.isActive) {
         node.isActive = false;
@@ -592,6 +609,14 @@ export class RbacSeedService implements OnApplicationBootstrap {
       ['ADMIN', 'admin_empresa', [true, true, true, true]],
       ['ADMIN', 'admin_correos', [true, true, true, true]],
       ['ADMIN', 'compras.lotes_directos', [true, true, true, true]],
+      ['ADMIN', 'calidad', [true, true, true, true]],
+
+      // Control de Calidad Unificado (MP + PT)
+      ['CALIDAD', 'calidad', [true, true, true, false]],
+      ['COMPRAS', 'calidad', [true, true, true, false]],
+      ['PRODUCCION', 'calidad', [true, true, true, false]],
+      ['AUDITOR', 'calidad', [true, false, false, false]],
+      ['CONSULTA', 'calidad', [true, false, false, false]],
 
       // Hub Maestros visible para todos los roles (evita Error 403)
       ['AUDITOR', 'maestros', [true, false, false, false]],
