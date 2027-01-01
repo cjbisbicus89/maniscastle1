@@ -269,7 +269,9 @@ export default function NuevaInspeccionUnificadaPage() {
                   {isEnglish ? 'Incoming Inspection (Purchases / MP)' : 'Entrada de Mercancía (Compras / MP)'}
                 </span>
                 {mode === 'MP' && (
-                  <Badge className="bg-emerald-700 text-[10px] text-white">✓ Seleccionado</Badge>
+                  <Badge className="bg-emerald-700 text-[10px] text-white">
+                    {isEnglish ? '✓ Selected' : '✓ Seleccionado'}
+                  </Badge>
                 )}
               </div>
               <p className="mt-1 text-xs text-muted-foreground">
@@ -305,7 +307,9 @@ export default function NuevaInspeccionUnificadaPage() {
                   {isEnglish ? 'Finished Goods Inspection (Production / PT)' : 'Producto Terminado (Producción / PT)'}
                 </span>
                 {mode === 'PT' && (
-                  <Badge className="bg-emerald-700 text-[10px] text-white">✓ Seleccionado</Badge>
+                  <Badge className="bg-emerald-700 text-[10px] text-white">
+                    {isEnglish ? '✓ Selected' : '✓ Seleccionado'}
+                  </Badge>
                 )}
               </div>
               <p className="mt-1 text-xs text-muted-foreground">
@@ -510,8 +514,8 @@ export default function NuevaInspeccionUnificadaPage() {
                         }
                         className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
                       >
-                        <option value="Accepted">Aprobada (Accepted)</option>
-                        <option value="Rejected">Rechazada (Rejected)</option>
+                        <option value="Accepted">{isEnglish ? 'Approved' : 'Aprobada'}</option>
+                        <option value="Rejected">{isEnglish ? 'Rejected' : 'Rechazada'}</option>
                       </select>
                     </div>
 

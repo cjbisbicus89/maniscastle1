@@ -23,10 +23,13 @@ import {
   ArrowRightLeft,
   ArrowUpCircle,
   CalendarDays,
+  Package,
   Printer,
   RefreshCw,
+  Scale,
   TrendingDown,
-  TrendingUp
+  TrendingUp,
+  Wallet
 } from 'lucide-react';
 
 type AccountingPeriod = 'DAY' | 'WEEK' | 'FORTNIGHT' | 'MONTH' | 'ALL';
@@ -351,52 +354,74 @@ export function ExecutivePeriodDashboard() {
         </div>
       </div>
 
-      {/* 4 KPIs Contables y de Stock Real (1 col móvil, 2 tablet, 4 PC) */}
+      {/* 4 KPIs Contables y de Stock Real (estilo empresarial limpio: 1 col móvil, 2 tablet, 4 PC) */}
       <div className='grid w-full min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4'>
-        <div className='flex min-h-[76px] min-w-0 flex-col justify-center overflow-hidden rounded-xl border border-emerald-200/80 bg-white px-4 py-3 shadow-xs dark:bg-card'>
-          <p className='truncate text-[11px] font-semibold uppercase tracking-wide text-emerald-700'>
-            Ingresos / Ventas ({periodLabel})
-          </p>
-          <p className='mt-1 truncate text-xl font-bold leading-none tabular-nums text-emerald-700 sm:text-2xl'>
-            {isLoading ? '...' : fmtCop(accountingTotals.totalIncome)}
-          </p>
+        <div className='flex min-h-[82px] min-w-0 items-center gap-3.5 overflow-hidden rounded-xl border border-emerald-950/10 bg-white px-4 py-3.5 shadow-xs transition-shadow hover:shadow-sm dark:bg-card'>
+          <span className='flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70'>
+            <TrendingUp className='h-5 w-5' />
+          </span>
+          <div className='min-w-0 flex-1'>
+            <p className='truncate text-xs font-medium text-slate-500'>
+              Ingresos / Ventas ({periodLabel})
+            </p>
+            <p className='mt-0.5 truncate text-xl font-bold leading-tight tracking-tight tabular-nums text-slate-900 sm:text-2xl'>
+              {isLoading ? '...' : fmtCop(accountingTotals.totalIncome)}
+            </p>
+          </div>
         </div>
 
-        <div className='flex min-h-[76px] min-w-0 flex-col justify-center overflow-hidden rounded-xl border border-amber-200/80 bg-white px-4 py-3 shadow-xs dark:bg-card'>
-          <p className='truncate text-[11px] font-semibold uppercase tracking-wide text-amber-800'>
-            Egresos / Compras ({periodLabel})
-          </p>
-          <p className='mt-1 truncate text-xl font-bold leading-none tabular-nums text-amber-800 sm:text-2xl'>
-            {isLoading ? '...' : fmtCop(accountingTotals.totalExpense)}
-          </p>
+        <div className='flex min-h-[82px] min-w-0 items-center gap-3.5 overflow-hidden rounded-xl border border-emerald-950/10 bg-white px-4 py-3.5 shadow-xs transition-shadow hover:shadow-sm dark:bg-card'>
+          <span className='flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-700 ring-1 ring-amber-200/70'>
+            <Wallet className='h-5 w-5' />
+          </span>
+          <div className='min-w-0 flex-1'>
+            <p className='truncate text-xs font-medium text-slate-500'>
+              Egresos / Compras ({periodLabel})
+            </p>
+            <p className='mt-0.5 truncate text-xl font-bold leading-tight tracking-tight tabular-nums text-slate-900 sm:text-2xl'>
+              {isLoading ? '...' : fmtCop(accountingTotals.totalExpense)}
+            </p>
+          </div>
         </div>
 
-        <div
-          className={`flex min-h-[76px] min-w-0 flex-col justify-center overflow-hidden rounded-xl border bg-white px-4 py-3 shadow-xs dark:bg-card ${
-            accountingTotals.netBalance >= 0 ? 'border-emerald-200/80' : 'border-rose-200/80'
-          }`}
-        >
-          <p className='truncate text-[11px] font-semibold uppercase tracking-wide text-muted-foreground'>
-            Balance Neto ({periodLabel})
-          </p>
-          <p
-            className={`mt-1 truncate text-xl font-bold leading-none tabular-nums sm:text-2xl ${
-              accountingTotals.netBalance >= 0 ? 'text-emerald-700' : 'text-rose-700'
+        <div className='flex min-h-[82px] min-w-0 items-center gap-3.5 overflow-hidden rounded-xl border border-emerald-950/10 bg-white px-4 py-3.5 shadow-xs transition-shadow hover:shadow-sm dark:bg-card'>
+          <span
+            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ring-1 ${
+              accountingTotals.netBalance >= 0
+                ? 'bg-teal-50 text-teal-700 ring-teal-200/70'
+                : 'bg-rose-50 text-rose-700 ring-rose-200/70'
             }`}
           >
-            {isLoading
-              ? '...'
-              : `${accountingTotals.netBalance >= 0 ? '+' : ''}${fmtCop(accountingTotals.netBalance)}`}
-          </p>
+            <Scale className='h-5 w-5' />
+          </span>
+          <div className='min-w-0 flex-1'>
+            <p className='truncate text-xs font-medium text-slate-500'>
+              Balance Neto ({periodLabel})
+            </p>
+            <p
+              className={`mt-0.5 truncate text-xl font-bold leading-tight tracking-tight tabular-nums sm:text-2xl ${
+                accountingTotals.netBalance >= 0 ? 'text-emerald-700' : 'text-rose-700'
+              }`}
+            >
+              {isLoading
+                ? '...'
+                : `${accountingTotals.netBalance >= 0 ? '+' : ''}${fmtCop(accountingTotals.netBalance)}`}
+            </p>
+          </div>
         </div>
 
-        <div className='flex min-h-[76px] min-w-0 flex-col justify-center overflow-hidden rounded-xl border border-blue-200/80 bg-white px-4 py-3 shadow-xs dark:bg-card'>
-          <p className='truncate text-[11px] font-semibold uppercase tracking-wide text-blue-800'>
-            Stock Real ({fmtQty(stockTotals.totalUnits)} u.)
-          </p>
-          <p className='mt-1 truncate text-xl font-bold leading-none tabular-nums text-blue-800 sm:text-2xl'>
-            {isLoading ? '...' : fmtCop(stockTotals.totalValue)}
-          </p>
+        <div className='flex min-h-[82px] min-w-0 items-center gap-3.5 overflow-hidden rounded-xl border border-emerald-950/10 bg-white px-4 py-3.5 shadow-xs transition-shadow hover:shadow-sm dark:bg-card'>
+          <span className='flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700 ring-1 ring-sky-200/70'>
+            <Package className='h-5 w-5' />
+          </span>
+          <div className='min-w-0 flex-1'>
+            <p className='truncate text-xs font-medium text-slate-500'>
+              Stock Real ({fmtQty(stockTotals.totalUnits)} u.)
+            </p>
+            <p className='mt-0.5 truncate text-xl font-bold leading-tight tracking-tight tabular-nums text-slate-900 sm:text-2xl'>
+              {isLoading ? '...' : fmtCop(stockTotals.totalValue)}
+            </p>
+          </div>
         </div>
       </div>
 

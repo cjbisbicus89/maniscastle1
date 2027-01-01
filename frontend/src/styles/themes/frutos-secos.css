@@ -1,41 +1,51 @@
-/* ERP Frutos Secos - Corporate Theme */
+/* ERP Frutos Secos - Corporate Enterprise Theme (Mani's Castle) */
 [data-theme='frutos-secos'] {
-  /* Primary - Verde Frutos Secos */
-  --background: oklch(0.98 0.03 142);
-  --foreground: oklch(0.15 0.02 142);
-  --card: oklch(0.99 0.02 142);
-  --card-foreground: oklch(0.15 0.02 142);
-  --popover: oklch(0.99 0.02 142);
-  --popover-foreground: oklch(0.15 0.02 142);
-  --primary: oklch(0.45 0.17 142);
-  --primary-foreground: oklch(0.99 0.02 142);
-  --secondary: oklch(0.55 0.12 35);
-  --secondary-foreground: oklch(0.99 0.02 142);
-  --muted: oklch(0.92 0.02 142);
-  --muted-foreground: oklch(0.45 0.02 142);
-  --accent: oklch(0.65 0.15 35);
-  --accent-foreground: oklch(0.99 0.02 142);
-  --destructive: oklch(0.65 0.15 15);
-  --destructive-foreground: oklch(0.99 0.02 142);
-  --border: oklch(0.85 0.02 142);
-  --input: oklch(0.92 0.02 142);
-  --ring: oklch(0.45 0.17 142);
-  --chart-1: oklch(0.45 0.17 142);
-  --chart-2: oklch(0.55 0.12 35);
-  --chart-3: oklch(0.65 0.15 35);
-  --chart-4: oklch(0.85 0.02 142);
-  --chart-5: oklch(0.92 0.02 142);
-  --sidebar: oklch(0.99 0.02 142);
-  --sidebar-foreground: oklch(0.15 0.02 142);
-  --sidebar-primary: oklch(0.45 0.17 142);
-  --sidebar-primary-foreground: oklch(0.99 0.02 142);
-  --sidebar-accent: oklch(0.92 0.02 142);
-  --sidebar-accent-foreground: oklch(0.15 0.02 142);
-  --sidebar-border: oklch(0.85 0.02 142);
-  --sidebar-ring: oklch(0.45 0.17 142);
-  --font-sans: Inter, system-ui, sans-serif;
-  --font-serif: Georgia, serif;
-  --font-mono: JetBrains Mono, monospace;
+  /* Superficies limpias y bordes suaves estilo empresarial */
+  --background: #f6faf7;
+  --foreground: #0f1f18;
+  --card: #ffffff;
+  --card-foreground: #0f1f18;
+  --popover: #ffffff;
+  --popover-foreground: #0f1f18;
+
+  /* Identidad corporativa Mani's Castle (Verde Esmeralda) */
+  --primary: #047857;
+  --primary-foreground: #ffffff;
+  --secondary: #ecfdf5;
+  --secondary-foreground: #065f46;
+  --muted: #f1f6f3;
+  --muted-foreground: #52635b;
+  --accent: #e6f4ec;
+  --accent-foreground: #065f46;
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
+
+  /* Bordes e inputs suaves */
+  --border: #dfe9e3;
+  --input: #d5e2da;
+  --ring: #059669;
+
+  /* Paleta ejecutiva armónica para gráficas */
+  --chart-1: #0d9488;
+  --chart-2: #0284c7;
+  --chart-3: #d97706;
+  --chart-4: #4f46e5;
+  --chart-5: #059669;
+
+  /* Menú lateral verde muy claro con texto oscuro legible */
+  --sidebar: #f2f8f4;
+  --sidebar-foreground: #14261d;
+  --sidebar-primary: #047857;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e2f2e8;
+  --sidebar-accent-foreground: #064e3b;
+  --sidebar-border: #dce8e0;
+  --sidebar-ring: #059669;
+
+  /* Tipografía única empresarial: Inter Variable en toda la plataforma */
+  --font-sans: 'Inter Variable', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-serif: 'Inter Variable', 'Inter', system-ui, -apple-system, sans-serif;
+  --font-mono: 'Inter Variable', 'Inter', system-ui, -apple-system, sans-serif;
   --radius: 0.75rem;
 }
 

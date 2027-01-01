@@ -10,6 +10,7 @@ import { cookies } from 'next/headers';
 import NextTopLoader from 'nextjs-toploader';
 import { NuqsAdapter } from 'nuqs/adapters/next/app';
 import { BRANDING } from '@/config/branding.config';
+import '@fontsource-variable/inter';
 import '../styles/globals.css';
 import '../styles/logo-styles.css';
 
